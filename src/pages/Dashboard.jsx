@@ -22,7 +22,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     const load = async () => {
-      if (!orgId) return
+      if (!orgId) { setLoadingStats(false); return }
       try {
         const now = new Date()
         const y = now.getFullYear(), m = now.getMonth()
@@ -58,7 +58,8 @@ export default function Dashboard() {
     { label:'Registrar Extintor', sub:'Añadir equipo + QR', icon:'plus', path:'/extinguishers/new' },
     { label:'Inventario', sub:`${stats?.total??'—'} equipos`, icon:'list', path:'/extinguishers' },
     { label:'Informes', sub:'Historial y PDFs', icon:'doc', path:'/reports' },
-    ...(role==='superadmin'?[{ label:'Usuarios', sub:'Gestión de acceso', icon:'users', path:'/users' }]:[]),
+    { label:'Usuarios', sub:'Gestión de acceso', icon:'users', path:'/users' },
+    ...(role==='superadmin'?[{ label:'Organizaciones', sub:'Crear y gestionar clientes', icon:'users', path:'/organizations' }]:[]),
   ]
 
   const inspectorActions = [

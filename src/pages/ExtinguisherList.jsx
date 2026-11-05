@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import { getDocs, query, orderBy } from 'firebase/firestore'
 import { extinguishersCol } from '../lib/paths'
 import { worstStatus, LEVEL_LABEL } from '../utils/expiry'
+import { useSiteSelection } from '../hooks/useSiteSelection'
+import SiteSelect from '../components/SiteSelect'
 import { useAuth } from '../contexts/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import { TopBar, AppFooter } from '../components/AppShell'
@@ -30,6 +32,7 @@ export default function ExtinguisherList() {
   const { profile, orgId } = useAuth()
   const navigate = useNavigate()
   const isInspector = profile?.role === 'inspector'
+  const sel = useSiteSelection()
   const [extinguishers, setExtinguishers] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -40,7 +43,7 @@ export default function ExtinguisherList() {
       .then(snap=>{setExtinguishers(snap.docs.map(d=>({id:d.id,...d.data()}))); setLoading(false)})
   }, [orgId])
 
-  const filtered = extinguishers.filter(e => {
+  const filtered = extinguishers.filter(sel.matches).filter(e => {
     const q = search.toLowerCase()
     const match = e.serial?.toLowerCase().includes(q)||e.zone?.toLowerCase().includes(q)||e.type?.toLowerCase().includes(q)
     if (!match) return false
@@ -102,6 +105,12 @@ export default function ExtinguisherList() {
           </div>
         )}
       </div>
+
+      {sel.multiple && (
+        <div style={{padding:'0 16px 8px'}}>
+          <SiteSelect sites={sel.sites} value={sel.siteId} onChange={sel.setSiteId} allowAll label=""/>
+        </div>
+      )}
 
       {/* Search */}
       <div style={{padding:'0 16px 8px'}}>

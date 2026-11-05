@@ -8,6 +8,7 @@ import { QRCodeCanvas as QRCode } from 'qrcode.react'
 import { encodeQRPayload } from '../utils/qrHelpers'
 import { TopBar, AppFooter } from '../components/AppShell'
 import { worstStatus, LEVEL_LABEL, hydroIntervalYears, hydroExpiryDate } from '../utils/expiry'
+import SiteSelect from '../components/SiteSelect'
 import { EXTINGUISHER_TYPES, defaultHydroYears } from '../utils/extinguisherTypes'
 import jsPDF from 'jspdf'
 
@@ -34,7 +35,7 @@ function statusBadge(ext) {
 
 export default function ExtinguisherDetail() {
   const { id } = useParams()
-  const { orgId } = useAuth()
+  const { orgId, orgName, sites } = useAuth()
   const navigate = useNavigate()
   const qrRef = useRef()
 
@@ -93,6 +94,7 @@ export default function ExtinguisherDetail() {
         serial: form.serial,
         placa: form.placa || '',
         zone: form.zone,
+        siteId: form.siteId || '',
         exactLocation: form.exactLocation,
         type: form.type,
         capacity: form.capacity,
@@ -223,6 +225,7 @@ export default function ExtinguisherDetail() {
                 <input value={form.serial} onChange={e=>set('serial',e.target.value)}
                   className={inputCls} style={{minHeight:48}}/>
               </Field>
+              <SiteSelect sites={sites} value={form.siteId||''} onChange={v=>set('siteId',v)}/>
               <Field label="Zona">
                 <select value={form.zone} onChange={e=>set('zone',e.target.value)}
                   className={inputCls} style={{minHeight:48}}>
@@ -313,6 +316,7 @@ export default function ExtinguisherDetail() {
             <>
               {[
                 { l:'Serial', v: ext.serial },
+                ...(sites.length>1 ? [{ l:'Sede', v: sites.find(s=>s.id===ext.siteId)?.name || '—' }] : []),
                 { l:'Zona', v: ext.zone },
                 { l:'Ubicación exacta', v: ext.exactLocation },
                 { l:'Tipo', v: ext.type },
@@ -354,7 +358,7 @@ export default function ExtinguisherDetail() {
             <div ref={qrRef} className="inline-block bg-white p-3 rounded-xl">
               <QRCode value={qrValue} size={200} level="H"/>
             </div>
-            <p className="font-mono text-xs text-slate-500 mt-3">{ext.serial} · {orgId}</p>
+            <p className="font-mono text-xs text-slate-500 mt-3">{ext.serial} · {orgName}</p>
             <p className="font-mono text-[10px] text-slate-700 mt-1">ID: {id.slice(0,12)}...</p>
           </div>
           <div className="bg-[#0F172A] border border-white/5 rounded-xl px-4 py-3">

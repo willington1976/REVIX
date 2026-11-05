@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import { getDocs, query, orderBy } from 'firebase/firestore'
 import { reportsCol } from '../lib/paths'
 import { reportOrgId, reportOrgName } from '../utils/reportMeta'
+import { useSiteSelection } from '../hooks/useSiteSelection'
+import SiteSelect from '../components/SiteSelect'
 import { useAuth } from '../contexts/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import { generateInspectionPDF } from '../utils/generatePDF'
@@ -12,6 +14,7 @@ const MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto
 export default function Reports() {
   const { orgId } = useAuth()
   const navigate = useNavigate()
+  const sel = useSiteSelection()
   const [reports, setReports] = useState([])
   const [loading, setLoading] = useState(true)
   const [collapsedYears, setCollapsedYears] = useState({})
@@ -56,7 +59,8 @@ export default function Reports() {
   const toggleYear = (y) => setCollapsedYears(p=>({...p,[y]:!p[y]}))
   const monthLabel = (key) => { const [,m]=key.split('-'); return MONTHS[parseInt(m,10)-1]||key }
 
-  const byYear = reports.reduce((acc,r)=>{
+  const visibleReports = reports.filter(sel.matches)
+  const byYear = visibleReports.reduce((acc,r)=>{
     const year=r.date?.slice(0,4)||'Sin fecha'
     const month=r.date?.slice(0,7)||'Sin fecha'
     if(!acc[year]) acc[year]={}
@@ -84,6 +88,11 @@ export default function Reports() {
   return (
     <div style={{minHeight:'100vh', background:'#111827', paddingBottom:80}}>
       <TopBar title="Informes de Inspección" back/>
+      {sel.multiple && (
+        <div style={{padding:'12px 16px 0'}}>
+          <SiteSelect sites={sel.sites} value={sel.siteId} onChange={sel.setSiteId} allowAll label=""/>
+        </div>
+      )}
 
       {loading ? (
         <div style={{padding:'16px'}}>

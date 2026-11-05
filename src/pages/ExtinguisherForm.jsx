@@ -7,6 +7,8 @@ import { QRCodeCanvas as QRCode } from 'qrcode.react'
 import { encodeQRPayload } from '../utils/qrHelpers'
 import { TopBar, AppFooter } from '../components/AppShell'
 import { EXTINGUISHER_TYPES, defaultHydroYears } from '../utils/extinguisherTypes'
+import { useSiteSelection } from '../hooks/useSiteSelection'
+import SiteSelect from '../components/SiteSelect'
 import jsPDF from 'jspdf'
 
 const TYPES = EXTINGUISHER_TYPES
@@ -27,7 +29,8 @@ const Field = ({label, children}) => (
 )
 
 export default function ExtinguisherForm() {
-  const { profile, orgId } = useAuth()
+  const { profile, orgId, orgName } = useAuth()
+  const sel = useSiteSelection()
   const navigate = useNavigate()
   const qrRef = useRef()
   const [saving, setSaving] = useState(false)
@@ -45,6 +48,7 @@ export default function ExtinguisherForm() {
     const finalType = form.type==='Otro' ? (customType.trim()||'Otro') : form.type
     const finalZone = form.zone==='Otro' ? (customZone.trim()||'Otro') : form.zone
     if (!form.serial||!finalZone||!finalType||!form.capacity) { alert('Completa los campos obligatorios'); return }
+    if (sel.sites.length>0 && !sel.siteId) { alert('Selecciona la sede'); return }
     setSaving(true)
     try {
       // Check for duplicate serial
@@ -60,6 +64,7 @@ export default function ExtinguisherForm() {
         ...form,
         type: finalType,
         zone: finalZone,
+        siteId: sel.siteId || '',
         hydroIntervalYears: Number(form.hydroIntervalYears) || defaultHydroYears(finalType),
         serial: form.serial.trim(),
         createdAt:serverTimestamp(), createdBy:profile.name||'admin', active:true,
@@ -100,7 +105,7 @@ export default function ExtinguisherForm() {
                      textTransform:'uppercase', letterSpacing:'0.06em'}}>Registrado correctamente</p>
           <p style={{fontFamily:'JetBrains Mono,monospace', fontSize:24, fontWeight:700,
                      color:'#F1F5F9', margin:'8px 0 4px'}}>{form.serial}</p>
-          <p style={{fontSize:12, color:'#475569', margin:0}}>{orgId} · {form.zone}</p>
+          <p style={{fontSize:12, color:'#475569', margin:0}}>{orgName}{sel.site ? ` · ${sel.site.name}` : ''} · {form.zone}</p>
         </div>
 
         {/* QR */}
@@ -179,6 +184,7 @@ export default function ExtinguisherForm() {
         <div style={{background:'#1E293B', border:'1px solid rgba(255,255,255,0.10)', borderRadius:12, padding:16, display:'flex', flexDirection:'column', gap:14}}>
           <p style={{fontSize:11, fontWeight:600, color:'#334155', textTransform:'uppercase',
                      letterSpacing:'0.1em', margin:0}}>Ubicación</p>
+          <SiteSelect sites={sel.sites} value={sel.siteId} onChange={sel.setSiteId} label="Sede *"/>
           <Field label="Zona *">
             <select value={form.zone} onChange={e=>set('zone',e.target.value)} style={{...inp,cursor:'pointer'}}>
               <option value="">Selecciona zona</option>

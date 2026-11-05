@@ -8,6 +8,8 @@ import { Html5Qrcode } from 'html5-qrcode'
 import { TopBar, AppFooter } from '../components/AppShell'
 import { decodeQRPayload } from '../utils/qrHelpers'
 import { generateInspectionPDF } from '../utils/generatePDF'
+import { useSiteSelection } from '../hooks/useSiteSelection'
+import SiteSelect from '../components/SiteSelect'
 
 const CHECKS = [
   { key:'pressure', label:'Manómetro en zona verde',        icon:'⏱' },
@@ -24,7 +26,8 @@ const defaultChecks = () => ({ pressure:null,pasador:null,seal:null,paint:null,h
 const BG='#0A0F1E', CARD='#1E293B', BLUE='#1D6FE8', GREEN='#15803D', RED='#DC2626', AMBER='#B45309'
 
 export default function InspectSession() {
-  const { profile, orgId } = useAuth()
+  const { profile, orgId, org, orgName } = useAuth()
+  const sel = useSiteSelection()
   const navigate = useNavigate()
   const scannerRef = useRef(null)
   const qrInstanceRef = useRef(null)
@@ -33,7 +36,7 @@ export default function InspectSession() {
   const [phase, setPhase] = useState('start')
   const [sessionDate, setSessionDate] = useState(new Date().toISOString().split('T')[0])
   const [startTime] = useState(new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'}))
-  const [allExt, setAllExt] = useState([])
+  const [rawExt, setRawExt] = useState([])
   const [currentExt, setCurrentExt] = useState(null)
   const [checks, setChecks] = useState(defaultChecks())
   const [novedad, setNovedad] = useState('')
@@ -55,12 +58,13 @@ export default function InspectSession() {
         getDocs(extinguishersCol(orgId)),
         getDoc(draftDoc(orgId))
       ])
-      setAllExt(extSnap.docs.map(d=>({id:d.id,...d.data()})))
+      setRawExt(extSnap.docs.map(d=>({id:d.id,...d.data()})))
       if (draftSnap.exists()) setDraftExists(true)
     }
     init()
   }, [orgId])
 
+  const allExt = rawExt.filter(sel.matches)
   const pending  = allExt.filter(e => !inspected.find(i => i.extinguisherId === e.id))
   const progress = allExt.length > 0 ? Math.round((inspected.length/allExt.length)*100) : 0
   const allChecked = Object.values(checks).every(v => v !== null)
@@ -97,6 +101,9 @@ export default function InspectSession() {
           await qr.stop()
           const snap = await getDoc(extinguisherDoc(orgId,payload.extinguisherId))
           if (!snap.exists()) { setScanError('Extintor no encontrado'); lockRef.current = false; return }
+          if (sel.multiple && sel.siteId && snap.data().siteId !== sel.siteId) {
+            setScanError('Este extintor pertenece a otra sede'); lockRef.current = false; return
+          }
           setCurrentExt({ id:snap.id, ...snap.data() })
           setChecks(defaultChecks()); setNovedad(''); setPhoto(null); setPhotoPreview(null)
           setPhase('checklist')
@@ -202,7 +209,8 @@ export default function InspectSession() {
       const endTime = new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'})
       const omitidos = pending.map(e=>({serial:e.serial,zone:e.zone,exactLocation:e.exactLocation}))
       const data = {
-        orgId, orgName:profile.airportName||orgId,
+        orgId, orgName:orgName||orgId, orgNit:org?.nit||'',
+        siteId:sel.siteId||'', siteName:sel.site?.name||'',
         date:sessionDate, startTime, endTime, inspectorName:profile.name, inspectorUid:profile.uid||'',
         items:enriched, omitidos, totalRegistered:allExt.length, totalInspected:enriched.length,
         totalOk:enriched.filter(e=>e.result==='ok').length,
@@ -234,7 +242,7 @@ export default function InspectSession() {
         <div className="card-highlight rounded-2xl border border-white/8 p-5" style={{background:CARD}}>
           <p className="font-mono text-[10px] text-slate-500 uppercase tracking-widest mb-1">Inspector</p>
           <p className="text-white font-bold text-lg">{profile?.name}</p>
-          <p className="font-mono text-xs text-slate-500 mt-1">{profile?.airportName||orgId}</p>
+          <p className="font-mono text-xs text-slate-500 mt-1">{orgName}{sel.site ? ` · ${sel.site.name}` : ''}</p>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div className="card-highlight rounded-2xl border border-white/8 p-4 text-center" style={{background:CARD}}>
@@ -271,8 +279,11 @@ export default function InspectSession() {
           </button>
         )}
 
-        <button onClick={()=>setPhase('scanning')} className="w-full text-white font-bold rounded-2xl text-base"
-          style={{minHeight:60,background:GREEN}}>🔍 Iniciar nueva inspección</button>
+        <SiteSelect sites={sel.sites} value={sel.siteId} onChange={sel.setSiteId}/>
+
+        <button onClick={()=>setPhase('scanning')} disabled={sel.multiple && !sel.siteId}
+          className="w-full text-white font-bold rounded-2xl text-base"
+          style={{minHeight:60,background:GREEN,opacity:(sel.multiple && !sel.siteId)?0.4:1}}>🔍 Iniciar nueva inspección</button>
 
       {showDraftModal && (
         <div className="fixed inset-0 flex items-end justify-center z-50 px-4 pb-6" style={{background:'rgba(0,0,0,0.85)'}}>
