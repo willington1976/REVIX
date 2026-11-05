@@ -324,8 +324,8 @@ export default function ExtinguisherDetail() {
                 </div>
               ))}
               <button onClick={() => setEditing(true)}
-                className="w-full text-white font-semibold rounded-xl text-sm mt-4" style={{background:'#1D6FE8'}}
-                style={{minHeight:48}}>
+                className="w-full text-white font-semibold rounded-xl text-sm mt-4"
+                style={{background:'#1D6FE8', minHeight:48}}>
                 ✏️ Editar datos
               </button>
               <button onClick={() => { setShowDeleteModal(true); setDeleteConfirm('') }}
