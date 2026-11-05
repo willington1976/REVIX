@@ -1,31 +1,11 @@
 import { useState, useEffect } from 'react'
-import { collection, getDocs, doc, updateDoc, setDoc, deleteDoc } from 'firebase/firestore'
-import { db } from '../firebase'
+import { getDocs, query, where, updateDoc, setDoc, deleteDoc } from 'firebase/firestore'
+import { usersCol, userDoc, orgsCol } from '../lib/paths'
 import { initializeApp } from 'firebase/app'
 import { getAuth, createUserWithEmailAndPassword } from 'firebase/auth'
 import { useAuth } from '../contexts/AuthContext'
 import { TopBar, AppFooter } from '../components/AppShell'
 import { useNavigate } from 'react-router-dom'
-
-const AIRPORTS_CO = [
-  { code:'EYP', name:'El Yopal' }, { code:'BOG', name:'El Dorado (Bogotá)' },
-  { code:'MDE', name:'José María Córdova (Medellín)' }, { code:'CLO', name:'Alfonso B. Aragón (Cali)' },
-  { code:'BAQ', name:'Ernesto Cortissoz (Barranquilla)' }, { code:'CTG', name:'Rafael Núñez (Cartagena)' },
-  { code:'BGA', name:'Palonegro (Bucaramanga)' }, { code:'PEI', name:'Matecaña (Pereira)' },
-  { code:'SMR', name:'Simón Bolívar (Santa Marta)' }, { code:'ADZ', name:'Gustavo Rojas (San Andrés)' },
-  { code:'MTR', name:'Los Garzones (Montería)' }, { code:'UIB', name:'El Caraño (Quibdó)' },
-  { code:'TCO', name:'La Florida (Tumaco)' }, { code:'LET', name:'Alfredo Vásquez (Leticia)' },
-  { code:'VVC', name:'Vanguardia (Villavicencio)' }, { code:'CUC', name:'Camilo Daza (Cúcuta)' },
-  { code:'MZL', name:'La Nubia (Manizales)' }, { code:'AXM', name:'El Edén (Armenia)' },
-  { code:'PSO', name:'Antonio Nariño (Pasto)' }, { code:'IBE', name:'Perales (Ibagué)' },
-  { code:'NVA', name:'La Marquerita (Neiva)' }, { code:'GIR', name:'Santiago Vila (Girardot)' },
-  { code:'SVI', name:'Eduardo Falla (San Vicente)' }, { code:'RCH', name:'Almirante Padilla (Riohacha)' },
-  { code:'PCR', name:'German Olano (Puerto Carreno)' }, { code:'MVP', name:'Fabio León Numpaque (Mitu)' },
-  { code:'PDA', name:'Obando (Puerto Inírida)' }, { code:'ECO', name:'El Embrujo (Providencia)' },
-  { code:'APO', name:'Antonio Roldán Betancourt (Apartadó)' }, { code:'TLU', name:'Golfo de Morrosquillo (Tolú)' },
-  { code:'CSR', name:'Casuarito' }, { code:'ACD', name:'Alcides Fernández (Acandí)' },
-  { code:'CPB', name:'Capurganá' }, { code:'TIB', name:'Tibú' }, { code:'ORC', name:'Orocué' }, { code:'HAV', name:'Hacarí' },
-]
 
 const secondaryApp = initializeApp({
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -51,7 +31,7 @@ const inputStyle = {
 const selectStyle = { ...inputStyle, cursor:'pointer' }
 
 export default function UserManagement() {
-  const { user, profile } = useAuth()
+  const { user, profile, orgId } = useAuth()
   const navigate = useNavigate()
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
@@ -59,70 +39,80 @@ export default function UserManagement() {
   const [creating, setCreating] = useState(false)
   const [sheet, setSheet] = useState(null) // user object for bottom sheet
   const [confirmDelete, setConfirmDelete] = useState(null)
-  const [form, setForm] = useState({ name:'', email:'', password:'', role:'inspector', airportCode:'', airportName:'' })
+  const [orgs, setOrgs] = useState([]) // solo superadmin
+  const EMPTY_FORM = { name:'', email:'', password:'', role:'inspector', orgId:'' }
+  const [form, setForm] = useState(EMPTY_FORM)
 
   const isSuperAdmin = profile?.role === 'superadmin'
   const isAdmin = profile?.role === 'admin' || isSuperAdmin
   const [confirmDelete2, setConfirmDelete2] = useState(null)
 
-  useEffect(() => { loadUsers() }, [])
+  useEffect(() => { loadUsers() }, [orgId])
 
   const loadUsers = async () => {
     setLoading(true)
-    const snap = await getDocs(collection(db,'users'))
-    const all = snap.docs.map(d=>({id:d.id,...d.data()}))
-    setUsers(isSuperAdmin ? all : all.filter(u=>u.airportCode===profile.airportCode))
+    try {
+      if (isSuperAdmin) {
+        const [uSnap, oSnap] = await Promise.all([getDocs(usersCol()), getDocs(orgsCol())])
+        setUsers(uSnap.docs.map(d=>({id:d.id,...d.data()})))
+        setOrgs(oSnap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.name||'').localeCompare(b.name||'')))
+      } else if (orgId) {
+        // El admin solo ve (y la regla solo le permite consultar) usuarios de su organización
+        const uSnap = await getDocs(query(usersCol(), where('orgId','==',orgId)))
+        setUsers(uSnap.docs.map(d=>({id:d.id,...d.data()})))
+      }
+    } catch (err) { console.error(err) }
     setLoading(false)
   }
 
   const set = (k,v) => setForm(p=>({...p,[k]:v}))
-  const handleAirportChange = (code) => {
-    const a = AIRPORTS_CO.find(a=>a.code===code)
-    set('airportCode',code); set('airportName',a?.name||code)
-  }
+  const orgNameOf = (id) => orgs.find(o=>o.id===id)?.name || id
 
   const handleCreate = async () => {
-    if (!form.name||!form.email||!form.password||!form.airportCode) { alert('Completa todos los campos'); return }
+    // El admin siempre crea usuarios en SU organización y nunca superadmin.
+    const targetRole = (!isSuperAdmin && form.role==='superadmin') ? 'inspector' : form.role
+    const targetOrg = targetRole==='superadmin' ? null : (isSuperAdmin ? form.orgId : orgId)
+    if (!form.name||!form.email||!form.password||(targetRole!=='superadmin'&&!targetOrg)) { alert('Completa todos los campos'); return }
     setCreating(true)
     try {
       const cred = await createUserWithEmailAndPassword(secondaryAuth, form.email, form.password)
-      await setDoc(doc(db,'users',cred.user.uid), {
-        name:form.name, email:form.email, role:form.role,
-        airportCode:form.airportCode, airportName:form.airportName,
+      await setDoc(userDoc(cred.user.uid), {
+        name:form.name, email:form.email, role:targetRole,
+        ...(targetOrg ? { orgId:targetOrg } : {}),
+        active:true,
         createdAt:new Date().toISOString(),
       })
       await secondaryAuth.signOut()
       setShowForm(false)
-      setForm({name:'',email:'',password:'',role:'inspector',airportCode:'',airportName:''})
+      setForm(EMPTY_FORM)
       loadUsers()
     } catch(err) {
       alert(err.code==='auth/email-already-in-use' ? 'Correo ya registrado' : 'Error: '+err.message)
     } finally { setCreating(false) }
   }
 
-  const handleTransfer = async (userId, newCode) => {
-    const a = AIRPORTS_CO.find(a=>a.code===newCode)
-    await updateDoc(doc(db,'users',userId), { airportCode:newCode, airportName:a?.name||newCode })
+  const handleTransfer = async (userId, newOrgId) => {
+    await updateDoc(userDoc(userId), { orgId:newOrgId })
     setSheet(null); loadUsers()
   }
 
   const handleChangeRole = async (userId, newRole) => {
-    await updateDoc(doc(db,'users',userId), { role:newRole })
+    await updateDoc(userDoc(userId), { role:newRole })
     setSheet(null); loadUsers()
   }
 
   const handleToggleActive = async (u) => {
-    await updateDoc(doc(db,'users',u.id), { active:!(u.active!==false) })
+    await updateDoc(userDoc(u.id), { active:!(u.active!==false) })
     setSheet(null); loadUsers()
   }
 
   const handleDeleteUser = async (u) => {
-    await deleteDoc(doc(db,'users',u.id))
+    await deleteDoc(userDoc(u.id))
     setConfirmDelete(null); setSheet(null); loadUsers()
   }
 
   const grouped = users.reduce((acc,u) => {
-    const k = u.airportCode||'Sin aeropuerto'
+    const k = u.orgId||'__none'
     if (!acc[k]) acc[k]=[]
     acc[k].push(u)
     return acc
@@ -161,7 +151,7 @@ export default function UserManagement() {
 
         {[
           {label:'Nombre completo', key:'name', placeholder:'Pedro García', type:'text'},
-          {label:'Correo electrónico', key:'email', placeholder:'inspector@aerocivil.gov.co', type:'email'},
+          {label:'Correo electrónico', key:'email', placeholder:'inspector@empresa.com', type:'email'},
           {label:'Contraseña temporal', key:'password', placeholder:'Mínimo 6 caracteres', type:'password'},
         ].map(f => (
           <div key={f.key}>
@@ -171,16 +161,18 @@ export default function UserManagement() {
           </div>
         ))}
 
-        <div>
-          <p style={{fontSize:11,fontWeight:500,color:'#64748B',textTransform:'uppercase',letterSpacing:'0.08em',marginBottom:8}}>Aeropuerto</p>
-          <select value={form.airportCode} onChange={e=>handleAirportChange(e.target.value)} style={selectStyle}>
-            <option value="">Selecciona aeropuerto</option>
-            {AIRPORTS_CO.map(a=><option key={a.code} value={a.code}>{a.code} — {a.name}</option>)}
-          </select>
-        </div>
+        {isSuperAdmin && form.role!=='superadmin' && (
+          <div>
+            <p style={{fontSize:11,fontWeight:500,color:'#64748B',textTransform:'uppercase',letterSpacing:'0.08em',marginBottom:8}}>Organización</p>
+            <select value={form.orgId} onChange={e=>set('orgId',e.target.value)} style={selectStyle}>
+              <option value="">Selecciona organización</option>
+              {orgs.filter(o=>o.active!==false).map(o=><option key={o.id} value={o.id}>{o.name}</option>)}
+            </select>
+          </div>
+        )}
 
         {/* Preview */}
-        {form.name && form.airportCode && (
+        {form.name && (
           <div style={{background:'#1E293B',border:'1px solid rgba(255,255,255,0.10)',borderRadius:12,padding:16,display:'flex',alignItems:'center',gap:12}}>
             <div style={{width:40,height:40,borderRadius:10,display:'flex',alignItems:'center',justifyContent:'center',
                          background:ROLE_CFG[form.role].bg,flexShrink:0}}>
@@ -238,7 +230,7 @@ export default function UserManagement() {
         </div>
         <div style={{flex:1,background:'#1E293B',border:'1px solid rgba(255,255,255,0.10)',borderRadius:12,padding:'12px 16px'}}>
           <p style={{fontFamily:'JetBrains Mono,monospace',fontSize:24,fontWeight:700,color:'#60A5FA',margin:0}}>{Object.keys(grouped).length}</p>
-          <p style={{fontSize:11,color:'#64748B',margin:'2px 0 0',textTransform:'uppercase',letterSpacing:'0.06em'}}>Aeropuertos</p>
+          <p style={{fontSize:11,color:'#64748B',margin:'2px 0 0',textTransform:'uppercase',letterSpacing:'0.06em'}}>Organizaciones</p>
         </div>
       </div>
 
@@ -249,14 +241,14 @@ export default function UserManagement() {
         </div>
       ) : (
         <div style={{padding:'8px 16px',display:'flex',flexDirection:'column',gap:20}}>
-          {Object.entries(grouped).map(([code, airportUsers]) => (
+          {Object.entries(grouped).map(([code, orgUsers]) => (
             <div key={code}>
               <p style={{fontSize:11,fontWeight:500,color:'#334155',textTransform:'uppercase',
                          letterSpacing:'0.08em',marginBottom:8,fontFamily:'JetBrains Mono,monospace'}}>
-                {code} · {AIRPORTS_CO.find(a=>a.code===code)?.name||code}
+                {code==='__none' ? 'Plataforma (sin organización)' : orgNameOf(code)}
               </p>
               <div style={{display:'flex',flexDirection:'column',gap:2}}>
-                {airportUsers.map(u => {
+                {orgUsers.map(u => {
                   const cfg = ROLE_CFG[u.role]||ROLE_CFG.inspector
                   const isMe = u.id === user?.uid
                   return (
@@ -331,7 +323,7 @@ export default function UserManagement() {
               <p style={{fontSize:15,fontWeight:600,color:'#F1F5F9',margin:0}}>{sheet.name}</p>
               <p style={{fontSize:12,color:'#64748B',margin:'2px 0 0'}}>{sheet.email}</p>
               <p style={{fontSize:11,fontWeight:600,marginTop:6,fontFamily:'JetBrains Mono,monospace',color:'#475569'}}>
-                {sheet.airportCode} · {ROLE_CFG[sheet.role]?.label}
+                {sheet.orgId ? orgNameOf(sheet.orgId) : 'Plataforma'} · {ROLE_CFG[sheet.role]?.label}
               </p>
             </div>
 
@@ -360,13 +352,13 @@ export default function UserManagement() {
             {/* Transfer */}
             {isSuperAdmin && (
               <div style={{padding:'8px 20px',borderBottom:'1px solid rgba(255,255,255,0.04)'}}>
-                <p style={{fontSize:11,color:'#475569',textTransform:'uppercase',letterSpacing:'0.08em',margin:'8px 0 10px'}}>Trasladar a</p>
+                <p style={{fontSize:11,color:'#475569',textTransform:'uppercase',letterSpacing:'0.08em',margin:'8px 0 10px'}}>Trasladar a otra organización</p>
                 <select onChange={e=>e.target.value&&handleTransfer(sheet.id,e.target.value)}
                   defaultValue=""
                   style={{...selectStyle,minHeight:40,fontSize:13}}>
-                  <option value="">Selecciona aeropuerto</option>
-                  {AIRPORTS_CO.filter(a=>a.code!==sheet.airportCode).map(a=>(
-                    <option key={a.code} value={a.code}>{a.code} — {a.name}</option>
+                  <option value="">Selecciona organización</option>
+                  {orgs.filter(o=>o.id!==sheet.orgId).map(o=>(
+                    <option key={o.id} value={o.id}>{o.name}</option>
                   ))}
                 </select>
               </div>
