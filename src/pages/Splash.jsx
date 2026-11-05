@@ -23,7 +23,7 @@ export default function Splash() {
                   letterSpacing:'-0.03em'}}>REVIX</h1>
       <p style={{fontFamily:'JetBrains Mono,monospace',fontSize:11,color:'#334155',
                  margin:'0 0 40px',textTransform:'uppercase',letterSpacing:'0.12em'}}>
-        ARFF · UAEAC · Colombia
+        Inspección de extintores · Colombia
       </p>
 
       {/* Loading dots */}

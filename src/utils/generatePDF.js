@@ -1,6 +1,7 @@
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
-import { AEROCIVIL_LOGO } from './logoBase64'
+import { REVIX_LOGO } from './revixLogo'
+import { reportOrgName } from './reportMeta'
 
 function chk(val) {
   if (val===true  || val===1 || val==='true')  return 'OK'
@@ -23,7 +24,6 @@ function tipoBucket(type) {
 // index = column index in the table (0-based)
 const VERTICAL_COLS = {
   2:  'POS',
-  7:  'CAPACIDAD',
   3:  'SOLKAFLAM',
   4:  'CO2',
   5:  'AGUA',
@@ -40,7 +40,15 @@ const VERTICAL_COLS = {
   16: 'SEÑALIZACION',
 }
 
-function drawPageHeader(doc, inspection, airportName, W, LG, MG, BK, DG) {
+// Recorta el texto para que quepa en `maxW` mm con la fuente actual.
+function fit(doc, text, maxW) {
+  let t = String(text ?? '')
+  while (t.length > 1 && doc.getTextWidth(t) > maxW) t = t.slice(0, -2) + '…'
+  return t
+}
+
+function drawPageHeader(doc, inspection, W, LG, MG, BK, DG) {
+  const orgName = reportOrgName(inspection)
   // Outer border
   doc.setDrawColor(...MG); doc.setLineWidth(0.4)
   doc.rect(5, 5, W-10, H_HEADER)
@@ -61,14 +69,13 @@ function drawPageHeader(doc, inspection, airportName, W, LG, MG, BK, DG) {
   doc.setFillColor(255,255,255)
   doc.rect(5.5, 5.5, 34, H_HEADER-0.5, 'F')
   const logoW=26, logoH=26, logoX=5+(35-logoW)/2, logoY=6
-  try { doc.addImage(AEROCIVIL_LOGO,'PNG',logoX,logoY,logoW,logoH) } catch(e) {}
+  try { doc.addImage(REVIX_LOGO,'PNG',logoX,logoY,logoW,logoH) } catch { /* sin logo */ }
 
   // Title
   const cx = 40+(W-10-40)/2
   doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(120,120,120)
   doc.text('REVISION TECNICA DE EXTINTORES', cx, 5+14, {align:'center'})
   doc.setFont('helvetica','normal'); doc.setFontSize(7); doc.setTextColor(...DG)
-  doc.text(`Aeropuerto: ${airportName}`, cx, 5+21, {align:'center'})
   doc.text(`Inspector: ${inspection.inspectorName}   |   Fecha: ${inspection.date}   |   Hora inicio: ${inspection.startTime||'--'}   Hora fin: ${inspection.endTime||'--'}`, cx, 5+26, {align:'center'})
 
   // Metadata strip
@@ -77,14 +84,17 @@ function drawPageHeader(doc, inspection, airportName, W, LG, MG, BK, DG) {
   const mw=(W-10)/3
   doc.line(5+mw,mY,5+mw,mY+8); doc.line(5+mw*2,mY,5+mw*2,mY+8)
   doc.setFont('helvetica','bold'); doc.setFontSize(6.5); doc.setTextColor(...BK)
-  doc.text('Clave: MSER 5.0-12-006',          5+mw/2,      mY+5, {align:'center'})
-  doc.text('Version: 04',                      5+mw+mw/2,   mY+5, {align:'center'})
-  doc.text('Fecha de aprobacion: 29/11/2022',  5+mw*2+mw/2, mY+5, {align:'center'})
+  const cells = [
+    `Organizacion: ${orgName}`,
+    `NIT: ${inspection.orgNit || '--'}`,
+    `Sede: ${inspection.siteName || '--'}`,
+  ]
+  cells.forEach((t, i) => doc.text(fit(doc, t, mw-4), 5+mw*i+mw/2, mY+5, {align:'center'}))
 }
 
 const H_HEADER = 32 // header block height in mm
 
-export function generateInspectionPDF(inspection, extinguishers, airportName, omitidos=[]) {
+export function generateInspectionPDF(inspection, extinguishers, omitidos=[]) {
   const doc = new jsPDF({ orientation:'landscape', unit:'mm', format:'a4' })
   const W = doc.internal.pageSize.getWidth()
   const H = doc.internal.pageSize.getHeight()
@@ -92,7 +102,7 @@ export function generateInspectionPDF(inspection, extinguishers, airportName, om
   const BK=[0,0,0], WH=[255,255,255], LG=[210,210,210], MG=[180,180,180], DG=[80,80,80]
 
   // Draw header on page 1
-  drawPageHeader(doc, inspection, airportName, W, LG, MG, BK, DG)
+  drawPageHeader(doc, inspection, W, LG, MG, BK, DG)
 
   // ── TABLE ────────────────────────────────────────────
   const tY = 5 + H_HEADER + 8 + 1  // header + metadata strip + gap
@@ -244,9 +254,9 @@ export function generateInspectionPDF(inspection, extinguishers, airportName, om
       }
     },
 
-    didDrawPage(data) {
+    didDrawPage() {
       // Repeat institutional header on every page
-      drawPageHeader(doc, inspection, airportName, W, LG, MG, BK, DG)
+      drawPageHeader(doc, inspection, W, LG, MG, BK, DG)
     },
 
     didParseCell(data) {
@@ -284,7 +294,7 @@ export function generateInspectionPDF(inspection, extinguishers, airportName, om
 
   // Footer
   doc.setFontSize(5); doc.setTextColor(180,180,180); doc.setFont('helvetica','normal')
-  doc.text(`REVIX · Sistema de Inspeccion de Extintores · UAEAC · ${new Date().toLocaleString('es-CO')}`, W/2, H-6, {align:'center'})
+  doc.text(`REVIX · Sistema de Inspeccion de Extintores · ${new Date().toLocaleString('es-CO')}`, W/2, H-6, {align:'center'})
 
   return doc
 }

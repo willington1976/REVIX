@@ -9,12 +9,10 @@ import { encodeQRPayload } from '../utils/qrHelpers'
 import { TopBar, AppFooter } from '../components/AppShell'
 import { worstStatus, LEVEL_LABEL, hydroIntervalYears, hydroExpiryDate } from '../utils/expiry'
 import SiteSelect from '../components/SiteSelect'
-import { EXTINGUISHER_TYPES, defaultHydroYears } from '../utils/extinguisherTypes'
+import { EXTINGUISHER_TYPES, ZONES, defaultHydroYears } from '../utils/extinguisherTypes'
 import jsPDF from 'jspdf'
 
 const TYPES = EXTINGUISHER_TYPES.filter(t=>t!=='Otro')
-const ZONES = ['Terminal Nacional','Terminal Internacional','Sala de Pasajeros','Pasillos',
-  'Servicios Médicos','Torre de Control','Área de Rampa','Hangares','Bomberos/BAE','Otro']
 
 const inputCls = "w-full bg-[#0A0F1E] border border-white/8 text-white rounded-xl px-4 text-sm focus:outline-none focus:border-[#1D6FE8] transition-colors font-mono"
 
@@ -231,7 +229,7 @@ export default function ExtinguisherDetail() {
               <Field label="Zona">
                 <select value={form.zone} onChange={e=>set('zone',e.target.value)}
                   className={inputCls} style={{minHeight:48}}>
-                  {ZONES.map(z=><option key={z} value={z}>{z}</option>)}
+                  {(ZONES.includes(form.zone) ? ZONES : [form.zone, ...ZONES]).map(z=><option key={z} value={z}>{z}</option>)}
                 </select>
               </Field>
               <Field label="Ubicación exacta">
@@ -276,7 +274,7 @@ export default function ExtinguisherDetail() {
 
               <Field label="# Placa de inventario">
                 <input value={form.placa||''} onChange={e=>set('placa',e.target.value)}
-                  placeholder="AERO-2024-001" className={inputCls} style={{minHeight:48}}/>
+                  placeholder="PLACA-2024-001" className={inputCls} style={{minHeight:48}}/>
               </Field>
 
               <div className="grid grid-cols-2 gap-3">

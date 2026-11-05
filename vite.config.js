@@ -12,9 +12,9 @@ export default defineConfig({
       injectRegister: 'auto',
       includeAssets: ['favicon.ico', 'favicon-16x16.png', 'favicon-32x32.png', 'apple-touch-icon.png'],
       manifest: {
-        name: 'REVIX - Inspección ARFF',
+        name: 'REVIX - Inspección de Extintores',
         short_name: 'REVIX',
-        description: 'Sistema de inspección de extintores aeroportuarios',
+        description: 'Sistema de inspección y control de extintores para organizaciones y sedes',
         theme_color: '#0F172A',
         background_color: '#0F172A',
         display: 'standalone',

@@ -11,3 +11,7 @@ const TWELVE_YEARS = ['PQS (Polvo Químico Seco)', 'Halotron', 'Clase D']
 export function defaultHydroYears(type) {
   return TWELVE_YEARS.includes(type) ? 12 : 5
 }
+
+// Ubicaciones frecuentes dentro de una sede ("Otro" permite texto libre).
+export const ZONES = ['Recepción','Pasillos','Oficinas','Salones','Laboratorios','Cocina',
+  'Bodega','Parqueadero','Escaleras','Sala de máquinas','Zona común','Otro']

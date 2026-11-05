@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { getDocs, query, orderBy } from 'firebase/firestore'
 import { reportsCol } from '../lib/paths'
-import { reportOrgId, reportOrgName } from '../utils/reportMeta'
+import { reportOrgId } from '../utils/reportMeta'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
 import { useAuth } from '../contexts/AuthContext'
@@ -46,7 +46,7 @@ export default function Reports() {
           signage:item.checks.signage===true,
         } : {}
       }))
-      const pdf = generateInspectionPDF(r, items, reportOrgName(r), r.omitidos||[])
+      const pdf = generateInspectionPDF(r, items, r.omitidos||[])
       const fileName = `REVIX_Inspeccion_${reportOrgId(r)}_${r.date}.pdf`
       const blob = pdf.output('blob')
       const file = new File([blob], fileName, {type:'application/pdf'})

@@ -48,7 +48,7 @@ export default function Login() {
           <p style={{fontSize:12, color:'#475569', margin:'6px 0 0',
                      fontFamily:'JetBrains Mono,monospace', letterSpacing:'0.1em',
                      textTransform:'uppercase'}}>
-            ARFF · UAEAC · Colombia
+            Inspección de extintores · Colombia
           </p>
         </div>
 
@@ -64,7 +64,7 @@ export default function Login() {
               Correo electrónico
             </label>
             <input type="email" value={email} onChange={e=>setEmail(e.target.value)} required
-              placeholder="inspector@aerocivil.gov.co" style={inp}/>
+              placeholder="inspector@empresa.com" style={inp}/>
           </div>
 
           <div>
@@ -106,7 +106,7 @@ export default function Login() {
         <p style={{fontSize:11, color:'#1E293B', margin:'24px 0 0',
                    fontFamily:'JetBrains Mono,monospace', letterSpacing:'0.08em',
                    textTransform:'uppercase'}}>
-          Bomberos Aeronáuticos · Sistema de Inspección
+          Sistema de Inspección de Extintores
         </p>
       </div>
     </div>

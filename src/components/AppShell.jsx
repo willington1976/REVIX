@@ -30,7 +30,7 @@ export function AppFooter() {
   return (
     <div className="fixed bottom-0 left-0 right-0 border-t px-4 py-2 flex items-center justify-between z-10"
          style={{background:'rgba(10,15,30,0.95)', borderColor:'rgba(255,255,255,0.05)'}}>
-      <span style={{fontFamily:'JetBrains Mono,monospace',fontSize:10,color:'#334155'}}>REVIX v1.0 · ARFF</span>
+      <span style={{fontFamily:'JetBrains Mono,monospace',fontSize:10,color:'#334155'}}>REVIX v1.0</span>
       <div className="flex items-center gap-1.5">
         <div style={{width:6,height:6,borderRadius:'50%',background:online?'#22C55E':'#DC2626'}}/>
         <span style={{fontFamily:'JetBrains Mono,monospace',fontSize:10,color:'#334155'}}>

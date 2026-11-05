@@ -46,7 +46,7 @@ export default function NotFound() {
 
       <p style={{position:'fixed',bottom:16,fontFamily:'JetBrains Mono,monospace',
                  fontSize:10,color:'#1E293B',textTransform:'uppercase',letterSpacing:'0.08em'}}>
-        REVIX v1.0 · ARFF
+        REVIX v1.0
       </p>
     </div>
   )

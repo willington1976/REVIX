@@ -1,0 +1,19 @@
+import { describe, it, expect } from 'vitest'
+import { generateInspectionPDF } from './generatePDF'
+
+const item = { serial: 'EXT-1', zone: 'Bodega', exactLocation: 'Puerta 2', type: 'CO2', capacity: '5 kg',
+  checks: { pressure: true, pasador: true, seal: true, paint: true, handle: true, hose: true, nozzle: true, cylinder: true, signage: false },
+  novedad: 'Señal caída', result: 'novedad' }
+
+describe('generateInspectionPDF', () => {
+  it('genera el PDF con informe nuevo (org, NIT y sede)', () => {
+    const pdf = generateInspectionPDF(
+      { orgName: 'Colegio San José', orgNit: '900.123.456-7', siteName: 'Sede Norte', inspectorName: 'Ana', date: '2026-11-05' },
+      [item])
+    expect(pdf.output('arraybuffer').byteLength).toBeGreaterThan(1000)
+  })
+  it('no se rompe con informes antiguos (airportName / airportCode)', () => {
+    const pdf = generateInspectionPDF({ airportCode: 'EYP', airportName: 'El Yopal', inspectorName: 'Ana', date: '2026-01-01' }, [item])
+    expect(pdf.getNumberOfPages()).toBeGreaterThanOrEqual(1)
+  })
+})

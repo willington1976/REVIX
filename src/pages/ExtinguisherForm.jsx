@@ -6,14 +6,12 @@ import { useNavigate } from 'react-router-dom'
 import { QRCodeCanvas as QRCode } from 'qrcode.react'
 import { encodeQRPayload } from '../utils/qrHelpers'
 import { TopBar, AppFooter } from '../components/AppShell'
-import { EXTINGUISHER_TYPES, defaultHydroYears } from '../utils/extinguisherTypes'
+import { EXTINGUISHER_TYPES, ZONES, defaultHydroYears } from '../utils/extinguisherTypes'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
 import jsPDF from 'jspdf'
 
 const TYPES = EXTINGUISHER_TYPES
-const ZONES = ['Terminal Nacional','Terminal Internacional','Sala de Pasajeros','Pasillos',
-  'Servicios Médicos','Torre de Control','Área de Rampa','Hangares','Bomberos/BAE','Otro']
 
 const inp = {
   width:'100%', background:'#111827', border:'1px solid rgba(255,255,255,0.12)',
@@ -150,7 +148,7 @@ export default function ExtinguisherForm() {
             </Field>
             <Field label="# Placa inventario">
               <input value={form.placa} onChange={e=>set('placa',e.target.value)}
-                placeholder="AERO-001" style={inp}/>
+                placeholder="PLACA-001" style={inp}/>
             </Field>
           </div>
           <Field label="Tipo *">

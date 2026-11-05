@@ -29,7 +29,7 @@ const EyeBtn = ({show,onToggle}) => (
 )
 
 export default function MyAccount() {
-  const { user, profile } = useAuth()
+  const { user, profile, orgName, isSuperAdmin } = useAuth()
   const navigate = useNavigate()
   const cfg = ROLE_CFG[profile?.role] || ROLE_CFG.inspector
 
@@ -85,7 +85,7 @@ export default function MyAccount() {
               <span style={{fontSize:11, fontWeight:600, padding:'3px 8px', borderRadius:6,
                             background:'rgba(255,255,255,0.04)', color:'#64748B',
                             fontFamily:'JetBrains Mono,monospace'}}>
-                {profile?.airportCode} · {profile?.airportName}
+                {isSuperAdmin ? 'Plataforma' : orgName}
               </span>
             </div>
           </div>
@@ -136,14 +136,14 @@ export default function MyAccount() {
           <p style={{fontSize:13, fontWeight:600, color:'#94A3B8', margin:'0 0 14px'}}>Información del sistema</p>
           {[
             ['Aplicación','REVIX v1.0'],
-            ['Sistema','Inspección ARFF · UAEAC'],
-            ['Aeropuerto',`${profile?.airportCode} · ${profile?.airportName}`],
+            ['Sistema','Inspección de extintores'],
+            ['Organización', isSuperAdmin ? 'Plataforma' : orgName],
             ['Rol',cfg.label],
           ].map(([k,v])=>(
             <div key={k} style={{display:'flex',justifyContent:'space-between',alignItems:'center',
                                   padding:'10px 0',borderBottom:'1px solid rgba(255,255,255,0.04)'}}>
               <span style={{fontSize:13,color:'#475569'}}>{k}</span>
-              <span style={{fontSize:13,fontWeight:500,color:'#94A3B8',fontFamily:k==='Aeropuerto'?'JetBrains Mono,monospace':'Inter,sans-serif'}}>{v}</span>
+              <span style={{fontSize:13,fontWeight:500,color:'#94A3B8',fontFamily:k==='Organización'?'JetBrains Mono,monospace':'Inter,sans-serif'}}>{v}</span>
             </div>
           ))}
         </div>

@@ -218,7 +218,7 @@ export default function InspectSession() {
         totalOmitidos:omitidos.length, createdAt:serverTimestamp(),
       }
       await addDoc(reportsCol(orgId), data)
-      const pdfDoc = generateInspectionPDF(data,enriched,data.orgName,omitidos)
+      const pdfDoc = generateInspectionPDF(data,enriched,omitidos)
       const fileName = `REVIX_Inspeccion_${orgId}_${sessionDate}.pdf`
       const blob = pdfDoc.output('blob')
       const file = new File([blob], fileName, { type:'application/pdf' })
@@ -381,7 +381,7 @@ export default function InspectSession() {
             </div>
           </div>
           <div className="absolute bottom-3 left-0 right-0 flex justify-center">
-            <span className="font-mono text-[10px] text-white/30 uppercase tracking-widest">Cámara trasera · ARFF</span>
+            <span className="font-mono text-[10px] text-white/30 uppercase tracking-widest">Cámara trasera</span>
           </div>
         </div>
         <p className="font-mono text-[10px] text-slate-600 text-center uppercase tracking-widest">Apunta al QR pegado en el extintor</p>
