@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
-import { doc, getDoc, updateDoc, deleteDoc, serverTimestamp, collection, query, where, orderBy, limit, getDocs } from 'firebase/firestore'
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage'
-import { db, storage } from '../firebase'
+import { getDoc, updateDoc, deleteDoc, serverTimestamp, query, orderBy, limit, getDocs } from 'firebase/firestore'
+import { uploadBytes, getDownloadURL } from 'firebase/storage'
+import { extinguisherDoc, reportsCol, extinguisherPhotoRef } from '../lib/paths'
 import { useAuth } from '../contexts/AuthContext'
 import { useNavigate, useParams } from 'react-router-dom'
 import { QRCodeCanvas as QRCode } from 'qrcode.react'
@@ -35,7 +35,7 @@ function statusBadge(expiryDate) {
 
 export default function ExtinguisherDetail() {
   const { id } = useParams()
-  const { profile } = useAuth()
+  const { orgId } = useAuth()
   const navigate = useNavigate()
   const qrRef = useRef()
 
@@ -57,7 +57,7 @@ export default function ExtinguisherDetail() {
     try {
       const snap = await getDocs(
         query(
-          collection(db, 'airports', profile.airportCode, 'reports'),
+          reportsCol(orgId),
           orderBy('createdAt', 'desc'),
           limit(20)
         )
@@ -74,7 +74,7 @@ export default function ExtinguisherDetail() {
   }
 
   useEffect(() => {
-    getDoc(doc(db, 'airports', profile.airportCode, 'extinguishers', id))
+    getDoc(extinguisherDoc(orgId, id))
       .then(snap => {
         if (snap.exists()) {
           const data = { id: snap.id, ...snap.data() }
@@ -83,14 +83,14 @@ export default function ExtinguisherDetail() {
         }
         setLoading(false)
       })
-  }, [id])
+  }, [id, orgId])
 
   const set = (k, v) => setForm(p => ({ ...p, [k]: v }))
 
   const handleSave = async () => {
     setSaving(true)
     try {
-      await updateDoc(doc(db, 'airports', profile.airportCode, 'extinguishers', id), {
+      await updateDoc(extinguisherDoc(orgId, id), {
         serial: form.serial,
         placa: form.placa || '',
         zone: form.zone,
@@ -124,15 +124,15 @@ export default function ExtinguisherDetail() {
     pdf.setFont('helvetica', 'bold')
     pdf.text(ext.serial, 40, 70, { align: 'center' })
     pdf.text(ext.zone, 40, 74, { align: 'center' })
-    pdf.text(profile.airportCode, 40, 78, { align: 'center' })
-    pdf.save(`QR_${ext.serial}_${profile.airportCode}.pdf`)
+    pdf.text(orgId, 40, 78, { align: 'center' })
+    pdf.save(`QR_${ext.serial}_${orgId}.pdf`)
   }
 
   const handleDelete = async () => {
     if (deleteConfirm !== ext.serial) { alert('El serial no coincide'); return }
     setDeleting(true)
     try {
-      await deleteDoc(doc(db, 'airports', profile.airportCode, 'extinguishers', id))
+      await deleteDoc(extinguisherDoc(orgId, id))
       navigate('/extinguishers')
     } catch(err) {
       alert('Error al eliminar: ' + err.message)
@@ -146,11 +146,11 @@ export default function ExtinguisherDetail() {
     if (!file) return
     setUploadingPhoto(type)
     try {
-      const storageRef = ref(storage, `extinguishers/${profile.airportCode}/${id}_${type}`)
+      const storageRef = extinguisherPhotoRef(orgId, id, type)
       await uploadBytes(storageRef, file)
       const url = await getDownloadURL(storageRef)
       const field = type === 'context' ? 'photoContext' : 'photoClose'
-      await updateDoc(doc(db, 'airports', profile.airportCode, 'extinguishers', id), { [field]: url })
+      await updateDoc(extinguisherDoc(orgId, id), { [field]: url })
       setExt(p => ({ ...p, [field]: url }))
     } catch (err) {
       alert('Error al subir foto: ' + err.message)
@@ -171,7 +171,7 @@ export default function ExtinguisherDetail() {
     </div>
   )
 
-  const qrValue = encodeQRPayload(profile.airportCode, id)
+  const qrValue = encodeQRPayload(orgId, id)
   const badge = statusBadge(ext.expiryDate)
 
   return (
@@ -347,7 +347,7 @@ export default function ExtinguisherDetail() {
             <div ref={qrRef} className="inline-block bg-white p-3 rounded-xl">
               <QRCode value={qrValue} size={200} level="H"/>
             </div>
-            <p className="font-mono text-xs text-slate-500 mt-3">{ext.serial} · {profile.airportCode}</p>
+            <p className="font-mono text-xs text-slate-500 mt-3">{ext.serial} · {orgId}</p>
             <p className="font-mono text-[10px] text-slate-700 mt-1">ID: {id.slice(0,12)}...</p>
           </div>
           <div className="bg-[#0F172A] border border-white/5 rounded-xl px-4 py-3">

@@ -1,28 +1,25 @@
 import { useState, useEffect } from 'react'
-import { collection, getDocs, doc, getDoc } from 'firebase/firestore'
-import { db } from '../firebase'
+import { getDocs } from 'firebase/firestore'
+import { extinguishersCol } from '../lib/paths'
 import { useAuth } from '../contexts/AuthContext'
 
 export default function AlertsBanner() {
-  const { profile } = useAuth()
+  const { orgId } = useAuth()
   const [alerts, setAlerts] = useState([])
   const [expanded, setExpanded] = useState(false)
   const [dismissed, setDismissed] = useState(false)
 
   useEffect(() => {
-    if (!profile?.airportCode || dismissed) return
+    if (!orgId || dismissed) return
     loadAlerts()
-  }, [profile])
+  }, [orgId])
 
   const loadAlerts = async () => {
     try {
       const now = new Date()
       const in60 = new Date(now); in60.setDate(in60.getDate() + 60)
 
-      // Load extinguishers for this airport
-      const extSnap = await getDocs(
-        collection(db, 'airports', profile.airportCode, 'extinguishers')
-      )
+      const extSnap = await getDocs(extinguishersCol(orgId))
 
       const found = []
       extSnap.docs.forEach(d => {
@@ -72,8 +69,8 @@ export default function AlertsBanner() {
         if (vencidos > 0 || criticos > 0) {
           new Notification('REVIX — Alerta de vencimiento', {
             body: vencidos > 0
-              ? `${vencidos} extintor(es) VENCIDO(S) en ${profile.airportCode}`
-              : `${criticos} extintor(es) por vencer en ${profile.airportCode}`,
+              ? `${vencidos} extintor(es) VENCIDO(S) en ${orgId}`
+              : `${criticos} extintor(es) por vencer en ${orgId}`,
             icon: '/pwa-192x192.png',
             tag: 'revix-expiry'
           })
@@ -120,7 +117,7 @@ export default function AlertsBanner() {
               }
             </p>
             <p className="font-mono text-[10px] text-slate-500 mt-0.5">
-              {profile.airportCode} · Toca para ver detalles
+              {orgId} · Toca para ver detalles
             </p>
           </div>
         </div>

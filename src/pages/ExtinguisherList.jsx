@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
-import { collection, getDocs, query, orderBy } from 'firebase/firestore'
-import { db } from '../firebase'
+import { getDocs, query, orderBy } from 'firebase/firestore'
+import { extinguishersCol } from '../lib/paths'
 import { useAuth } from '../contexts/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import { TopBar, AppFooter } from '../components/AppShell'
@@ -39,7 +39,7 @@ const FILTER_TABS = [
 ]
 
 export default function ExtinguisherList() {
-  const { profile } = useAuth()
+  const { profile, orgId } = useAuth()
   const navigate = useNavigate()
   const isInspector = profile?.role === 'inspector'
   const [extinguishers, setExtinguishers] = useState([])
@@ -48,9 +48,9 @@ export default function ExtinguisherList() {
   const [filter, setFilter] = useState('all')
 
   useEffect(() => {
-    getDocs(query(collection(db,'airports',profile.airportCode,'extinguishers'),orderBy('createdAt','desc')))
+    getDocs(query(extinguishersCol(orgId),orderBy('createdAt','desc')))
       .then(snap=>{setExtinguishers(snap.docs.map(d=>({id:d.id,...d.data()}))); setLoading(false)})
-  }, [])
+  }, [orgId])
 
   const filtered = extinguishers.filter(e => {
     const q = search.toLowerCase()

@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react'
-import { collection, addDoc, serverTimestamp, getDocs, query, where } from 'firebase/firestore'
-import { db } from '../firebase'
+import { addDoc, serverTimestamp, getDocs, query, where } from 'firebase/firestore'
+import { extinguishersCol } from '../lib/paths'
 import { useAuth } from '../contexts/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import { QRCodeCanvas as QRCode } from 'qrcode.react'
@@ -26,7 +26,7 @@ const Field = ({label, children}) => (
 )
 
 export default function ExtinguisherForm() {
-  const { profile } = useAuth()
+  const { profile, orgId } = useAuth()
   const navigate = useNavigate()
   const qrRef = useRef()
   const [saving, setSaving] = useState(false)
@@ -48,19 +48,18 @@ export default function ExtinguisherForm() {
     try {
       // Check for duplicate serial
       const dupSnap = await getDocs(query(
-        collection(db,'airports',profile.airportCode,'extinguishers'),
+        extinguishersCol(orgId),
         where('serial','==',form.serial.trim())
       ))
       if (!dupSnap.empty) {
         alert(`Ya existe un extintor con serial "${form.serial}" en el inventario.`)
         setSaving(false); return
       }
-      const ref = await addDoc(collection(db,'airports',profile.airportCode,'extinguishers'), {
+      const ref = await addDoc(extinguishersCol(orgId), {
         ...form,
         type: finalType,
         zone: finalZone,
         serial: form.serial.trim(),
-        airportCode:profile.airportCode, airportName:profile.airportName||profile.airportCode,
         createdAt:serverTimestamp(), createdBy:profile.name||'admin', active:true,
       })
       setSavedId(ref.id)
@@ -76,11 +75,11 @@ export default function ExtinguisherForm() {
     pdf.setFontSize(7); pdf.setFont('helvetica','bold')
     pdf.text(form.serial,40,70,{align:'center'})
     pdf.text(form.zone,40,74,{align:'center'})
-    pdf.text(profile.airportCode,40,78,{align:'center'})
-    pdf.save(`QR_${form.serial}_${profile.airportCode}.pdf`)
+    pdf.text(orgId,40,78,{align:'center'})
+    pdf.save(`QR_${form.serial}_${orgId}.pdf`)
   }
 
-  const qrValue = savedId ? encodeQRPayload(profile.airportCode, savedId) : ''
+  const qrValue = savedId ? encodeQRPayload(orgId, savedId) : ''
 
   if (savedId) return (
     <div style={{minHeight:'100vh', background:'#111827', paddingBottom:80}}>
@@ -99,7 +98,7 @@ export default function ExtinguisherForm() {
                      textTransform:'uppercase', letterSpacing:'0.06em'}}>Registrado correctamente</p>
           <p style={{fontFamily:'JetBrains Mono,monospace', fontSize:24, fontWeight:700,
                      color:'#F1F5F9', margin:'8px 0 4px'}}>{form.serial}</p>
-          <p style={{fontSize:12, color:'#475569', margin:0}}>{profile.airportCode} · {form.zone}</p>
+          <p style={{fontSize:12, color:'#475569', margin:0}}>{orgId} · {form.zone}</p>
         </div>
 
         {/* QR */}

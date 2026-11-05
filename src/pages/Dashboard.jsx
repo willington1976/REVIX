@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { useNavigate } from 'react-router-dom'
-import { collection, getDocs, query, where, orderBy } from 'firebase/firestore'
-import { db } from '../firebase'
+import { getDocs, query, where, orderBy } from 'firebase/firestore'
+import { extinguishersCol, reportsCol } from '../lib/paths'
 import { AppFooter } from '../components/AppShell'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
 import AlertsBanner from '../components/AlertsBanner'
@@ -11,7 +11,7 @@ import { useNotifications } from '../hooks/useNotifications'
 const ROLE_LABEL = { superadmin:'Super Admin', admin:'Administrador', inspector:'Inspector' }
 
 export default function Dashboard() {
-  const { user, profile, logout } = useAuth()
+  const { user, profile, orgId, logout } = useAuth()
   const navigate = useNavigate()
   const role = profile?.role || 'inspector'
   const [stats, setStats] = useState(null)
@@ -22,15 +22,15 @@ export default function Dashboard() {
 
   useEffect(() => {
     const load = async () => {
-      if (!profile?.airportCode) return
+      if (!orgId) return
       try {
         const now = new Date()
         const y = now.getFullYear(), m = now.getMonth()
         const firstDay = `${y}-${String(m+1).padStart(2,'0')}-01`
         const lastDay  = `${y}-${String(m+1).padStart(2,'0')}-${new Date(y,m+1,0).getDate()}`
-        const extSnap = await getDocs(collection(db,'airports',profile.airportCode,'extinguishers'))
+        const extSnap = await getDocs(extinguishersCol(orgId))
         const reportsSnap = await getDocs(query(
-          collection(db,'airports',profile.airportCode,'reports'),
+          reportsCol(orgId),
           where('date','>=',firstDay), where('date','<=',lastDay), orderBy('date','desc')
         ))
         if (reportsSnap.empty) {
@@ -51,7 +51,7 @@ export default function Dashboard() {
       } catch(e){console.error(e)} finally {setLoadingStats(false)}
     }
     load()
-  }, [profile])
+  }, [orgId])
 
   const adminActions = [
     { label:'Nueva Inspección', sub:'Escanear extintores', icon:'scan', path:'/inspect', primary:true },
@@ -97,7 +97,7 @@ export default function Dashboard() {
             {profile?.name}
           </p>
           <p style={{fontSize:12,color:'#475569',margin:'3px 0 0'}}>
-            {ROLE_LABEL[role]} · <span style={{fontFamily:'JetBrains Mono,monospace'}}>{profile?.airportCode}</span>
+            {ROLE_LABEL[role]} · <span style={{fontFamily:'JetBrains Mono,monospace'}}>{orgId}</span>
             <span style={{color:'#1D6FE8',marginLeft:6}}>Mi cuenta →</span>
           </p>
         </button>

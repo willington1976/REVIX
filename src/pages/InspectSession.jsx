@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
-import { doc, getDoc, setDoc, deleteDoc, collection, addDoc, getDocs, serverTimestamp } from 'firebase/firestore'
-import { db, storage } from '../firebase'
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage'
+import { getDoc, setDoc, deleteDoc, addDoc, getDocs, serverTimestamp } from 'firebase/firestore'
+import { uploadBytes, getDownloadURL } from 'firebase/storage'
+import { extinguishersCol, extinguisherDoc, reportsCol, draftDoc, inspectionPhotoRef } from '../lib/paths'
 import { useAuth } from '../contexts/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import { Html5Qrcode } from 'html5-qrcode'
@@ -24,7 +24,7 @@ const defaultChecks = () => ({ pressure:null,pasador:null,seal:null,paint:null,h
 const BG='#0A0F1E', CARD='#1E293B', BLUE='#1D6FE8', GREEN='#15803D', RED='#DC2626', AMBER='#B45309'
 
 export default function InspectSession() {
-  const { profile } = useAuth()
+  const { profile, orgId } = useAuth()
   const navigate = useNavigate()
   const scannerRef = useRef(null)
   const qrInstanceRef = useRef(null)
@@ -52,14 +52,14 @@ export default function InspectSession() {
   useEffect(() => {
     const init = async () => {
       const [extSnap, draftSnap] = await Promise.all([
-        getDocs(collection(db,'airports',profile.airportCode,'extinguishers')),
-        getDoc(doc(db,'airports',profile.airportCode,'drafts','current'))
+        getDocs(extinguishersCol(orgId)),
+        getDoc(draftDoc(orgId))
       ])
       setAllExt(extSnap.docs.map(d=>({id:d.id,...d.data()})))
       if (draftSnap.exists()) setDraftExists(true)
     }
     init()
-  }, [])
+  }, [orgId])
 
   const pending  = allExt.filter(e => !inspected.find(i => i.extinguisherId === e.id))
   const progress = allExt.length > 0 ? Math.round((inspected.length/allExt.length)*100) : 0
@@ -83,8 +83,8 @@ export default function InspectSession() {
         if (lockRef.current) return
         lockRef.current = true
         const payload = decodeQRPayload(text)
-        if (!payload || payload.airportCode !== profile.airportCode) {
-          setScanError('QR inválido o de otro aeropuerto')
+        if (!payload || payload.airportCode !== orgId) {
+          setScanError('QR inválido o de otra organización')
           setTimeout(() => { lockRef.current = false; setScanError('') }, 2500)
           return
         }
@@ -95,7 +95,7 @@ export default function InspectSession() {
         }
         try {
           await qr.stop()
-          const snap = await getDoc(doc(db,'airports',profile.airportCode,'extinguishers',payload.extinguisherId))
+          const snap = await getDoc(extinguisherDoc(orgId,payload.extinguisherId))
           if (!snap.exists()) { setScanError('Extintor no encontrado'); lockRef.current = false; return }
           setCurrentExt({ id:snap.id, ...snap.data() })
           setChecks(defaultChecks()); setNovedad(''); setPhoto(null); setPhotoPreview(null)
@@ -152,7 +152,7 @@ export default function InspectSession() {
     if (inspected.length === 0) return
     setSavingDraft(true)
     try {
-      await setDoc(doc(db,'airports',profile.airportCode,'drafts','current'), {
+      await setDoc(draftDoc(orgId), {
         sessionDate,
         startTime,
         inspectorName: profile.name,
@@ -169,7 +169,7 @@ export default function InspectSession() {
 
   const handleResumeDraft = async () => {
     try {
-      const snap = await getDoc(doc(db,'airports',profile.airportCode,'drafts','current'))
+      const snap = await getDoc(draftDoc(orgId))
       if (!snap.exists()) return
       const draft = snap.data()
       setSessionDate(draft.sessionDate || sessionDate)
@@ -180,7 +180,7 @@ export default function InspectSession() {
   }
 
   const handleDiscardDraft = async () => {
-    await deleteDoc(doc(db,'airports',profile.airportCode,'drafts','current'))
+    await deleteDoc(draftDoc(orgId))
     setDraftExists(false)
     setShowDraftModal(false)
   }
@@ -193,7 +193,7 @@ export default function InspectSession() {
         let photoUrl = null
         if (item.photo) {
           try {
-            const r = ref(storage,`inspections/${profile.airportCode}/${Date.now()}_${item.serial}`)
+            const r = inspectionPhotoRef(orgId, item.serial)
             await uploadBytes(r, item.photo); photoUrl = await getDownloadURL(r)
           } catch {}
         }
@@ -202,25 +202,25 @@ export default function InspectSession() {
       const endTime = new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'})
       const omitidos = pending.map(e=>({serial:e.serial,zone:e.zone,exactLocation:e.exactLocation}))
       const data = {
-        airportCode:profile.airportCode, airportName:profile.airportName||profile.airportCode,
+        orgId, orgName:profile.airportName||orgId,
         date:sessionDate, startTime, endTime, inspectorName:profile.name, inspectorUid:profile.uid||'',
         items:enriched, omitidos, totalRegistered:allExt.length, totalInspected:enriched.length,
         totalOk:enriched.filter(e=>e.result==='ok').length,
         totalNovedad:enriched.filter(e=>e.result==='novedad').length,
         totalOmitidos:omitidos.length, createdAt:serverTimestamp(),
       }
-      await addDoc(collection(db,'airports',profile.airportCode,'reports'), data)
-      const pdfDoc = generateInspectionPDF(data,enriched,profile.airportName||profile.airportCode,omitidos)
-      const fileName = `REVIX_Inspeccion_${profile.airportCode}_${sessionDate}.pdf`
+      await addDoc(reportsCol(orgId), data)
+      const pdfDoc = generateInspectionPDF(data,enriched,data.orgName,omitidos)
+      const fileName = `REVIX_Inspeccion_${orgId}_${sessionDate}.pdf`
       const blob = pdfDoc.output('blob')
       const file = new File([blob], fileName, { type:'application/pdf' })
       if (navigator.canShare && navigator.canShare({ files:[file] })) {
-        await navigator.share({ files:[file], title:`Inspección REVIX ${profile.airportCode} ${sessionDate}` })
+        await navigator.share({ files:[file], title:`Inspección REVIX ${orgId} ${sessionDate}` })
       } else {
         pdfDoc.save(fileName)
       }
       // Delete draft if existed
-      try { await deleteDoc(doc(db,'airports',profile.airportCode,'drafts','current')) } catch {}
+      try { await deleteDoc(draftDoc(orgId)) } catch {}
       navigate('/reports')
     } catch(err) { alert('Error: '+err.message) } finally { setSaving(false) }
   }
@@ -234,7 +234,7 @@ export default function InspectSession() {
         <div className="card-highlight rounded-2xl border border-white/8 p-5" style={{background:CARD}}>
           <p className="font-mono text-[10px] text-slate-500 uppercase tracking-widest mb-1">Inspector</p>
           <p className="text-white font-bold text-lg">{profile?.name}</p>
-          <p className="font-mono text-xs text-slate-500 mt-1">{profile?.airportName||profile?.airportCode}</p>
+          <p className="font-mono text-xs text-slate-500 mt-1">{profile?.airportName||orgId}</p>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div className="card-highlight rounded-2xl border border-white/8 p-4 text-center" style={{background:CARD}}>

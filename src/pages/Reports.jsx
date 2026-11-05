@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
-import { collection, getDocs, query, orderBy } from 'firebase/firestore'
-import { db } from '../firebase'
+import { getDocs, query, orderBy } from 'firebase/firestore'
+import { reportsCol } from '../lib/paths'
+import { reportOrgId, reportOrgName } from '../utils/reportMeta'
 import { useAuth } from '../contexts/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import { generateInspectionPDF } from '../utils/generatePDF'
@@ -9,14 +10,14 @@ import { TopBar, AppFooter } from '../components/AppShell'
 const MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
 
 export default function Reports() {
-  const { profile } = useAuth()
+  const { orgId } = useAuth()
   const navigate = useNavigate()
   const [reports, setReports] = useState([])
   const [loading, setLoading] = useState(true)
   const [collapsedYears, setCollapsedYears] = useState({})
 
   useEffect(() => {
-    getDocs(query(collection(db,'airports',profile.airportCode,'reports'),orderBy('createdAt','desc')))
+    getDocs(query(reportsCol(orgId),orderBy('createdAt','desc')))
       .then(snap => {
         const data = snap.docs.map(d=>({id:d.id,...d.data()}))
           .sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0))
@@ -28,7 +29,7 @@ export default function Reports() {
         setCollapsedYears(init)
         setLoading(false)
       })
-  }, [])
+  }, [orgId])
 
   const handleOpen = async (r) => {
     try {
@@ -42,12 +43,12 @@ export default function Reports() {
           signage:item.checks.signage===true,
         } : {}
       }))
-      const pdf = generateInspectionPDF(r, items, r.airportName||r.airportCode, r.omitidos||[])
-      const fileName = `REVIX_Inspeccion_${r.airportCode}_${r.date}.pdf`
+      const pdf = generateInspectionPDF(r, items, reportOrgName(r), r.omitidos||[])
+      const fileName = `REVIX_Inspeccion_${reportOrgId(r)}_${r.date}.pdf`
       const blob = pdf.output('blob')
       const file = new File([blob], fileName, {type:'application/pdf'})
       if (navigator.canShare && navigator.canShare({files:[file]})) {
-        await navigator.share({files:[file], title:`Inspección REVIX ${r.airportCode} ${r.date}`})
+        await navigator.share({files:[file], title:`Inspección REVIX ${reportOrgId(r)} ${r.date}`})
       } else { pdf.save(fileName) }
     } catch(err) { alert('Error: '+err.message) }
   }

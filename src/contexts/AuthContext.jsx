@@ -19,5 +19,8 @@ export function AuthProvider({ children }) {
   }, [])
   const login = (e,p) => signInWithEmailAndPassword(auth,e,p)
   const logout = () => signOut(auth)
-  return <AuthContext.Provider value={{user,profile,loading,login,logout}}>{!loading&&children}</AuthContext.Provider>
+  // orgId efectivo. TRANSICIÓN: mientras no se ejecute la migración, los usuarios
+  // viejos solo tienen airportCode (que equivale al orgId migrado).
+  const orgId = profile?.orgId ?? profile?.airportCode ?? null
+  return <AuthContext.Provider value={{user,profile,orgId,loading,login,logout}}>{!loading&&children}</AuthContext.Provider>
 }
