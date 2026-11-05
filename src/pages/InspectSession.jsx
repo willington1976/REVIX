@@ -8,6 +8,7 @@ import { Html5Qrcode } from 'html5-qrcode'
 import { TopBar, AppFooter } from '../components/AppShell'
 import { decodeQRPayload } from '../utils/qrHelpers'
 import { generateInspectionPDF } from '../utils/generatePDF'
+import { loadOrgBranding } from '../utils/branding'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
 
@@ -218,7 +219,7 @@ export default function InspectSession() {
         totalOmitidos:omitidos.length, createdAt:serverTimestamp(),
       }
       await addDoc(reportsCol(orgId), data)
-      const pdfDoc = generateInspectionPDF(data,enriched,omitidos)
+      const pdfDoc = generateInspectionPDF(data,enriched,omitidos,await loadOrgBranding(org))
       const fileName = `REVIX_Inspeccion_${orgId}_${sessionDate}.pdf`
       const blob = pdfDoc.output('blob')
       const file = new File([blob], fileName, { type:'application/pdf' })

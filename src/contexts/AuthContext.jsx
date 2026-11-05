@@ -12,6 +12,7 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true)
   const [org, setOrg] = useState(null)
   const [sites, setSites] = useState([])
+  const [orgVersion, setOrgVersion] = useState(0) // fuerza recarga tras editar la organización/sedes
   // Modo soporte (solo superadmin): vive en memoria, nunca en Firestore.
   const [supportOrgId, setSupportOrgId] = useState(null)
   useEffect(() => {
@@ -44,10 +45,11 @@ export function AuthProvider({ children }) {
       })
       .catch(err => { console.error('Error cargando organización:', err); if (alive) { setOrg(null); setSites([]) } })
     return () => { alive = false }
-  }, [orgId])
+  }, [orgId, orgVersion])
+  const refreshOrg = () => setOrgVersion(v => v + 1)
   const orgName = org?.name ?? profile?.airportName ?? orgId
 
   const login = (e,p) => signInWithEmailAndPassword(auth,e,p)
   const logout = () => { setSupportOrgId(null); return signOut(auth) }
-  return <AuthContext.Provider value={{user,profile,orgId,org,orgName,sites,isSuperAdmin,isSupport,readOnly,supportOrgId,setSupportOrgId,loading,login,logout}}>{!loading&&children}</AuthContext.Provider>
+  return <AuthContext.Provider value={{user,profile,orgId,org,orgName,sites,refreshOrg,isSuperAdmin,isSupport,readOnly,supportOrgId,setSupportOrgId,loading,login,logout}}>{!loading&&children}</AuthContext.Provider>
 }

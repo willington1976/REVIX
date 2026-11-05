@@ -47,7 +47,34 @@ function fit(doc, text, maxW) {
   return t
 }
 
-function drawPageHeader(doc, inspection, W, LG, MG, BK, DG) {
+const LOGO_BOX = 26 // mm
+
+// jsPDF solo admite PNG y JPEG.
+function imageFormat(dataUrl) {
+  const m = /^data:image\/(\w+)/.exec(dataUrl || '')
+  const t = m ? m[1].toLowerCase() : ''
+  return t === 'jpeg' || t === 'jpg' ? 'JPEG' : t === 'png' ? 'PNG' : null
+}
+
+// Dibuja el logo de la organización (proporcional dentro de LOGO_BOX) o, si falla, el de REVIX.
+function drawLogo(doc, logo) {
+  const x0 = 5 + (35 - LOGO_BOX) / 2, y0 = 6
+  if (logo?.dataUrl && imageFormat(logo.dataUrl)) {
+    try {
+      const k = Math.min(LOGO_BOX / logo.width, LOGO_BOX / logo.height)
+      const w = logo.width * k, h = logo.height * k
+      doc.addImage(logo.dataUrl, imageFormat(logo.dataUrl), x0 + (LOGO_BOX - w) / 2, y0 + (LOGO_BOX - h) / 2, w, h)
+      return
+    } catch { /* cae al logo REVIX */ }
+  }
+  try { doc.addImage(REVIX_LOGO, 'PNG', x0, y0, LOGO_BOX, LOGO_BOX) } catch { /* sin logo */ }
+}
+
+// Franja institucional (código, versión, fecha de aprobación): solo si la organización la configuró.
+const hasFormStrip = (b) => !!(b?.formCode || b?.formVersion || b?.formApprovalDate)
+const stripHeight = (b) => (hasFormStrip(b) ? 8 : 0)
+
+function drawPageHeader(doc, inspection, branding, W, LG, MG, BK, DG) {
   const orgName = reportOrgName(inspection)
   // Outer border
   doc.setDrawColor(...MG); doc.setLineWidth(0.4)
@@ -68,33 +95,35 @@ function drawPageHeader(doc, inspection, W, LG, MG, BK, DG) {
   // Logo cell white background
   doc.setFillColor(255,255,255)
   doc.rect(5.5, 5.5, 34, H_HEADER-0.5, 'F')
-  const logoW=26, logoH=26, logoX=5+(35-logoW)/2, logoY=6
-  try { doc.addImage(REVIX_LOGO,'PNG',logoX,logoY,logoW,logoH) } catch { /* sin logo */ }
+  drawLogo(doc, branding?.logo)
 
   // Title
   const cx = 40+(W-10-40)/2
   doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(120,120,120)
   doc.text('REVISION TECNICA DE EXTINTORES', cx, 5+14, {align:'center'})
   doc.setFont('helvetica','normal'); doc.setFontSize(7); doc.setTextColor(...DG)
+  doc.text(fit(doc, `Organizacion: ${orgName}   |   NIT: ${inspection.orgNit || '--'}   |   Sede: ${inspection.siteName || '--'}`, W-10-45), cx, 5+21, {align:'center'})
   doc.text(`Inspector: ${inspection.inspectorName}   |   Fecha: ${inspection.date}   |   Hora inicio: ${inspection.startTime||'--'}   Hora fin: ${inspection.endTime||'--'}`, cx, 5+26, {align:'center'})
 
-  // Metadata strip
+  // Franja institucional (opcional)
+  if (!hasFormStrip(branding)) return
   const mY = 5+H_HEADER
   doc.setDrawColor(...MG); doc.rect(5, mY, W-10, 8)
   const mw=(W-10)/3
   doc.line(5+mw,mY,5+mw,mY+8); doc.line(5+mw*2,mY,5+mw*2,mY+8)
   doc.setFont('helvetica','bold'); doc.setFontSize(6.5); doc.setTextColor(...BK)
   const cells = [
-    `Organizacion: ${orgName}`,
-    `NIT: ${inspection.orgNit || '--'}`,
-    `Sede: ${inspection.siteName || '--'}`,
+    `Clave: ${branding.formCode || '--'}`,
+    `Version: ${branding.formVersion || '--'}`,
+    `Fecha de aprobacion: ${branding.formApprovalDate || '--'}`,
   ]
   cells.forEach((t, i) => doc.text(fit(doc, t, mw-4), 5+mw*i+mw/2, mY+5, {align:'center'}))
 }
 
 const H_HEADER = 32 // header block height in mm
 
-export function generateInspectionPDF(inspection, extinguishers, omitidos=[]) {
+// branding: resultado de loadOrgBranding(org) (opcional).
+export function generateInspectionPDF(inspection, extinguishers, omitidos=[], branding={}) {
   const doc = new jsPDF({ orientation:'landscape', unit:'mm', format:'a4' })
   const W = doc.internal.pageSize.getWidth()
   const H = doc.internal.pageSize.getHeight()
@@ -102,10 +131,10 @@ export function generateInspectionPDF(inspection, extinguishers, omitidos=[]) {
   const BK=[0,0,0], WH=[255,255,255], LG=[210,210,210], MG=[180,180,180], DG=[80,80,80]
 
   // Draw header on page 1
-  drawPageHeader(doc, inspection, W, LG, MG, BK, DG)
+  drawPageHeader(doc, inspection, branding, W, LG, MG, BK, DG)
 
   // ── TABLE ────────────────────────────────────────────
-  const tY = 5 + H_HEADER + 8 + 1  // header + metadata strip + gap
+  const tY = 5 + H_HEADER + stripHeight(branding) + 1  // header + franja opcional + gap
 
   const rows = extinguishers.map((e,i) => {
     const tb  = tipoBucket(e.type)
@@ -135,7 +164,7 @@ export function generateInspectionPDF(inspection, extinguishers, omitidos=[]) {
 
   autoTable(doc, {
     startY: tY,
-    margin: {left:5, right:5, top: 5+H_HEADER+8+1},
+    margin: {left:5, right:5, top: 5+H_HEADER+stripHeight(branding)+1},
     head: [
       // ROW 1 — group labels (horizontal)
       [
@@ -149,7 +178,7 @@ export function generateInspectionPDF(inspection, extinguishers, omitidos=[]) {
         {content:'FECHA\nULT TEST',   rowSpan:2, styles:{valign:'middle',halign:'center',fontStyle:'bold',fontSize:5.5}},
         {content:'HOMOLOG.',           rowSpan:2, styles:{valign:'middle',halign:'center',fontStyle:'bold',fontSize:5.5}},
         {content:'OBSERVACIONES',      rowSpan:2, styles:{valign:'middle',halign:'center',fontStyle:'bold',fontSize:5.5}},
-        {content:'FIRMA BOMBERO\nQUE EFECTUO\nLA REVISION', rowSpan:2, styles:{valign:'middle',halign:'center',fontStyle:'bold',fontSize:5}},
+        {content:'FIRMA DE QUIEN\nEFECTUO LA\nREVISION', rowSpan:2, styles:{valign:'middle',halign:'center',fontStyle:'bold',fontSize:5}},
       ],
       // ROW 2 — vertical column names (content empty — drawn in didDrawCell)
       [
@@ -256,7 +285,7 @@ export function generateInspectionPDF(inspection, extinguishers, omitidos=[]) {
 
     didDrawPage() {
       // Repeat institutional header on every page
-      drawPageHeader(doc, inspection, W, LG, MG, BK, DG)
+      drawPageHeader(doc, inspection, branding, W, LG, MG, BK, DG)
     },
 
     didParseCell(data) {
@@ -279,9 +308,9 @@ export function generateInspectionPDF(inspection, extinguishers, omitidos=[]) {
 
   ;[
     {label:'Fecha',              value: inspection.date},
-    {label:'Bombero Inspector',  value: inspection.inspectorName},
-    {label:'Oficial de Servicio',value: ''},
-    {label:'Lider de Estacion',  value: ''},
+    {label:'Inspector',  value: inspection.inspectorName},
+    {label:'Responsable de la sede',value: ''},
+    {label:'Supervisor',value: ''},
   ].forEach((s,i) => {
     const y = sigY + i*7
     doc.setFont('helvetica','bold'); doc.setFontSize(6)

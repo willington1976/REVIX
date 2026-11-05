@@ -1,19 +1,13 @@
 import { useState, useEffect } from 'react'
-import { getDocs, updateDoc, writeBatch, query, orderBy, serverTimestamp, doc } from 'firebase/firestore'
+import { getDocs, writeBatch, query, orderBy, serverTimestamp, doc } from 'firebase/firestore'
 import { db } from '../firebase'
-import { orgsCol, orgDoc, sitesCol, siteDoc } from '../lib/paths'
+import { orgsCol, sitesCol, siteDoc } from '../lib/paths'
 import { TopBar, AppFooter } from '../components/AppShell'
+import OrgEditor from '../components/OrgEditor'
+import { inp, lbl, card } from '../lib/formStyles'
 
 const SECTORS = ['Empresa','Aeropuerto','Colegio','Hospital','Conjunto residencial','Otro']
 
-const inp = {
-  width:'100%', background:'#111827', border:'1px solid rgba(255,255,255,0.12)',
-  color:'#F1F5F9', borderRadius:10, padding:'0 16px', fontSize:14,
-  minHeight:48, outline:'none', fontFamily:'Inter,sans-serif', boxSizing:'border-box'
-}
-const lbl = { fontSize:11, fontWeight:500, color:'#64748B', display:'block',
-              marginBottom:8, textTransform:'uppercase', letterSpacing:'0.08em' }
-const card = { background:'#1E293B', border:'1px solid rgba(255,255,255,0.10)', borderRadius:12, padding:16 }
 const EMPTY = { name:'', nit:'', sector:'Empresa', city:'', siteName:'', siteAddress:'' }
 
 const Field = ({ label, children }) => <div><label style={lbl}>{label}</label>{children}</div>
@@ -78,13 +72,6 @@ export default function Organizations() {
       setNewSite({ name:'', address:'' })
       await loadSites(orgId)
     } catch (err) { alert('Error al crear la sede: ' + err.message) }
-  }
-
-  const toggleActive = async (o) => {
-    try {
-      await updateDoc(orgDoc(o.id), { active: o.active === false })
-      await load()
-    } catch (err) { alert('Error: ' + err.message) }
   }
 
   return (
@@ -152,11 +139,8 @@ export default function Organizations() {
                   <button onClick={()=>handleAddSite(o.id)}
                     style={{minHeight:44,padding:'0 14px',borderRadius:10,border:'none',background:'#1D6FE8',color:'white',fontWeight:600,cursor:'pointer'}}>+</button>
                 </div>
-                <button onClick={()=>toggleActive(o)}
-                  style={{marginTop:6,minHeight:40,borderRadius:10,border:'1px solid rgba(255,255,255,0.12)',
-                          background:'transparent',color:'#94A3B8',fontSize:13,cursor:'pointer'}}>
-                  {o.active===false ? 'Reactivar organización' : 'Desactivar organización'}
-                </button>
+                <p style={{...lbl, margin:'12px 0 0'}}>Datos de la organización</p>
+                <OrgEditor key={o.id} org={o} canEditStatus onSaved={load}/>
               </div>
             )}
           </div>

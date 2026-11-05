@@ -16,4 +16,15 @@ describe('generateInspectionPDF', () => {
     const pdf = generateInspectionPDF({ airportCode: 'EYP', airportName: 'El Yopal', inspectorName: 'Ana', date: '2026-01-01' }, [item])
     expect(pdf.getNumberOfPages()).toBeGreaterThanOrEqual(1)
   })
+  it('con branding: logo propio y franja institucional', () => {
+    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+    const pdf = generateInspectionPDF({ orgName: 'X', inspectorName: 'Ana', date: '2026-11-05' }, [item], [],
+      { logo: { dataUrl: png, width: 1, height: 1 }, formCode: 'MSER 5.0-12-006', formVersion: '04', formApprovalDate: '29/11/2022' })
+    expect(pdf.output('arraybuffer').byteLength).toBeGreaterThan(1000)
+  })
+  it('logo inválido cae al logo REVIX sin lanzar', () => {
+    const pdf = generateInspectionPDF({ orgName: 'X', inspectorName: 'Ana', date: '2026-11-05' }, [item], [],
+      { logo: { dataUrl: 'data:image/webp;base64,AAAA', width: 10, height: 10 } })
+    expect(pdf.getNumberOfPages()).toBeGreaterThanOrEqual(1)
+  })
 })

@@ -29,3 +29,7 @@ export const extinguisherPhotoRef = (orgId, extId, type) =>
 
 export const inspectionPhotoRef = (orgId, serial) =>
   ref(storage, `organizations/${orgId}/inspections/${Date.now()}_${serial}`)
+
+// Logo de la organización para el encabezado del PDF (PNG o JPEG, máx. 1 MB)
+export const brandingLogoRef = (orgId, ext) =>
+  ref(storage, `organizations/${orgId}/branding/logo.${ext}`)

@@ -7,12 +7,13 @@ import SiteSelect from '../components/SiteSelect'
 import { useAuth } from '../contexts/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import { generateInspectionPDF } from '../utils/generatePDF'
+import { loadOrgBranding } from '../utils/branding'
 import { TopBar, AppFooter } from '../components/AppShell'
 
 const MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
 
 export default function Reports() {
-  const { orgId } = useAuth()
+  const { orgId, org } = useAuth()
   const navigate = useNavigate()
   const sel = useSiteSelection()
   const [reports, setReports] = useState([])
@@ -46,7 +47,7 @@ export default function Reports() {
           signage:item.checks.signage===true,
         } : {}
       }))
-      const pdf = generateInspectionPDF(r, items, r.omitidos||[])
+      const pdf = generateInspectionPDF(r, items, r.omitidos||[], await loadOrgBranding(org))
       const fileName = `REVIX_Inspeccion_${reportOrgId(r)}_${r.date}.pdf`
       const blob = pdf.output('blob')
       const file = new File([blob], fileName, {type:'application/pdf'})
