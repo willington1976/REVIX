@@ -83,7 +83,7 @@ export default function InspectSession() {
         if (lockRef.current) return
         lockRef.current = true
         const payload = decodeQRPayload(text)
-        if (!payload || payload.airportCode !== orgId) {
+        if (!payload || payload.orgId !== orgId) {
           setScanError('QR inválido o de otra organización')
           setTimeout(() => { lockRef.current = false; setScanError('') }, 2500)
           return
