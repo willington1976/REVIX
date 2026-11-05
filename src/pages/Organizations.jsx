@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react'
 import { getDocs, writeBatch, query, orderBy, serverTimestamp, doc } from 'firebase/firestore'
 import { db } from '../firebase'
-import { orgsCol, sitesCol, siteDoc } from '../lib/paths'
+import { orgsCol, siteDoc } from '../lib/paths'
 import { TopBar, AppFooter } from '../components/AppShell'
 import OrgEditor from '../components/OrgEditor'
+import SitesManager from '../components/SitesManager'
 import { inp, lbl, card } from '../lib/formStyles'
 
 const SECTORS = ['Empresa','Aeropuerto','Colegio','Hospital','Conjunto residencial','Otro']
@@ -19,8 +20,6 @@ export default function Organizations() {
   const [form, setForm] = useState(EMPTY)
   const [saving, setSaving] = useState(false)
   const [openId, setOpenId] = useState(null)
-  const [sites, setSites] = useState({})        // orgId -> sedes
-  const [newSite, setNewSite] = useState({ name:'', address:'' })
   const set = (k, v) => setForm(p => ({ ...p, [k]: v }))
 
   const load = async () => {
@@ -31,16 +30,7 @@ export default function Organizations() {
   }
   useEffect(() => { load() }, [])
 
-  const loadSites = async (orgId) => {
-    const snap = await getDocs(sitesCol(orgId))
-    setSites(p => ({ ...p, [orgId]: snap.docs.map(d => ({ id: d.id, ...d.data() })) }))
-  }
-
-  const toggleOrg = (orgId) => {
-    if (openId === orgId) { setOpenId(null); return }
-    setOpenId(orgId); setNewSite({ name:'', address:'' })
-    loadSites(orgId)
-  }
+  const toggleOrg = (orgId) => setOpenId(openId === orgId ? null : orgId)
 
   const handleCreate = async () => {
     if (!form.name.trim() || !form.nit.trim() || !form.siteName.trim()) {
@@ -55,23 +45,12 @@ export default function Organizations() {
         city: form.city.trim(), active: true, createdAt: serverTimestamp(),
       })
       batch.set(siteDoc(ref.id, 'principal'), {
-        name: form.siteName.trim(), address: form.siteAddress.trim(), active: true,
+        name: form.siteName.trim(), address: form.siteAddress.trim(), active: true, zones: [],
       })
       await batch.commit()
       setForm(EMPTY); setShowForm(false)
       await load()
     } catch (err) { alert('Error al crear la organización: ' + err.message) } finally { setSaving(false) }
-  }
-
-  const handleAddSite = async (orgId) => {
-    if (!newSite.name.trim()) { alert('Escribe el nombre de la sede'); return }
-    try {
-      const batch = writeBatch(db)
-      batch.set(doc(sitesCol(orgId)), { name: newSite.name.trim(), address: newSite.address.trim(), active: true })
-      await batch.commit()
-      setNewSite({ name:'', address:'' })
-      await loadSites(orgId)
-    } catch (err) { alert('Error al crear la sede: ' + err.message) }
   }
 
   return (
@@ -126,19 +105,7 @@ export default function Organizations() {
 
             {openId === o.id && (
               <div style={{marginTop:12, paddingTop:12, borderTop:'1px solid rgba(255,255,255,0.06)', display:'flex', flexDirection:'column', gap:8}}>
-                <p style={{...lbl, margin:0}}>Sedes</p>
-                {(sites[o.id] || []).map(s => (
-                  <div key={s.id} style={{fontSize:13,color:'#CBD5E1'}}>
-                    {s.name}{s.address ? <span style={{color:'#64748B'}}> · {s.address}</span> : null}
-                    {s.active===false && <span style={{color:'#F87171'}}> · inactiva</span>}
-                  </div>
-                ))}
-                <div style={{display:'grid', gridTemplateColumns:'1fr 1fr auto', gap:8, marginTop:4}}>
-                  <input value={newSite.name} onChange={e=>setNewSite(p=>({...p,name:e.target.value}))} placeholder="Nueva sede" style={{...inp,minHeight:44}}/>
-                  <input value={newSite.address} onChange={e=>setNewSite(p=>({...p,address:e.target.value}))} placeholder="Dirección" style={{...inp,minHeight:44}}/>
-                  <button onClick={()=>handleAddSite(o.id)}
-                    style={{minHeight:44,padding:'0 14px',borderRadius:10,border:'none',background:'#1D6FE8',color:'white',fontWeight:600,cursor:'pointer'}}>+</button>
-                </div>
+                <SitesManager orgId={o.id}/>
                 <p style={{...lbl, margin:'12px 0 0'}}>Datos de la organización</p>
                 <OrgEditor key={o.id} org={o} canEditStatus onSaved={load}/>
               </div>

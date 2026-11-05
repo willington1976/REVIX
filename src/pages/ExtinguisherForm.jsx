@@ -6,8 +6,8 @@ import { useNavigate } from 'react-router-dom'
 import { QRCodeCanvas as QRCode } from 'qrcode.react'
 import { encodeQRPayload } from '../utils/qrHelpers'
 import { TopBar, AppFooter } from '../components/AppShell'
-import { EXTINGUISHER_TYPES, ZONES, defaultHydroYears } from '../utils/extinguisherTypes'
-import { fromOptionState } from '../utils/otherOption'
+import { EXTINGUISHER_TYPES, defaultHydroYears } from '../utils/extinguisherTypes'
+import { fromOptionState, zoneModel, zoneValue } from '../utils/otherOption'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
 import jsPDF from 'jspdf'
@@ -35,17 +35,17 @@ export default function ExtinguisherForm() {
   const [saving, setSaving] = useState(false)
   const [savedId, setSavedId] = useState(null)
   const [customType, setCustomType] = useState('')
-  const [customZone, setCustomZone] = useState('')
   const [form, setForm] = useState({
     serial:'', placa:'', zone:'', exactLocation:'', type:'',
     capacity:'', capacityUnit:'kg', expiryDate:'', lastRecharge:'',
     lastHydroTest:'', hydroIntervalYears:'', homolograma:''
   })
   const set = (k,v) => setForm(p=>({...p,[k]:v}))
+  const zm = zoneModel(sel.site?.zones, form.zone) // zonas de la sede elegida
 
   const handleSave = async () => {
     const finalType = fromOptionState({choice:form.type, custom:customType})
-    const finalZone = fromOptionState({choice:form.zone, custom:customZone})
+    const finalZone = form.zone.trim()
     if (!form.serial||!finalZone||!finalType||!form.capacity) { alert('Completa los campos obligatorios'); return }
     if (sel.sites.length>0 && !sel.siteId) { alert('Selecciona la sede'); return }
     setSaving(true)
@@ -122,7 +122,7 @@ export default function ExtinguisherForm() {
                     color:'white', fontWeight:600, fontSize:14, cursor:'pointer', fontFamily:'Inter,sans-serif'}}>
             Descargar QR (PDF)
           </button>
-          <button onClick={()=>{ setSavedId(null); setForm({serial:'',placa:'',zone:'',exactLocation:'',type:'',capacity:'',capacityUnit:'kg',expiryDate:'',lastRecharge:'',lastHydroTest:'',hydroIntervalYears:'',homolograma:''}); setCustomType(''); setCustomZone('') }}
+          <button onClick={()=>{ setSavedId(null); setForm({serial:'',placa:'',zone:'',exactLocation:'',type:'',capacity:'',capacityUnit:'kg',expiryDate:'',lastRecharge:'',lastHydroTest:'',hydroIntervalYears:'',homolograma:''}); setCustomType('') }}
             style={{minHeight:48, borderRadius:10, border:'1px solid rgba(255,255,255,0.12)',
                     background:'transparent', color:'#94A3B8', fontSize:14, cursor:'pointer', fontFamily:'Inter,sans-serif'}}>
             + Registrar otro extintor
@@ -184,17 +184,26 @@ export default function ExtinguisherForm() {
           <p style={{fontSize:11, fontWeight:600, color:'#334155', textTransform:'uppercase',
                      letterSpacing:'0.1em', margin:0}}>Ubicación</p>
           <SiteSelect sites={sel.sites} value={sel.siteId} onChange={sel.setSiteId} label="Sede *"/>
-          <Field label="Zona *">
-            <select value={form.zone} onChange={e=>set('zone',e.target.value)} style={{...inp,cursor:'pointer'}}>
-              <option value="">Selecciona zona</option>
-              {ZONES.map(z=><option key={z} value={z}>{z}</option>)}
-            </select>
-          </Field>
-          {form.zone==='Otro' && (
-            <Field label="Especifica la zona">
-              <input value={customZone} onChange={e=>setCustomZone(e.target.value)}
+          {zm.freeOnly ? (
+            <Field label="Zona *">
+              <input value={form.zone} onChange={e=>set('zone',e.target.value)}
                 placeholder="Ej: Bodega norte, Sala técnica..." style={inp}/>
             </Field>
+          ) : (
+            <>
+              <Field label="Zona *">
+                <select value={zm.choice} onChange={e=>set('zone', zoneValue(zm,{choice:e.target.value}))} style={{...inp,cursor:'pointer'}}>
+                  <option value="">Selecciona zona</option>
+                  {zm.options.map(z=><option key={z} value={z}>{z}</option>)}
+                </select>
+              </Field>
+              {zm.choice==='Otro' && (
+                <Field label="Especifica la zona">
+                  <input value={zm.custom} onChange={e=>set('zone', zoneValue(zm,{custom:e.target.value}))}
+                    placeholder="Ej: Bodega norte, Sala técnica..." style={inp}/>
+                </Field>
+              )}
+            </>
           )}
           <Field label="Ubicación exacta *">
             <input value={form.exactLocation} onChange={e=>set('exactLocation',e.target.value)}

@@ -74,6 +74,7 @@ export default function Dashboard() {
     { label:'Inventario', sub:`${stats?.total??'—'} equipos`, icon:'list', path:'/extinguishers' },
     { label:'Informes', sub:'Historial y PDFs', icon:'doc', path:'/reports' },
     ...(readOnly ? [] : [{ label:'Usuarios', sub:'Gestión de acceso', icon:'users', path:'/users' }]),
+    ...(role==='admin' ? [{ label:'Organización y sedes', sub:'Datos, logo, sedes y zonas', icon:'list', path:'/sites' }] : []),
     ...(role==='superadmin'?[{ label:'Organizaciones', sub:'Crear y gestionar clientes', icon:'users', path:'/organizations' }]:[]),
   ]
 

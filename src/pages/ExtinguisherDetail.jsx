@@ -9,8 +9,8 @@ import { encodeQRPayload } from '../utils/qrHelpers'
 import { TopBar, AppFooter } from '../components/AppShell'
 import { worstStatus, LEVEL_LABEL, hydroIntervalYears, hydroExpiryDate } from '../utils/expiry'
 import SiteSelect from '../components/SiteSelect'
-import { EXTINGUISHER_TYPES, ZONES, defaultHydroYears } from '../utils/extinguisherTypes'
-import { toOptionState, fromOptionState, OTHER } from '../utils/otherOption'
+import { EXTINGUISHER_TYPES, defaultHydroYears } from '../utils/extinguisherTypes'
+import { toOptionState, fromOptionState, zoneModel, zoneValue, OTHER } from '../utils/otherOption'
 import jsPDF from 'jspdf'
 
 const TYPES = EXTINGUISHER_TYPES
@@ -87,11 +87,13 @@ export default function ExtinguisherDetail() {
   }, [id, orgId])
 
   const set = (k, v) => setForm(p => ({ ...p, [k]: v }))
+  const zm = zoneModel(sites.find(s => s.id === form.siteId)?.zones, form.zone) // zonas de la sede del extintor
 
   const handleSave = async () => {
     if (readOnly) return
     // Si el usuario no tocó el tipo, se conserva exactamente el guardado.
     const finalType = fromOptionState(typeSel) || ext.type
+    if (!String(form.zone || '').trim()) { alert('Indica la zona'); return }
     setSaving(true)
     try {
       await updateDoc(extinguisherDoc(orgId, id), {
@@ -231,12 +233,24 @@ export default function ExtinguisherDetail() {
                   className={inputCls} style={{minHeight:48}}/>
               </Field>
               <SiteSelect sites={sites} value={form.siteId||''} onChange={v=>set('siteId',v)}/>
-              <Field label="Zona">
-                <select value={form.zone} onChange={e=>set('zone',e.target.value)}
-                  className={inputCls} style={{minHeight:48}}>
-                  {(ZONES.includes(form.zone) ? ZONES : [form.zone, ...ZONES]).map(z=><option key={z} value={z}>{z}</option>)}
-                </select>
-              </Field>
+              {zm.freeOnly ? (
+                <Field label="Zona">
+                  <input value={form.zone||''} onChange={e=>set('zone',e.target.value)}
+                    className={inputCls} style={{minHeight:48}}/>
+                </Field>
+              ) : (
+                <Field label="Zona">
+                  <select value={zm.choice} onChange={e=>set('zone', zoneValue(zm,{choice:e.target.value}))}
+                    className={inputCls} style={{minHeight:48}}>
+                    <option value="">Selecciona zona</option>
+                    {zm.options.map(z=><option key={z} value={z}>{z}</option>)}
+                  </select>
+                  {zm.choice===OTHER && (
+                    <input value={zm.custom} onChange={e=>set('zone', zoneValue(zm,{custom:e.target.value}))}
+                      placeholder="Especifica la zona" className={inputCls} style={{minHeight:48, marginTop:8}}/>
+                  )}
+                </Field>
+              )}
               <Field label="Ubicación exacta">
                 <input value={form.exactLocation} onChange={e=>set('exactLocation',e.target.value)}
                   className={inputCls} style={{minHeight:48}}/>

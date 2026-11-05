@@ -12,6 +12,7 @@ import ExtinguisherDetail from './pages/ExtinguisherDetail'
 import MyAccount from './pages/MyAccount'
 import NotFound from './pages/NotFound'
 import Organizations from './pages/Organizations'
+import Sites from './pages/Sites'
 
 // roles: roles permitidos · needsOrg: requiere una organización activa (el superadmin
 // solo la tiene en modo soporte) · writes: pantalla de escritura, bloqueada en modo soporte.
@@ -38,6 +39,7 @@ function AppRoutes() {
       <Route path="/inspect" element={<PrivateRoute needsOrg writes><InspectSession /></PrivateRoute>} />
       <Route path="/reports" element={<PrivateRoute needsOrg><Reports /></PrivateRoute>} />
       <Route path="/users" element={<PrivateRoute roles={['admin','superadmin']} writes><UserManagement /></PrivateRoute>} />
+      <Route path="/sites" element={<PrivateRoute roles={['admin']} needsOrg writes><Sites /></PrivateRoute>} />
       <Route path="/organizations" element={<PrivateRoute roles={['superadmin']}><Organizations /></PrivateRoute>} />
       <Route path="/account" element={<PrivateRoute><MyAccount /></PrivateRoute>} />
       <Route path="*" element={<NotFound/>} />
