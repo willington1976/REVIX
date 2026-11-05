@@ -7,6 +7,7 @@ import { QRCodeCanvas as QRCode } from 'qrcode.react'
 import { encodeQRPayload } from '../utils/qrHelpers'
 import { TopBar, AppFooter } from '../components/AppShell'
 import { EXTINGUISHER_TYPES, ZONES, defaultHydroYears } from '../utils/extinguisherTypes'
+import { fromOptionState } from '../utils/otherOption'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
 import jsPDF from 'jspdf'
@@ -43,8 +44,8 @@ export default function ExtinguisherForm() {
   const set = (k,v) => setForm(p=>({...p,[k]:v}))
 
   const handleSave = async () => {
-    const finalType = form.type==='Otro' ? (customType.trim()||'Otro') : form.type
-    const finalZone = form.zone==='Otro' ? (customZone.trim()||'Otro') : form.zone
+    const finalType = fromOptionState({choice:form.type, custom:customType})
+    const finalZone = fromOptionState({choice:form.zone, custom:customZone})
     if (!form.serial||!finalZone||!finalType||!form.capacity) { alert('Completa los campos obligatorios'); return }
     if (sel.sites.length>0 && !sel.siteId) { alert('Selecciona la sede'); return }
     setSaving(true)

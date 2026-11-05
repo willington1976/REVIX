@@ -10,9 +10,10 @@ import { TopBar, AppFooter } from '../components/AppShell'
 import { worstStatus, LEVEL_LABEL, hydroIntervalYears, hydroExpiryDate } from '../utils/expiry'
 import SiteSelect from '../components/SiteSelect'
 import { EXTINGUISHER_TYPES, ZONES, defaultHydroYears } from '../utils/extinguisherTypes'
+import { toOptionState, fromOptionState, OTHER } from '../utils/otherOption'
 import jsPDF from 'jspdf'
 
-const TYPES = EXTINGUISHER_TYPES.filter(t=>t!=='Otro')
+const TYPES = EXTINGUISHER_TYPES
 
 const inputCls = "w-full bg-[#0A0F1E] border border-white/8 text-white rounded-xl px-4 text-sm focus:outline-none focus:border-[#1D6FE8] transition-colors font-mono"
 
@@ -40,6 +41,7 @@ export default function ExtinguisherDetail() {
   const [ext, setExt] = useState(null)
   const [loading, setLoading] = useState(true)
   const [editing, setEditing] = useState(false)
+  const [typeSel, setTypeSel] = useState({ choice:'', custom:'' }) // tipo = lista + Otro (texto libre)
   const [saving, setSaving] = useState(false)
   const [form, setForm] = useState({})
   const [tab, setTab] = useState('info')
@@ -78,6 +80,7 @@ export default function ExtinguisherDetail() {
           const data = { id: snap.id, ...snap.data() }
           setExt(data)
           setForm(data)
+          setTypeSel(toOptionState(data.type, TYPES))
         }
         setLoading(false)
       })
@@ -87,6 +90,8 @@ export default function ExtinguisherDetail() {
 
   const handleSave = async () => {
     if (readOnly) return
+    // Si el usuario no tocó el tipo, se conserva exactamente el guardado.
+    const finalType = fromOptionState(typeSel) || ext.type
     setSaving(true)
     try {
       await updateDoc(extinguisherDoc(orgId, id), {
@@ -95,17 +100,17 @@ export default function ExtinguisherDetail() {
         zone: form.zone,
         siteId: form.siteId || '',
         exactLocation: form.exactLocation,
-        type: form.type,
+        type: finalType,
         capacity: form.capacity,
         capacityUnit: form.capacityUnit,
         expiryDate: form.expiryDate,
         lastRecharge: form.lastRecharge,
         lastHydroTest: form.lastHydroTest || '',
-        hydroIntervalYears: Number(form.hydroIntervalYears) || defaultHydroYears(form.type),
+        hydroIntervalYears: Number(form.hydroIntervalYears) || defaultHydroYears(finalType),
         homolograma: form.homolograma || '',
         updatedAt: serverTimestamp(),
       })
-      setExt(f => ({ ...f, ...form }))
+      setExt(f => ({ ...f, ...form, type: finalType, hydroIntervalYears: Number(form.hydroIntervalYears) || defaultHydroYears(finalType) }))
       setEditing(false)
     } catch (err) {
       alert('Error al guardar: ' + err.message)
@@ -237,10 +242,17 @@ export default function ExtinguisherDetail() {
                   className={inputCls} style={{minHeight:48}}/>
               </Field>
               <Field label="Tipo">
-                <select value={form.type} onChange={e=>setForm(p=>({...p,type:e.target.value,hydroIntervalYears:defaultHydroYears(e.target.value)}))}
+                <select value={typeSel.choice}
+                  onChange={e=>{ const next={...typeSel,choice:e.target.value}; setTypeSel(next)
+                                 setForm(p=>({...p,hydroIntervalYears:defaultHydroYears(fromOptionState(next))})) }}
                   className={inputCls} style={{minHeight:48}}>
+                  <option value="">Selecciona tipo</option>
                   {TYPES.map(t=><option key={t} value={t}>{t}</option>)}
                 </select>
+                {typeSel.choice===OTHER && (
+                  <input value={typeSel.custom} onChange={e=>setTypeSel(p=>({...p,custom:e.target.value}))}
+                    placeholder="Especifica el tipo" className={inputCls} style={{minHeight:48, marginTop:8}}/>
+                )}
               </Field>
               <div className="flex gap-3">
                 <Field label="Capacidad">
@@ -300,7 +312,7 @@ export default function ExtinguisherDetail() {
               </div>
 
               <div className="flex gap-3 pt-2">
-                <button onClick={() => setEditing(false)}
+                <button onClick={() => { setEditing(false); setForm(ext); setTypeSel(toOptionState(ext.type, TYPES)) }}
                   className="flex-1 border border-white/10 text-slate-500 font-mono rounded-xl text-sm"
                   style={{minHeight:48}}>
                   Cancelar
