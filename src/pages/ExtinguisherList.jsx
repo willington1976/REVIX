@@ -1,34 +1,22 @@
 import { useState, useEffect } from 'react'
 import { getDocs, query, orderBy } from 'firebase/firestore'
 import { extinguishersCol } from '../lib/paths'
+import { worstStatus, LEVEL_LABEL } from '../utils/expiry'
 import { useAuth } from '../contexts/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import { TopBar, AppFooter } from '../components/AppShell'
 
-function calcDiff(date) {
-  if (!date) return null
-  return (new Date(date) - new Date()) / (1000*60*60*24)
-}
-function hydroExpiry(lastHydroTest) {
-  if (!lastHydroTest) return null
-  const d = new Date(lastHydroTest)
-  d.setFullYear(d.getFullYear()+5)
-  return d.toISOString().split('T')[0]
+const LEVEL_STYLE = {
+  vencido:     {color:'#FCA5A5', bg:'#450A0A'},
+  critico:     {color:'#FCD34D', bg:'#3B2000'},
+  advertencia: {color:'#FCD34D', bg:'#1C1A07'},
+  ok:          {color:'#6EE7B7', bg:'#022C22'},
+  none:        {color:'#475569', bg:'#1E293B'},
 }
 function statusBadge(ext) {
-  const agentDiff = calcDiff(ext.expiryDate)
-  const hydroDate = hydroExpiry(ext.lastHydroTest)
-  const hydroDiff = calcDiff(hydroDate)
-  const diffs = []
-  if (agentDiff!==null) diffs.push({diff:agentDiff, label:'Agente'})
-  if (hydroDiff!==null) diffs.push({diff:hydroDiff, label:'Hidrost.'})
-  if (diffs.length===0) return {label:'SIN FECHA', color:'#475569', bg:'#1E293B', detail:''}
-  diffs.sort((a,b)=>a.diff-b.diff)
-  const w = diffs[0]
-  if (w.diff<0)  return {label:'VENCIDO',   color:'#FCA5A5', bg:'#450A0A', detail:w.label}
-  if (w.diff<30) return {label:'< 30 DÍAS', color:'#FCD34D', bg:'#3B2000', detail:w.label}
-  if (w.diff<60) return {label:'< 60 DÍAS', color:'#FCD34D', bg:'#1C1A07', detail:w.label}
-  return                {label:'AL DÍA',    color:'#6EE7B7', bg:'#022C22', detail:''}
+  const w = worstStatus(ext)
+  const showDetail = w.level==='vencido'||w.level==='critico'||w.level==='advertencia'
+  return {level:w.level, label:LEVEL_LABEL[w.level], ...LEVEL_STYLE[w.level], detail:showDetail?w.label:''}
 }
 
 const FILTER_TABS = [
@@ -58,14 +46,14 @@ export default function ExtinguisherList() {
     if (!match) return false
     if (filter==='all') return true
     const b = statusBadge(e)
-    if (filter==='expired') return b.label==='VENCIDO'
-    if (filter==='warning') return b.label==='< 30 DÍAS'||b.label==='< 60 DÍAS'
-    if (filter==='ok')      return b.label==='AL DÍA'||b.label==='SIN FECHA'
+    if (filter==='expired') return b.level==='vencido'
+    if (filter==='warning') return b.level==='critico'||b.level==='advertencia'
+    if (filter==='ok')      return b.level==='ok'||b.level==='none'
     return true
   })
 
-  const expired = extinguishers.filter(e=>statusBadge(e).label==='VENCIDO').length
-  const warning = extinguishers.filter(e=>['< 30 DÍAS','< 60 DÍAS'].includes(statusBadge(e).label)).length
+  const expired = extinguishers.filter(e=>statusBadge(e).level==='vencido').length
+  const warning = extinguishers.filter(e=>['critico','advertencia'].includes(statusBadge(e).level)).length
 
   return (
     <div style={{minHeight:'100vh', background:'#111827', paddingBottom:80}}>
@@ -153,7 +141,7 @@ export default function ExtinguisherList() {
         <div style={{padding:'0 16px', display:'flex', flexDirection:'column', gap:4}}>
           {filtered.map(ext => {
             const badge = statusBadge(ext)
-            const accentColor = badge.label==='AL DÍA'?'#15803D':badge.label==='VENCIDO'?'#DC2626':'#B45309'
+            const accentColor = badge.level==='ok'?'#15803D':badge.level==='vencido'?'#DC2626':'#B45309'
             return (
               <div key={ext.id}
                 onClick={()=>!isInspector&&navigate(`/extinguishers/${ext.id}`)}

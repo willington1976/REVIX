@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { getDocs } from 'firebase/firestore'
 import { extinguishersCol } from '../lib/paths'
+import { alertChecks, LEVEL_LABEL } from '../utils/expiry'
 import { useAuth } from '../contexts/AuthContext'
 
 export default function AlertsBanner() {
@@ -17,45 +18,19 @@ export default function AlertsBanner() {
   const loadAlerts = async () => {
     try {
       const now = new Date()
-      const in60 = new Date(now); in60.setDate(in60.getDate() + 60)
-
       const extSnap = await getDocs(extinguishersCol(orgId))
 
       const found = []
       extSnap.docs.forEach(d => {
         const ext = d.data()
-
-        // Check agent expiry
-        if (ext.expiryDate) {
-          const diff = Math.ceil((new Date(ext.expiryDate) - now) / (1000*60*60*24))
-          if (diff <= 60) {
-            found.push({
-              serial: ext.serial,
-              zone: ext.zone,
-              type: 'Agente extintor',
-              date: ext.expiryDate,
-              daysLeft: diff,
-              level: diff < 0 ? 'vencido' : diff <= 30 ? 'critico' : 'advertencia'
-            })
-          }
-        }
-
-        // Check hydrostatic test (5 years)
-        if (ext.lastHydroTest) {
-          const hydroExp = new Date(ext.lastHydroTest)
-          hydroExp.setFullYear(hydroExp.getFullYear() + 5)
-          const diff = Math.ceil((hydroExp - now) / (1000*60*60*24))
-          if (diff <= 60) {
-            found.push({
-              serial: ext.serial,
-              zone: ext.zone,
-              type: 'Prueba hidrostática',
-              date: hydroExp.toISOString().split('T')[0],
-              daysLeft: diff,
-              level: diff < 0 ? 'vencido' : diff <= 30 ? 'critico' : 'advertencia'
-            })
-          }
-        }
+        alertChecks(ext, now).forEach(c => found.push({
+          serial: ext.serial,
+          zone: ext.zone,
+          type: c.label,
+          date: c.date,
+          daysLeft: c.days,
+          level: c.level,
+        }))
       })
 
       // Sort: vencidos first, then criticos, then advertencias
@@ -90,11 +65,8 @@ export default function AlertsBanner() {
   const bannerColor = vencidos > 0 ? '#DC2626' : criticos > 0 ? '#D97706' : '#2563EB'
   const bannerBg    = vencidos > 0 ? '#450A0A' : criticos > 0 ? '#1C1A07' : '#0F1E3D'
 
-  const levelLabel = (level) => {
-    if (level === 'vencido')     return { text:'VENCIDO', color:'#DC2626' }
-    if (level === 'critico')     return { text:'< 30 DÍAS', color:'#D97706' }
-    return                              { text:'< 60 DÍAS', color:'#2563EB' }
-  }
+  const LEVEL_COLOR = { vencido:'#DC2626', critico:'#D97706', advertencia:'#2563EB' }
+  const levelLabel = (level) => ({ text: LEVEL_LABEL[level], color: LEVEL_COLOR[level] })
 
   return (
     <div className="mx-4 mb-3 rounded-xl overflow-hidden border"

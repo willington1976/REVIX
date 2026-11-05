@@ -7,9 +7,11 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { QRCodeCanvas as QRCode } from 'qrcode.react'
 import { encodeQRPayload } from '../utils/qrHelpers'
 import { TopBar, AppFooter } from '../components/AppShell'
+import { worstStatus, LEVEL_LABEL, hydroIntervalYears, hydroExpiryDate } from '../utils/expiry'
+import { EXTINGUISHER_TYPES, defaultHydroYears } from '../utils/extinguisherTypes'
 import jsPDF from 'jspdf'
 
-const TYPES = ['PQS (Polvo Químico Seco)','CO2','Agua','Espuma AFFF','Halotron','Clase D']
+const TYPES = EXTINGUISHER_TYPES.filter(t=>t!=='Otro')
 const ZONES = ['Terminal Nacional','Terminal Internacional','Sala de Pasajeros','Pasillos',
   'Servicios Médicos','Torre de Control','Área de Rampa','Hangares','Bomberos/BAE','Otro']
 
@@ -24,13 +26,10 @@ function Field({ label, children }) {
   )
 }
 
-function statusBadge(expiryDate) {
-  if (!expiryDate) return { label:'SIN FECHA', color:'#475569' }
-  const diff = (new Date(expiryDate) - new Date()) / (1000*60*60*24)
-  if (diff < 0)  return { label:'VENCIDO',   color:'#EF4444' }
-  if (diff < 30) return { label:'< 30 DÍAS', color:'#F59E0B' }
-  if (diff < 60) return { label:'< 60 DÍAS', color:'#FBBF24' }
-  return           { label:'AL DÍA',    color:'#22C55E' }
+const LEVEL_COLOR = { vencido:'#EF4444', critico:'#F59E0B', advertencia:'#FBBF24', ok:'#22C55E', none:'#475569' }
+function statusBadge(ext) {
+  const level = worstStatus(ext).level
+  return { label: LEVEL_LABEL[level], color: LEVEL_COLOR[level] }
 }
 
 export default function ExtinguisherDetail() {
@@ -101,6 +100,7 @@ export default function ExtinguisherDetail() {
         expiryDate: form.expiryDate,
         lastRecharge: form.lastRecharge,
         lastHydroTest: form.lastHydroTest || '',
+        hydroIntervalYears: Number(form.hydroIntervalYears) || defaultHydroYears(form.type),
         homolograma: form.homolograma || '',
         updatedAt: serverTimestamp(),
       })
@@ -172,7 +172,7 @@ export default function ExtinguisherDetail() {
   )
 
   const qrValue = encodeQRPayload(orgId, id)
-  const badge = statusBadge(ext.expiryDate)
+  const badge = statusBadge(ext)
 
   return (
     <div className="min-h-screen bg-[#0F172A] pb-16">
@@ -234,7 +234,7 @@ export default function ExtinguisherDetail() {
                   className={inputCls} style={{minHeight:48}}/>
               </Field>
               <Field label="Tipo">
-                <select value={form.type} onChange={e=>set('type',e.target.value)}
+                <select value={form.type} onChange={e=>setForm(p=>({...p,type:e.target.value,hydroIntervalYears:defaultHydroYears(e.target.value)}))}
                   className={inputCls} style={{minHeight:48}}>
                   {TYPES.map(t=><option key={t} value={t}>{t}</option>)}
                 </select>
@@ -279,6 +279,12 @@ export default function ExtinguisherDetail() {
                   <input type="date" value={form.lastHydroTest||''} onChange={e=>set('lastHydroTest',e.target.value)}
                     className={inputCls} style={{minHeight:48}}/>
                 </Field>
+                <Field label="Intervalo hidrostático (años)">
+                  <input type="number" min="1" value={form.hydroIntervalYears ?? hydroIntervalYears(form)}
+                    onChange={e=>set('hydroIntervalYears',e.target.value)}
+                    className={inputCls} style={{minHeight:48}}/>
+                  <p className="font-mono text-[10px] text-slate-600 mt-1">5 años si es de cartucho o cilindro de acero inoxidable</p>
+                </Field>
                 <Field label="Homolograma">
                   <select value={form.homolograma||''} onChange={e=>set('homolograma',e.target.value)}
                     className={inputCls} style={{minHeight:48}}>
@@ -315,6 +321,7 @@ export default function ExtinguisherDetail() {
                 { l:'Última recarga', v: ext.lastRecharge || '—' },
                 { l:'# Placa inventario', v: ext.placa || '—' },
                 { l:'Último test hidrostático', v: ext.lastHydroTest || '—' },
+                { l:'Intervalo hidrostático', v: `${hydroIntervalYears(ext)} años${hydroExpiryDate(ext) ? ' · vence ' + hydroExpiryDate(ext) : ''}` },
                 { l:'Homolograma', v: ext.homolograma ? ext.homolograma.replace('_',' ').toUpperCase() : '—' },
                 { l:'Registrado por', v: ext.createdBy || '—' },
               ].map(row => (

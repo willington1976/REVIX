@@ -6,9 +6,10 @@ import { useNavigate } from 'react-router-dom'
 import { QRCodeCanvas as QRCode } from 'qrcode.react'
 import { encodeQRPayload } from '../utils/qrHelpers'
 import { TopBar, AppFooter } from '../components/AppShell'
+import { EXTINGUISHER_TYPES, defaultHydroYears } from '../utils/extinguisherTypes'
 import jsPDF from 'jspdf'
 
-const TYPES = ['PQS (Polvo Químico Seco)','CO2','Agua','Espuma AFFF','Halotron','Clase D','Otro']
+const TYPES = EXTINGUISHER_TYPES
 const ZONES = ['Terminal Nacional','Terminal Internacional','Sala de Pasajeros','Pasillos',
   'Servicios Médicos','Torre de Control','Área de Rampa','Hangares','Bomberos/BAE','Otro']
 
@@ -36,7 +37,7 @@ export default function ExtinguisherForm() {
   const [form, setForm] = useState({
     serial:'', placa:'', zone:'', exactLocation:'', type:'',
     capacity:'', capacityUnit:'kg', expiryDate:'', lastRecharge:'',
-    lastHydroTest:'', homolograma:''
+    lastHydroTest:'', hydroIntervalYears:'', homolograma:''
   })
   const set = (k,v) => setForm(p=>({...p,[k]:v}))
 
@@ -59,6 +60,7 @@ export default function ExtinguisherForm() {
         ...form,
         type: finalType,
         zone: finalZone,
+        hydroIntervalYears: Number(form.hydroIntervalYears) || defaultHydroYears(finalType),
         serial: form.serial.trim(),
         createdAt:serverTimestamp(), createdBy:profile.name||'admin', active:true,
       })
@@ -116,7 +118,7 @@ export default function ExtinguisherForm() {
                     color:'white', fontWeight:600, fontSize:14, cursor:'pointer', fontFamily:'Inter,sans-serif'}}>
             Descargar QR (PDF)
           </button>
-          <button onClick={()=>{ setSavedId(null); setForm({serial:'',placa:'',zone:'',exactLocation:'',type:'',capacity:'',capacityUnit:'kg',expiryDate:'',lastRecharge:'',lastHydroTest:'',homolograma:''}) }}
+          <button onClick={()=>{ setSavedId(null); setForm({serial:'',placa:'',zone:'',exactLocation:'',type:'',capacity:'',capacityUnit:'kg',expiryDate:'',lastRecharge:'',lastHydroTest:'',hydroIntervalYears:'',homolograma:''}); setCustomType(''); setCustomZone('') }}
             style={{minHeight:48, borderRadius:10, border:'1px solid rgba(255,255,255,0.12)',
                     background:'transparent', color:'#94A3B8', fontSize:14, cursor:'pointer', fontFamily:'Inter,sans-serif'}}>
             + Registrar otro extintor
@@ -147,7 +149,7 @@ export default function ExtinguisherForm() {
             </Field>
           </div>
           <Field label="Tipo *">
-            <select value={form.type} onChange={e=>set('type',e.target.value)} style={{...inp,cursor:'pointer'}}>
+            <select value={form.type} onChange={e=>setForm(p=>({...p,type:e.target.value,hydroIntervalYears:defaultHydroYears(e.target.value)}))} style={{...inp,cursor:'pointer'}}>
               <option value="">Selecciona tipo</option>
               {TYPES.map(t=><option key={t} value={t}>{t}</option>)}
             </select>
@@ -208,6 +210,12 @@ export default function ExtinguisherForm() {
             </Field>
             <Field label="Último test hidrostático">
               <input type="date" value={form.lastHydroTest} onChange={e=>set('lastHydroTest',e.target.value)} style={inp}/>
+            </Field>
+            <Field label="Intervalo hidrostático (años)">
+              <input type="number" min="1" value={form.hydroIntervalYears}
+                onChange={e=>set('hydroIntervalYears',e.target.value)}
+                placeholder={String(defaultHydroYears(form.type))} style={inp}/>
+              <p style={{fontSize:11, color:'#475569', margin:'6px 0 0'}}>5 años si es de cartucho o cilindro de acero inoxidable</p>
             </Field>
             <Field label="Homolograma">
               <select value={form.homolograma} onChange={e=>set('homolograma',e.target.value)} style={{...inp,cursor:'pointer'}}>
