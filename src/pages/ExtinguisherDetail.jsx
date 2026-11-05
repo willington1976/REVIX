@@ -35,7 +35,7 @@ function statusBadge(ext) {
 
 export default function ExtinguisherDetail() {
   const { id } = useParams()
-  const { orgId, orgName, sites } = useAuth()
+  const { orgId, orgName, sites, readOnly } = useAuth()
   const navigate = useNavigate()
   const qrRef = useRef()
 
@@ -88,6 +88,7 @@ export default function ExtinguisherDetail() {
   const set = (k, v) => setForm(p => ({ ...p, [k]: v }))
 
   const handleSave = async () => {
+    if (readOnly) return
     setSaving(true)
     try {
       await updateDoc(extinguisherDoc(orgId, id), {
@@ -131,6 +132,7 @@ export default function ExtinguisherDetail() {
   }
 
   const handleDelete = async () => {
+    if (readOnly) return
     if (deleteConfirm !== ext.serial) { alert('El serial no coincide'); return }
     setDeleting(true)
     try {
@@ -145,7 +147,7 @@ export default function ExtinguisherDetail() {
 
   const handlePhotoUpload = async (e, type) => {
     const file = e.target.files[0]
-    if (!file) return
+    if (!file || readOnly) return
     setUploadingPhoto(type)
     try {
       const storageRef = extinguisherPhotoRef(orgId, id, type)
@@ -334,15 +336,15 @@ export default function ExtinguisherDetail() {
                   <span className="font-mono text-sm text-white font-medium">{row.v}</span>
                 </div>
               ))}
-              <button onClick={() => setEditing(true)}
+              {!readOnly && <button onClick={() => setEditing(true)}
                 className="w-full text-white font-semibold rounded-xl text-sm mt-4"
                 style={{background:'#1D6FE8', minHeight:48}}>
                 ✏️ Editar datos
-              </button>
-              <button onClick={() => { setShowDeleteModal(true); setDeleteConfirm('') }}
+              </button>}
+              {!readOnly && <button onClick={() => { setShowDeleteModal(true); setDeleteConfirm('') }}
                 style={{width:'100%',minHeight:48,borderRadius:10,border:'1px solid rgba(220,38,38,0.2)',background:'rgba(220,38,38,0.04)',color:'#F87171',fontWeight:500,fontSize:14,cursor:'pointer',marginTop:8,fontFamily:'Inter,sans-serif'}}>
                 Dar de baja / Eliminar extintor
-              </button>
+              </button>}
             </>
           )}
         </div>
@@ -388,11 +390,11 @@ export default function ExtinguisherDetail() {
               <div className="relative">
                 <img src={ext.photoContext} alt="contexto"
                   className="w-full rounded-xl object-cover" style={{maxHeight:220}}/>
-                <label className="absolute bottom-3 right-3 bg-[#2563EB] text-white font-mono text-xs px-3 py-2 rounded-lg cursor-pointer">
+                {!readOnly && <label className="absolute bottom-3 right-3 bg-[#2563EB] text-white font-mono text-xs px-3 py-2 rounded-lg cursor-pointer">
                   Actualizar
                   <input type="file" accept="image/*" capture="environment"
-                    onChange={e => handlePhotoUpload(e,'context')} className="hidden"/>
-                </label>
+                    onChange={e => handlePhotoUpload(e,'context')} disabled={readOnly} className="hidden"/>
+                </label>}
               </div>
             ) : (
               <label className="flex flex-col items-center justify-center w-full border-2 border-dashed border-white/10 hover:border-[#2563EB] rounded-xl cursor-pointer transition-colors"
@@ -407,7 +409,7 @@ export default function ExtinguisherDetail() {
                   </>
                 )}
                 <input type="file" accept="image/*" capture="environment"
-                  onChange={e => handlePhotoUpload(e,'context')} className="hidden"/>
+                  onChange={e => handlePhotoUpload(e,'context')} disabled={readOnly} className="hidden"/>
               </label>
             )}
           </div>
@@ -424,11 +426,11 @@ export default function ExtinguisherDetail() {
               <div className="relative">
                 <img src={ext.photoClose} alt="primer plano"
                   className="w-full rounded-xl object-cover" style={{maxHeight:220}}/>
-                <label className="absolute bottom-3 right-3 bg-[#2563EB] text-white font-mono text-xs px-3 py-2 rounded-lg cursor-pointer">
+                {!readOnly && <label className="absolute bottom-3 right-3 bg-[#2563EB] text-white font-mono text-xs px-3 py-2 rounded-lg cursor-pointer">
                   Actualizar
                   <input type="file" accept="image/*" capture="environment"
-                    onChange={e => handlePhotoUpload(e,'close')} className="hidden"/>
-                </label>
+                    onChange={e => handlePhotoUpload(e,'close')} disabled={readOnly} className="hidden"/>
+                </label>}
               </div>
             ) : (
               <label className="flex flex-col items-center justify-center w-full border-2 border-dashed border-white/10 hover:border-[#2563EB] rounded-xl cursor-pointer transition-colors"
@@ -443,7 +445,7 @@ export default function ExtinguisherDetail() {
                   </>
                 )}
                 <input type="file" accept="image/*" capture="environment"
-                  onChange={e => handlePhotoUpload(e,'close')} className="hidden"/>
+                  onChange={e => handlePhotoUpload(e,'close')} disabled={readOnly} className="hidden"/>
               </label>
             )}
           </div>

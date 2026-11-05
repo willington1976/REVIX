@@ -29,7 +29,7 @@ const FILTER_TABS = [
 ]
 
 export default function ExtinguisherList() {
-  const { profile, orgId } = useAuth()
+  const { profile, orgId, readOnly } = useAuth()
   const navigate = useNavigate()
   const isInspector = profile?.role === 'inspector'
   const sel = useSiteSelection()
@@ -61,7 +61,7 @@ export default function ExtinguisherList() {
   return (
     <div style={{minHeight:'100vh', background:'#111827', paddingBottom:80}}>
       <TopBar title="Inventario de Extintores" back
-        right={!isInspector && (
+        right={!isInspector && !readOnly && (
           <button onClick={()=>navigate('/extinguishers/new')}
             style={{width:36,height:36,borderRadius:8,border:'none',background:'#15803D',
                     color:'white',fontSize:20,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center'}}>

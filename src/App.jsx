@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
+import { SupportBanner, SUPPORT_BAR_H } from './components/AppShell'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import ExtinguisherForm from './pages/ExtinguisherForm'
@@ -12,29 +13,36 @@ import MyAccount from './pages/MyAccount'
 import NotFound from './pages/NotFound'
 import Organizations from './pages/Organizations'
 
-function PrivateRoute({ children, roles }) {
-  const { user, profile } = useAuth()
+// roles: roles permitidos · needsOrg: requiere una organización activa (el superadmin
+// solo la tiene en modo soporte) · writes: pantalla de escritura, bloqueada en modo soporte.
+function PrivateRoute({ children, roles, needsOrg, writes }) {
+  const { user, profile, orgId, readOnly } = useAuth()
   if (!user) return <Navigate to="/login" replace />
   if (roles && !roles.includes(profile?.role)) return <Navigate to="/" replace />
+  if (needsOrg && !orgId) return <Navigate to="/" replace />
+  if (writes && readOnly) return <Navigate to="/" replace />
   return children
 }
 
 function AppRoutes() {
-  const { user } = useAuth()
+  const { user, isSupport } = useAuth()
   return (
+    <div style={isSupport ? { '--support-offset': `${SUPPORT_BAR_H}px`, paddingTop: SUPPORT_BAR_H } : undefined}>
+    <SupportBanner />
     <Routes>
       <Route path="/login" element={user ? <Navigate to="/" /> : <Login />} />
       <Route path="/" element={<PrivateRoute><Dashboard /></PrivateRoute>} />
-      <Route path="/extinguishers" element={<PrivateRoute><ExtinguisherList /></PrivateRoute>} />
-      <Route path="/extinguishers/new" element={<PrivateRoute roles={['admin','superadmin']}><ExtinguisherForm /></PrivateRoute>} />
-      <Route path="/extinguishers/:id" element={<PrivateRoute roles={['admin','superadmin']}><ExtinguisherDetail /></PrivateRoute>} />
-      <Route path="/inspect" element={<PrivateRoute><InspectSession /></PrivateRoute>} />
-      <Route path="/reports" element={<PrivateRoute><Reports /></PrivateRoute>} />
-      <Route path="/users" element={<PrivateRoute roles={['admin','superadmin']}><UserManagement /></PrivateRoute>} />
+      <Route path="/extinguishers" element={<PrivateRoute needsOrg><ExtinguisherList /></PrivateRoute>} />
+      <Route path="/extinguishers/new" element={<PrivateRoute roles={['admin','superadmin']} needsOrg writes><ExtinguisherForm /></PrivateRoute>} />
+      <Route path="/extinguishers/:id" element={<PrivateRoute roles={['admin','superadmin']} needsOrg><ExtinguisherDetail /></PrivateRoute>} />
+      <Route path="/inspect" element={<PrivateRoute needsOrg writes><InspectSession /></PrivateRoute>} />
+      <Route path="/reports" element={<PrivateRoute needsOrg><Reports /></PrivateRoute>} />
+      <Route path="/users" element={<PrivateRoute roles={['admin','superadmin']} writes><UserManagement /></PrivateRoute>} />
       <Route path="/organizations" element={<PrivateRoute roles={['superadmin']}><Organizations /></PrivateRoute>} />
       <Route path="/account" element={<PrivateRoute><MyAccount /></PrivateRoute>} />
       <Route path="*" element={<NotFound/>} />
     </Routes>
+    </div>
   )
 }
 

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import { getDocs, query, where, orderBy } from 'firebase/firestore'
-import { extinguishersCol, reportsCol } from '../lib/paths'
+import { extinguishersCol, reportsCol, orgsCol } from '../lib/paths'
 import { AppFooter } from '../components/AppShell'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
 import AlertsBanner from '../components/AlertsBanner'
@@ -11,12 +11,15 @@ import { useNotifications } from '../hooks/useNotifications'
 const ROLE_LABEL = { superadmin:'Super Admin', admin:'Administrador', inspector:'Inspector' }
 
 export default function Dashboard() {
-  const { user, profile, orgId, logout } = useAuth()
+  const { user, profile, orgId, orgName, isSuperAdmin, readOnly, setSupportOrgId, logout } = useAuth()
   const navigate = useNavigate()
   const role = profile?.role || 'inspector'
   const [stats, setStats] = useState(null)
   const [loadingStats, setLoadingStats] = useState(true)
   const [showLogout, setShowLogout] = useState(false)
+  const [orgList, setOrgList] = useState([])
+  const [pickOrg, setPickOrg] = useState('')
+  const noOrg = isSuperAdmin && !orgId
   const online = useOnlineStatus()
   useNotifications(user?.uid)
 
@@ -53,12 +56,24 @@ export default function Dashboard() {
     load()
   }, [orgId])
 
-  const adminActions = [
-    { label:'Nueva Inspección', sub:'Escanear extintores', icon:'scan', path:'/inspect', primary:true },
-    { label:'Registrar Extintor', sub:'Añadir equipo + QR', icon:'plus', path:'/extinguishers/new' },
+  useEffect(() => {
+    if (!noOrg) return
+    getDocs(orgsCol()).then(snap => setOrgList(
+      snap.docs.map(d=>({id:d.id,...d.data()})).filter(o=>o.active!==false)
+        .sort((a,b)=>(a.name||'').localeCompare(b.name||''))
+    )).catch(console.error)
+  }, [noOrg])
+
+  const orgActions = [
+    { label:'Organizaciones', sub:'Crear y gestionar clientes', icon:'users', path:'/organizations' },
+    { label:'Usuarios', sub:'Gestión de acceso', icon:'users', path:'/users' },
+  ]
+  const adminActions = noOrg ? orgActions : [
+    ...(readOnly ? [] : [{ label:'Nueva Inspección', sub:'Escanear extintores', icon:'scan', path:'/inspect', primary:true }]),
+    ...(readOnly ? [] : [{ label:'Registrar Extintor', sub:'Añadir equipo + QR', icon:'plus', path:'/extinguishers/new' }]),
     { label:'Inventario', sub:`${stats?.total??'—'} equipos`, icon:'list', path:'/extinguishers' },
     { label:'Informes', sub:'Historial y PDFs', icon:'doc', path:'/reports' },
-    { label:'Usuarios', sub:'Gestión de acceso', icon:'users', path:'/users' },
+    ...(readOnly ? [] : [{ label:'Usuarios', sub:'Gestión de acceso', icon:'users', path:'/users' }]),
     ...(role==='superadmin'?[{ label:'Organizaciones', sub:'Crear y gestionar clientes', icon:'users', path:'/organizations' }]:[]),
   ]
 
@@ -98,7 +113,7 @@ export default function Dashboard() {
             {profile?.name}
           </p>
           <p style={{fontSize:12,color:'#475569',margin:'3px 0 0'}}>
-            {ROLE_LABEL[role]} · <span style={{fontFamily:'JetBrains Mono,monospace'}}>{orgId}</span>
+            {ROLE_LABEL[role]} · <span style={{fontFamily:'JetBrains Mono,monospace'}}>{noOrg ? 'Plataforma' : orgName}</span>
             <span style={{color:'#1D6FE8',marginLeft:6}}>Mi cuenta →</span>
           </p>
         </button>
@@ -114,8 +129,24 @@ export default function Dashboard() {
         <AlertsBanner/>
       </div>
 
+      {/* Superadmin: elegir organización para el modo soporte (solo lectura) */}
+      {noOrg && (
+        <div style={{margin:'12px 16px',background:'#1E293B',border:'1px solid rgba(255,255,255,0.10)',borderRadius:16,padding:20}}>
+          <p style={{fontSize:11,fontWeight:500,color:'#475569',textTransform:'uppercase',letterSpacing:'0.08em',margin:'0 0 10px'}}>Modo soporte · solo lectura</p>
+          <select value={pickOrg} onChange={e=>setPickOrg(e.target.value)}
+            style={{width:'100%',background:'#111827',border:'1px solid rgba(255,255,255,0.12)',color:'#F1F5F9',borderRadius:10,padding:'0 16px',fontSize:14,minHeight:48,outline:'none',cursor:'pointer',boxSizing:'border-box'}}>
+            <option value="">Selecciona una organización</option>
+            {orgList.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}
+          </select>
+          <button onClick={()=>pickOrg&&setSupportOrgId(pickOrg)} disabled={!pickOrg}
+            style={{width:'100%',minHeight:48,marginTop:10,borderRadius:10,border:'none',background:'#1D6FE8',color:'white',fontWeight:600,fontSize:14,cursor:'pointer',opacity:pickOrg?1:0.4}}>
+            Entrar en modo soporte
+          </button>
+        </div>
+      )}
+
       {/* Hero — Estado del mes */}
-      <div style={{margin:'12px 16px',background:'#1E293B',border:'1px solid rgba(255,255,255,0.10)',
+      {!noOrg && <div style={{margin:'12px 16px',background:'#1E293B',border:'1px solid rgba(255,255,255,0.10)',
                    borderRadius:16,padding:20,overflow:'hidden',position:'relative'}}>
         {/* Subtle accent */}
         <div style={{position:'absolute',top:0,left:0,right:0,height:2,
@@ -181,7 +212,7 @@ export default function Dashboard() {
             )}
           </>
         )}
-      </div>
+      </div>}
 
       {/* Actions */}
       <div style={{padding:'4px 16px 0'}}>

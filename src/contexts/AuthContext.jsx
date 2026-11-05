@@ -12,17 +12,23 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true)
   const [org, setOrg] = useState(null)
   const [sites, setSites] = useState([])
+  // Modo soporte (solo superadmin): vive en memoria, nunca en Firestore.
+  const [supportOrgId, setSupportOrgId] = useState(null)
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (fu) => {
       if (fu) { const s = await getDoc(userDoc(fu.uid)); setUser(fu); setProfile(s.exists()?s.data():{}) }
-      else { setUser(null); setProfile(null) }
+      else { setUser(null); setProfile(null); setSupportOrgId(null) }
       setLoading(false)
     })
     return unsub
   }, [])
-  // orgId efectivo. TRANSICIÓN: mientras no se ejecute la migración, los usuarios
-  // viejos solo tienen airportCode (que equivale al orgId migrado).
-  const orgId = profile?.orgId ?? profile?.airportCode ?? null
+  const isSuperAdmin = profile?.role === 'superadmin'
+  // orgId efectivo. El superadmin no tiene org propia: usa la del modo soporte.
+  // TRANSICIÓN: mientras no se ejecute la migración, los usuarios viejos solo
+  // tienen airportCode (que equivale al orgId migrado).
+  const orgId = isSuperAdmin ? supportOrgId : (profile?.orgId ?? profile?.airportCode ?? null)
+  const isSupport = isSuperAdmin && !!supportOrgId
+  const readOnly = isSupport   // en modo soporte no se escribe nada
 
   // Datos de la organización y sus sedes activas
   useEffect(() => {
@@ -42,6 +48,6 @@ export function AuthProvider({ children }) {
   const orgName = org?.name ?? profile?.airportName ?? orgId
 
   const login = (e,p) => signInWithEmailAndPassword(auth,e,p)
-  const logout = () => signOut(auth)
-  return <AuthContext.Provider value={{user,profile,orgId,org,orgName,sites,loading,login,logout}}>{!loading&&children}</AuthContext.Provider>
+  const logout = () => { setSupportOrgId(null); return signOut(auth) }
+  return <AuthContext.Provider value={{user,profile,orgId,org,orgName,sites,isSuperAdmin,isSupport,readOnly,supportOrgId,setSupportOrgId,loading,login,logout}}>{!loading&&children}</AuthContext.Provider>
 }

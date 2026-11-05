@@ -1,11 +1,14 @@
 import { useNavigate } from 'react-router-dom'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
+import { useAuth } from '../contexts/AuthContext'
+
+export const SUPPORT_BAR_H = 32
 
 export function TopBar({ title, back, right }) {
   const navigate = useNavigate()
   return (
     <div className="sticky top-0 z-10 backdrop-blur-md border-b px-4 flex items-center gap-3"
-         style={{minHeight:56, background:'rgba(10,15,30,0.92)', borderColor:'rgba(255,255,255,0.10)'}}>
+         style={{minHeight:56, top:'var(--support-offset, 0px)', background:'rgba(10,15,30,0.92)', borderColor:'rgba(255,255,255,0.10)'}}>
       {back && (
         <button onClick={() => navigate(-1)}
           style={{width:36,height:36,display:'flex',alignItems:'center',justifyContent:'center',
@@ -34,6 +37,27 @@ export function AppFooter() {
           {online ? 'EN LÍNEA' : 'SIN CONEXIÓN'}
         </span>
       </div>
+    </div>
+  )
+}
+
+// Banda fija visible en modo soporte (superadmin viendo una organización).
+export function SupportBanner() {
+  const { isSupport, orgName, setSupportOrgId } = useAuth()
+  if (!isSupport) return null
+  return (
+    <div style={{position:'fixed',top:0,left:0,right:0,height:SUPPORT_BAR_H,zIndex:200,
+                 background:'#78350F',borderBottom:'1px solid rgba(252,211,77,0.4)',
+                 display:'flex',alignItems:'center',justifyContent:'space-between',padding:'0 12px'}}>
+      <span style={{fontFamily:'JetBrains Mono,monospace',fontSize:11,color:'#FCD34D',
+                    overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>
+        Modo soporte — {orgName} — solo lectura
+      </span>
+      <button onClick={()=>setSupportOrgId(null)}
+        style={{flexShrink:0,marginLeft:8,fontSize:11,fontWeight:600,color:'#78350F',background:'#FCD34D',
+                border:'none',borderRadius:6,padding:'3px 8px',cursor:'pointer'}}>
+        Salir
+      </button>
     </div>
   )
 }
