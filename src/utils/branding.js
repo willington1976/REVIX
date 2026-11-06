@@ -31,6 +31,7 @@ export async function loadOrgBranding(org) {
     formCode: org?.formCode || '',
     formVersion: org?.formVersion || '',
     formApprovalDate: org?.formApprovalDate || '',
+    signatureLabels: org?.signatureLabels || {},
   }
   if (!org?.logoUrl) return branding
   try {

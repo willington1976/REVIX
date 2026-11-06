@@ -3,6 +3,7 @@ import { updateDoc, serverTimestamp } from 'firebase/firestore'
 import { uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage'
 import { orgDoc, brandingLogoRef } from '../lib/paths'
 import { inp, lbl, btnPrimary } from '../lib/formStyles'
+import { DEFAULT_SIGNATURE_LABELS } from '../utils/signatureLabels'
 
 const SECTORS = ['Empresa','Aeropuerto','Colegio','Hospital','Conjunto residencial','Otro']
 const MAX_LOGO_BYTES = 1024 * 1024
@@ -17,6 +18,8 @@ export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
     name: org.name || '', nit: org.nit || '', city: org.city || '',
     sector: org.sector || 'Empresa', active: org.active !== false,
     formCode: org.formCode || '', formVersion: org.formVersion || '', formApprovalDate: org.formApprovalDate || '',
+    sigInspector: org.signatureLabels?.inspector || '', sigResponsable: org.signatureLabels?.responsable || '',
+    sigSupervisor: org.signatureLabels?.supervisor || '', sigColumn: org.signatureLabels?.column || '',
   })
   const [logoUrl, setLogoUrl] = useState(org.logoUrl || '')
   const [saving, setSaving] = useState(false)
@@ -31,6 +34,10 @@ export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
         name: form.name.trim(), nit: form.nit.trim(), city: form.city.trim(),
         formCode: form.formCode.trim(), formVersion: form.formVersion.trim(),
         formApprovalDate: form.formApprovalDate.trim(),
+        signatureLabels: {
+          inspector: form.sigInspector.trim(), responsable: form.sigResponsable.trim(),
+          supervisor: form.sigSupervisor.trim(), column: form.sigColumn.trim(),
+        },
         updatedAt: serverTimestamp(),
         ...(canEditStatus ? { sector: form.sector, active: form.active } : {}),
       }
@@ -102,6 +109,17 @@ export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
         <Field label="Aprobación"><input value={form.formApprovalDate} onChange={e=>set('formApprovalDate',e.target.value)} placeholder="29/11/2022" style={inp}/></Field>
       </div>
       <p style={{fontSize:11,color:'#475569',margin:0}}>Si completas alguno de estos tres campos, el PDF muestra la franja institucional.</p>
+
+      <p style={{...lbl,margin:'6px 0 0',color:'#94A3B8'}}>Etiquetas de firma del PDF (opcional)</p>
+      <div style={{display:'grid',gridTemplateColumns:'1fr 1fr 1fr',gap:8}}>
+        <Field label="Firma 1"><input value={form.sigInspector} onChange={e=>set('sigInspector',e.target.value)} placeholder={DEFAULT_SIGNATURE_LABELS.inspector} style={inp}/></Field>
+        <Field label="Firma 2"><input value={form.sigResponsable} onChange={e=>set('sigResponsable',e.target.value)} placeholder={DEFAULT_SIGNATURE_LABELS.responsable} style={inp}/></Field>
+        <Field label="Firma 3"><input value={form.sigSupervisor} onChange={e=>set('sigSupervisor',e.target.value)} placeholder={DEFAULT_SIGNATURE_LABELS.supervisor} style={inp}/></Field>
+      </div>
+      <Field label="Título de la columna de firma (una línea por renglón)">
+        <textarea rows={3} value={form.sigColumn} onChange={e=>set('sigColumn',e.target.value)}
+          placeholder={DEFAULT_SIGNATURE_LABELS.column} style={{...inp,padding:'10px 16px',resize:'vertical'}}/>
+      </Field>
 
       <button onClick={handleSave} disabled={saving} style={{...btnPrimary,opacity:saving?0.7:1}}>
         {saving ? 'Guardando...' : 'Guardar organización'}

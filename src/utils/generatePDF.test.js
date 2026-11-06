@@ -27,4 +27,9 @@ describe('generateInspectionPDF', () => {
       { logo: { dataUrl: 'data:image/webp;base64,AAAA', width: 10, height: 10 } })
     expect(pdf.getNumberOfPages()).toBeGreaterThanOrEqual(1)
   })
+  it('etiquetas de firma configurables', () => {
+    const pdf = generateInspectionPDF({ orgName: 'X', inspectorName: 'Ana', date: '2026-11-05' }, [item], [],
+      { signatureLabels: { inspector: 'Bombero Inspector', column: 'FIRMA BOMBERO' + String.fromCharCode(10) + 'X' } })
+    expect(pdf.getNumberOfPages()).toBeGreaterThanOrEqual(1)
+  })
 })

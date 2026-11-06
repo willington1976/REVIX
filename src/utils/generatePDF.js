@@ -2,6 +2,7 @@ import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { REVIX_LOGO } from './revixLogo'
 import { reportOrgName } from './reportMeta'
+import { resolveSignatureLabels } from './signatureLabels'
 
 function chk(val) {
   if (val===true  || val===1 || val==='true')  return 'OK'
@@ -128,6 +129,7 @@ export function generateInspectionPDF(inspection, extinguishers, omitidos=[], br
   const W = doc.internal.pageSize.getWidth()
   const H = doc.internal.pageSize.getHeight()
 
+  const sig = resolveSignatureLabels(branding?.signatureLabels)
   const BK=[0,0,0], WH=[255,255,255], LG=[210,210,210], MG=[180,180,180], DG=[80,80,80]
 
   // Draw header on page 1
@@ -178,7 +180,7 @@ export function generateInspectionPDF(inspection, extinguishers, omitidos=[], br
         {content:'FECHA\nULT TEST',   rowSpan:2, styles:{valign:'middle',halign:'center',fontStyle:'bold',fontSize:5.5}},
         {content:'HOMOLOG.',           rowSpan:2, styles:{valign:'middle',halign:'center',fontStyle:'bold',fontSize:5.5}},
         {content:'OBSERVACIONES',      rowSpan:2, styles:{valign:'middle',halign:'center',fontStyle:'bold',fontSize:5.5}},
-        {content:'FIRMA DE QUIEN\nEFECTUO LA\nREVISION', rowSpan:2, styles:{valign:'middle',halign:'center',fontStyle:'bold',fontSize:5}},
+        {content:sig.column, rowSpan:2, styles:{valign:'middle',halign:'center',fontStyle:'bold',fontSize:5}},
       ],
       // ROW 2 — vertical column names (content empty — drawn in didDrawCell)
       [
@@ -308,9 +310,9 @@ export function generateInspectionPDF(inspection, extinguishers, omitidos=[], br
 
   ;[
     {label:'Fecha',              value: inspection.date},
-    {label:'Inspector',  value: inspection.inspectorName},
-    {label:'Responsable de la sede',value: ''},
-    {label:'Supervisor',value: ''},
+    {label:sig.inspector, value: inspection.inspectorName},
+    {label:sig.responsable, value: ''},
+    {label:sig.supervisor, value: ''},
   ].forEach((s,i) => {
     const y = sigY + i*7
     doc.setFont('helvetica','bold'); doc.setFontSize(6)

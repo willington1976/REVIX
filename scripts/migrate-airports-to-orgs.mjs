@@ -24,6 +24,13 @@ export const AIRPORT_SEED = {
   formCode: 'MSER 5.0-12-006',
   formVersion: '04',
   formApprovalDate: '29/11/2022',
+  // Etiquetas originales de las firmas (generatePDF.js @ 9410a56): tres líneas de firma y el título de la columna
+  signatureLabels: {
+    inspector: 'Bombero Inspector',
+    responsable: 'Oficial de Servicio',
+    supervisor: 'Lider de Estacion',
+    column: 'FIRMA BOMBERO\nQUE EFECTUO\nLA REVISION',
+  },
   site: {
     id: 'principal',
     name: 'Sede principal',
@@ -134,6 +141,7 @@ async function main() {
       writer?.create(orgRef, {
         name, sector: AIRPORT_SEED.sector, active: true,
         formCode: AIRPORT_SEED.formCode, formVersion: AIRPORT_SEED.formVersion, formApprovalDate: AIRPORT_SEED.formApprovalDate,
+        signatureLabels: AIRPORT_SEED.signatureLabels,
         migratedFrom: `airports/${code}`, createdAt: FieldValue.serverTimestamp(),
       })
     }

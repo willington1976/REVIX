@@ -7,6 +7,10 @@ describe('migrate-airports-to-orgs', () => {
     expect(AIRPORT_SEED).toMatchObject({
       sector: 'Aeropuerto', formCode: 'MSER 5.0-12-006', formVersion: '04', formApprovalDate: '29/11/2022',
     })
+    expect(AIRPORT_SEED.signatureLabels).toEqual({
+      inspector: 'Bombero Inspector', responsable: 'Oficial de Servicio', supervisor: 'Lider de Estacion',
+      column: 'FIRMA BOMBERO\nQUE EFECTUO\nLA REVISION',
+    })
     expect(AIRPORT_SEED.site.id).toBe('principal')
     expect(AIRPORT_SEED.site.zones).toHaveLength(9)
     expect(AIRPORT_SEED.site.zones).not.toContain('Otro')
