@@ -49,8 +49,9 @@ service cloud.firestore {
 
       match /extinguishers/{extId} {
         allow read: if canRead(orgId);
-        allow create, update: if canWrite(orgId);
-        allow delete: if canAdminWrite(orgId);
+        // La interfaz solo deja registrar/editar extintores al admin; la inspección
+        // (InspectSession) únicamente lee extintores y escribe informes y borradores.
+        allow create, update, delete: if canAdminWrite(orgId);
       }
 
       match /reports/{reportId} {

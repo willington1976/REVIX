@@ -38,13 +38,18 @@ describe('aislamiento entre organizaciones', () => {
 })
 
 describe('inspector', () => {
-  it('puede leer, crear extintores e informes y usar el borrador', async () => {
+  it('puede leer extintores, crear informes y usar el borrador', async () => {
     const db = as(U.inspA)
-    await assertSucceeds(setDoc(doc(db, 'organizations/orgA/extinguishers/nuevo'), { serial: 'N', siteId: 'principal' }))
-    await assertSucceeds(updateDoc(doc(db, 'organizations/orgA/extinguishers/e1'), { zone: 'Bodega' }))
+    await assertSucceeds(getDoc(doc(db, 'organizations/orgA/extinguishers/e1')))
     await assertSucceeds(addDoc(collection(db, 'organizations/orgA/reports'), { date: '2026-02-02' }))
     await assertSucceeds(setDoc(doc(db, 'organizations/orgA/drafts/current'), { inspected: [] }))
     await assertSucceeds(getDoc(doc(db, 'organizations/orgA/sites/principal')))
+  })
+  it('NO registra ni edita extintores (la interfaz solo lo permite al admin)', async () => {
+    const db = as(U.inspA)
+    await assertFails(setDoc(doc(db, 'organizations/orgA/extinguishers/nuevo'), { serial: 'N', siteId: 'principal' }))
+    await assertFails(updateDoc(doc(db, 'organizations/orgA/extinguishers/e1'), { zone: 'Bodega' }))
+    await assertFails(updateDoc(doc(db, 'organizations/orgA/extinguishers/e1'), { photoClose: 'x' }))
   })
   it('NO borra extintores ni informes', async () => {
     const db = as(U.inspA)
@@ -87,6 +92,8 @@ describe('perfil propio', () => {
 describe('admin de la organización', () => {
   it('administra extintores, informes y sedes de su org', async () => {
     const db = as(U.adminA)
+    await assertSucceeds(setDoc(doc(db, 'organizations/orgA/extinguishers/nuevo'), { serial: 'N', siteId: 'principal' }))
+    await assertSucceeds(updateDoc(doc(db, 'organizations/orgA/extinguishers/e1'), { zone: 'Bodega' }))
     await assertSucceeds(deleteDoc(doc(db, 'organizations/orgA/extinguishers/e1')))
     await assertSucceeds(updateDoc(doc(db, 'organizations/orgA/reports/r1'), { totalOk: 1 }))
     await assertSucceeds(deleteDoc(doc(db, 'organizations/orgA/reports/r1')))
