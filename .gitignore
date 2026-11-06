@@ -38,3 +38,8 @@ secrets/
 
 # Copia generada de src/utils (ver scripts/sync-functions-shared.mjs)
 functions/shared/
+
+# Datos de los emuladores (npm run emu)
+.emu-data/
+firebase-export-*/
+*-debug.log

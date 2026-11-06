@@ -10,7 +10,14 @@
     "test": "vitest run --exclude tests/rules/**",
     "test:rules": "firebase emulators:exec --only firestore,storage --project demo-revix-rules \"vitest run tests/rules --no-file-parallelism\"",
     "preview": "vite preview",
-    "sync:functions": "node scripts/sync-functions-shared.mjs"
+    "sync:functions": "node scripts/sync-functions-shared.mjs",
+    "emu": "node scripts/emu.mjs",
+    "emu:seed": "cross-env FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 GCLOUD_PROJECT=demo-revix node scripts/seed-emulator.mjs",
+    "emu:migrate": "cross-env FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 GCLOUD_PROJECT=demo-revix node scripts/migrate-airports-to-orgs.mjs",
+    "emu:verify": "cross-env FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 GCLOUD_PROJECT=demo-revix node scripts/verify-emulator.mjs",
+    "emu:alerts": "cross-env FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 GCLOUD_PROJECT=demo-revix node scripts/run-alerts-emulator.mjs",
+    "dev:emu": "cross-env VITE_USE_EMULATORS=true vite",
+    "emu:smoke": "cross-env FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 GCLOUD_PROJECT=demo-revix node scripts/smoke-emulator.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
@@ -32,6 +39,7 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
     "@vitejs/plugin-react": "^6.1.1",
+    "cross-env": "^10.1.0",
     "fake-indexeddb": "^6.2.7",
     "firebase-admin": "^12.7.0",
     "firebase-tools": "^15.35.0",

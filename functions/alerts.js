@@ -27,8 +27,23 @@ export function recipientsFor(orgId, users) {
 
 const plural = (n, one, many) => (n === 1 ? one : many)
 
+const RANK = { advertencia: 1, critico: 2, vencido: 3 }
+
+// Un extintor puede tener dos alertas (agente e hidrostática): se cuenta una vez, con su peor nivel.
+export function worstPerExtinguisher(alerts) {
+  const byKey = new Map()
+  alerts.forEach((a, i) => {
+    const key = a.serial ? `${a.siteId || ''}|${a.serial}` : `#${i}`
+    const prev = byKey.get(key)
+    if (!prev || RANK[a.level] > RANK[prev.level]) byKey.set(key, a)
+  })
+  return [...byKey.values()]
+}
+
 // Mensaje neutro de la notificación; null si no hay alertas.
-export function buildMessage(orgName, alerts) {
+// Cuenta EXTINTORES distintos, no alertas.
+export function buildMessage(orgName, allAlerts) {
+  const alerts = worstPerExtinguisher(allAlerts)
   const count = (lvl) => alerts.filter(a => a.level === lvl).length
   const vencidos = count('vencido'), criticos = count('critico'), advertencias = count('advertencia')
   if (alerts.length === 0) return null

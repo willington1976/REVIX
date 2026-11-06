@@ -89,12 +89,19 @@ describe('notificaciones por organización', () => {
   })
   it('mensaje neutro por gravedad y sin alertas no hay mensaje', () => {
     expect(fn.buildMessage('Colegio X', [])).toBeNull()
-    const v = fn.buildMessage('Colegio X', [{ level: 'vencido' }, { level: 'critico' }])
+    const v = fn.buildMessage('Colegio X', [{ serial: 'A', level: 'vencido' }, { serial: 'B', level: 'critico' }])
     expect(v.title).toContain('1 extintor VENCIDO')
     expect(v.body).toBe('Requiere acción inmediata en Colegio X')
-    expect(fn.buildMessage('X', [{ level: 'critico' }, { level: 'critico' }]).title).toContain('2 extintores por vencer')
-    expect(fn.buildMessage('X', [{ level: 'advertencia' }]).level).toBe('advertencia')
-    const all = JSON.stringify([v, fn.buildMessage('X', [{ level: 'advertencia' }])])
+    expect(fn.buildMessage('X', [{ serial: 'A', level: 'critico' }, { serial: 'B', level: 'critico' }]).title).toContain('2 extintores por vencer')
+    expect(fn.buildMessage('X', [{ serial: 'A', level: 'advertencia' }]).level).toBe('advertencia')
+    const all = JSON.stringify([v, fn.buildMessage('X', [{ serial: 'A', level: 'advertencia' }])])
     expect(all).not.toMatch(/aeropuert|ARFF|UAEAC/i)
+  })
+  it('un extintor con agente e hidrostática vencidos cuenta una sola vez', () => {
+    const m = fn.buildMessage('X', [
+      { serial: 'EYP-002', level: 'vencido' }, { serial: 'EYP-002', level: 'vencido' }, { serial: 'EYP-003', level: 'critico' },
+    ])
+    expect(m.title).toContain('1 extintor VENCIDO')
+    expect(fn.worstPerExtinguisher([{ serial: 'A', level: 'advertencia' }, { serial: 'A', level: 'critico' }])).toEqual([{ serial: 'A', level: 'critico' }])
   })
 })

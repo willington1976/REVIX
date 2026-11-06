@@ -2,20 +2,17 @@ import { useState, useEffect } from 'react'
 import { getDocs, query, where, updateDoc, setDoc, deleteDoc } from 'firebase/firestore'
 import { usersCol, userDoc, orgsCol } from '../lib/paths'
 import { initializeApp } from 'firebase/app'
-import { getAuth, createUserWithEmailAndPassword } from 'firebase/auth'
+import { getAuth, createUserWithEmailAndPassword, connectAuthEmulator } from 'firebase/auth'
+import { firebaseConfig, USE_EMULATORS } from '../firebase'
 import { useAuth } from '../contexts/AuthContext'
 import { TopBar, AppFooter } from '../components/AppShell'
 import { useNavigate } from 'react-router-dom'
 
-const secondaryApp = initializeApp({
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID,
-}, 'secondary')
+// App secundaria solo para crear cuentas sin cerrar la sesión del admin. Misma configuración que la
+// principal; en modo emuladores también apunta al emulador de Auth (nunca a producción).
+const secondaryApp = initializeApp(firebaseConfig, 'secondary')
 const secondaryAuth = getAuth(secondaryApp)
+if (USE_EMULATORS) connectAuthEmulator(secondaryAuth, 'http://127.0.0.1:9099', { disableWarnings: true })
 
 const ROLE_CFG = {
   superadmin: { label:'Super Admin', color:'#F59E0B', bg:'#451A03' },

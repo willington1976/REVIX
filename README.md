@@ -55,3 +55,7 @@ gsutil cors get gs://<TU-BUCKET>                         # verificar
 ```
 
 Sin CORS el PDF sale igual, pero con el logo de REVIX.
+
+## Desarrollo local con emuladores
+
+Prueba completa (datos viejos, migración, reglas, alertas y la app) sin tocar producción: ver [`docs/PRUEBA_LOCAL.md`](docs/PRUEBA_LOCAL.md). Resumen: `npm run emu` · `npm run emu:seed` · `npm run emu:migrate -- --apply` · `npm run dev:emu`.

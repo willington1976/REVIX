@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { doc, updateDoc } from 'firebase/firestore'
-import { db } from '../firebase'
+import { db, USE_EMULATORS } from '../firebase'
 
 // Firebase Messaging VAPID key — generate in Firebase Console
 // Console → Project Settings → Cloud Messaging → Web Push certificates → Generate key pair
@@ -8,7 +8,7 @@ const VAPID_KEY = 'BEacrPKWhktL9NkrWQPlbNiqUblQwDFKx00X19MB48COJ2oauHW6x9pfaYRV5
 
 export function useNotifications(userId) {
   useEffect(() => {
-    if (!userId) return
+    if (!userId || USE_EMULATORS) return // FCM no existe en los emuladores
     registerForNotifications(userId)
   }, [userId])
 }

@@ -99,14 +99,25 @@ async function main() {
   const { initializeApp, cert, applicationDefault } = await import('firebase-admin/app')
   const { getFirestore, FieldValue } = await import('firebase-admin/firestore')
 
-  const cred = loadCredential()
-  if (!cred && !process.env.GOOGLE_APPLICATION_CREDENTIALS) {
-    throw new Error('Define FIREBASE_SERVICE_ACCOUNT (JSON o ruta) o GOOGLE_APPLICATION_CREDENTIALS.')
+  // Contra el emulador (FIRESTORE_EMULATOR_HOST) no hacen falta credenciales: es el mismo script real.
+  const emulator = process.env.FIRESTORE_EMULATOR_HOST
+  let target
+  if (emulator) {
+    const projectId = process.env.GCLOUD_PROJECT || 'demo-revix'
+    initializeApp({ projectId })
+    target = `EMULADOR ${emulator} (proyecto ${projectId})`
+  } else {
+    const cred = loadCredential()
+    if (!cred && !process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+      throw new Error('Define FIREBASE_SERVICE_ACCOUNT (JSON o ruta) o GOOGLE_APPLICATION_CREDENTIALS.')
+    }
+    initializeApp({ credential: cred ? cert(cred) : applicationDefault() })
+    target = `PRODUCCIÓN (proyecto ${cred?.project_id || 'según GOOGLE_APPLICATION_CREDENTIALS'})`
   }
-  initializeApp({ credential: cred ? cert(cred) : applicationDefault() })
   const db = getFirestore()
 
-  console.log(`\nREVIX · migración airports -> organizations · modo: ${args.apply ? 'APPLY (escribe)' : 'DRY-RUN (no escribe)'}\n`)
+  console.log(`\nREVIX · migración airports -> organizations · destino: ${target}`)
+  console.log(`modo: ${args.apply ? 'APPLY (escribe)' : 'DRY-RUN (no escribe)'}\n`)
   console.log('Valores que se sembrarán en cada organización migrada:')
   console.log(JSON.stringify({ ...AIRPORT_SEED, site: { ...AIRPORT_SEED.site } }, null, 2))
   console.log('  name           = airportName más frecuente de sus usuarios, o el código')
