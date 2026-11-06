@@ -19,6 +19,8 @@ If you are developing a production application, we recommend using TypeScript wi
 
 Script: `scripts/migrate-airports-to-orgs.mjs` (usa `firebase-admin`; no borra nunca datos de origen ni sobrescribe destinos existentes).
 
+> **La clave de la cuenta de servicio va FUERA del repositorio** (por ejemplo en una carpeta personal fuera del proyecto) y se pasa solo por variable de entorno. Nunca la copies dentro del repo; `.gitignore` bloquea `*serviceAccount*.json`, `*-sa.json` y `secrets/` como red de seguridad.
+
 ```bash
 # Credenciales por variable de entorno (JSON o ruta al .json de la service account)
 export FIREBASE_SERVICE_ACCOUNT=/ruta/service-account.json
