@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
-    "test": "vitest run",
+    "test": "vitest run --exclude tests/rules/**",
+    "test:rules": "firebase emulators:exec --only firestore,storage --project demo-revix-rules \"vitest run tests/rules --no-file-parallelism\"",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -25,10 +26,12 @@
     "workbox-window": "^7.4.1"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
     "@vitejs/plugin-react": "^6.1.1",
     "firebase-admin": "^12.7.0",
+    "firebase-tools": "^15.35.0",
     "oxlint": "^1.81.0",
     "vite": "^8.3.0",
     "vitest": "^5.1.0"

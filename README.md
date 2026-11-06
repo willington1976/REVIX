@@ -31,3 +31,27 @@ node scripts/migrate-airports-to-orgs.mjs --apply         # escribe
 ```
 
 Por cada `airports/{code}`: crea `organizations/{code}` (sector Aeropuerto, formCode/formVersion/formApprovalDate del formato anterior), `sites/principal` con las zonas de aeropuerto, y copia `extinguishers` y `reports` (+ `siteId='principal'`) y `drafts`. En `users` agrega `orgId = airportCode` (no borra `airportCode`; no toca superadmin).
+
+## Reglas de seguridad y sus pruebas
+
+`firestore.rules` y `storage.rules` implementan el modelo multiempresa (superadmin / admin / inspector, aislamiento por `orgId`, organización inactiva = solo lectura). `airports/` queda en solo lectura mientras dure la transición.
+
+```bash
+npm run test:rules   # levanta los emuladores de Firestore y Storage y ejecuta tests/rules/
+```
+
+Requiere **Java 21 o superior** (el emulador de Firestore lo necesita). En Windows: `winget install Microsoft.OpenJDK.21`, cierra y abre la terminal y comprueba con `java -version`. La primera ejecución descarga los emuladores (~100 MB).
+
+`npm test` ejecuta solo las pruebas unitarias (no necesita emulador).
+
+## Logo de la organización en el PDF (CORS del bucket)
+
+Para que el navegador pueda descargar el logo y dibujarlo en el PDF, el bucket de Storage necesita CORS. Edita `storage-cors.json` (reemplaza `TU-DOMINIO.vercel.app` por tu dominio de producción) y aplícalo una sola vez:
+
+```bash
+gcloud auth login
+gsutil cors set storage-cors.json gs://<TU-BUCKET>      # el valor de VITE_FIREBASE_STORAGE_BUCKET
+gsutil cors get gs://<TU-BUCKET>                         # verificar
+```
+
+Sin CORS el PDF sale igual, pero con el logo de REVIX.

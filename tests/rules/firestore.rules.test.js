@@ -1,0 +1,201 @@
+import { describe, it, beforeAll, beforeEach, afterAll } from 'vitest'
+import { assertSucceeds, assertFails } from '@firebase/rules-unit-testing'
+import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where } from 'firebase/firestore'
+import { createEnv, seed, U } from './setup.js'
+
+let env
+const as = (uid) => env.authenticatedContext(uid).firestore()
+
+beforeAll(async () => { env = await createEnv() })
+beforeEach(async () => { await env.clearFirestore(); await seed(env) })
+afterAll(async () => { await env.cleanup() })
+
+describe('aislamiento entre organizaciones', () => {
+  it('usuario de la org A lee su propia org', async () => {
+    await assertSucceeds(getDoc(doc(as(U.inspA), 'organizations/orgA/extinguishers/e1')))
+    await assertSucceeds(getDocs(collection(as(U.adminA), 'organizations/orgA/reports')))
+  })
+  it('usuario de la org A NO lee ni escribe en la org B', async () => {
+    for (const uid of [U.inspA, U.adminA]) {
+      const db = as(uid)
+      await assertFails(getDoc(doc(db, 'organizations/orgB/extinguishers/e1')))
+      await assertFails(getDocs(collection(db, 'organizations/orgB/reports')))
+      await assertFails(getDoc(doc(db, 'organizations/orgB')))
+      await assertFails(setDoc(doc(db, 'organizations/orgB/extinguishers/nuevo'), { serial: 'N' }))
+      await assertFails(updateDoc(doc(db, 'organizations/orgB/extinguishers/e1'), { serial: 'hack' }))
+      await assertFails(addDoc(collection(db, 'organizations/orgB/reports'), { date: 'x' }))
+      await assertFails(setDoc(doc(db, 'organizations/orgB/sites/otra'), { name: 'x' }))
+    }
+  })
+  it('sin sesión no se lee nada', async () => {
+    const db = env.unauthenticatedContext().firestore()
+    await assertFails(getDoc(doc(db, 'organizations/orgA')))
+    await assertFails(getDoc(doc(db, 'users/inspA')))
+  })
+  it('un usuario desactivado no accede', async () => {
+    await assertFails(getDoc(doc(as(U.inspBlocked), 'organizations/orgA/extinguishers/e1')))
+  })
+})
+
+describe('inspector', () => {
+  it('puede leer, crear extintores e informes y usar el borrador', async () => {
+    const db = as(U.inspA)
+    await assertSucceeds(setDoc(doc(db, 'organizations/orgA/extinguishers/nuevo'), { serial: 'N', siteId: 'principal' }))
+    await assertSucceeds(updateDoc(doc(db, 'organizations/orgA/extinguishers/e1'), { zone: 'Bodega' }))
+    await assertSucceeds(addDoc(collection(db, 'organizations/orgA/reports'), { date: '2026-02-02' }))
+    await assertSucceeds(setDoc(doc(db, 'organizations/orgA/drafts/current'), { inspected: [] }))
+    await assertSucceeds(getDoc(doc(db, 'organizations/orgA/sites/principal')))
+  })
+  it('NO borra extintores ni informes', async () => {
+    const db = as(U.inspA)
+    await assertFails(deleteDoc(doc(db, 'organizations/orgA/extinguishers/e1')))
+    await assertFails(deleteDoc(doc(db, 'organizations/orgA/reports/r1')))
+  })
+  it('NO edita informes', async () => {
+    await assertFails(updateDoc(doc(as(U.inspA), 'organizations/orgA/reports/r1'), { totalOk: 99 }))
+  })
+  it('NO crea, edita ni borra sedes', async () => {
+    const db = as(U.inspA)
+    await assertFails(setDoc(doc(db, 'organizations/orgA/sites/nueva'), { name: 'N' }))
+    await assertFails(updateDoc(doc(db, 'organizations/orgA/sites/principal'), { name: 'X' }))
+    await assertFails(deleteDoc(doc(db, 'organizations/orgA/sites/principal')))
+  })
+  it('NO edita la organización', async () => {
+    await assertFails(updateDoc(doc(as(U.inspA), 'organizations/orgA'), { name: 'Hack' }))
+  })
+})
+
+describe('perfil propio', () => {
+  it('puede editar campos no privilegiados', async () => {
+    await assertSucceeds(updateDoc(doc(as(U.inspA), 'users/inspA'), { fcmToken: 't', name: 'Nuevo nombre' }))
+  })
+  it('NO cambia su propio role, orgId, active ni airportCode', async () => {
+    for (const uid of [U.inspA, U.adminA]) {
+      const ref = doc(as(uid), `users/${uid}`)
+      await assertFails(updateDoc(ref, { role: 'superadmin' }))
+      await assertFails(updateDoc(ref, { role: uid === U.inspA ? 'admin' : 'inspector' })) // cambia el rol propio
+      await assertFails(updateDoc(ref, { orgId: 'orgB' }))
+      await assertFails(updateDoc(ref, { active: false }))
+      await assertFails(updateDoc(ref, { airportCode: 'BOG' }))
+    }
+  })
+  it('un usuario no lee perfiles ajenos', async () => {
+    await assertFails(getDoc(doc(as(U.inspA), 'users/adminA')))
+  })
+})
+
+describe('admin de la organización', () => {
+  it('administra extintores, informes y sedes de su org', async () => {
+    const db = as(U.adminA)
+    await assertSucceeds(deleteDoc(doc(db, 'organizations/orgA/extinguishers/e1')))
+    await assertSucceeds(updateDoc(doc(db, 'organizations/orgA/reports/r1'), { totalOk: 1 }))
+    await assertSucceeds(deleteDoc(doc(db, 'organizations/orgA/reports/r1')))
+    await assertSucceeds(setDoc(doc(db, 'organizations/orgA/sites/nueva'), { name: 'N', active: true, zones: [] }))
+    await assertSucceeds(updateDoc(doc(db, 'organizations/orgA/sites/principal'), { zones: ['Bodega'] }))
+  })
+  it('edita solo los campos de identidad de su organización', async () => {
+    const ref = doc(as(U.adminA), 'organizations/orgA')
+    await assertSucceeds(updateDoc(ref, {
+      name: 'Nuevo', nit: '9', city: 'Bogotá', logoUrl: 'https://x/y.png', formCode: 'C', formVersion: '1',
+      formApprovalDate: '01/01/2026', signatureLabels: { inspector: 'Insp' }, updatedAt: new Date(),
+    }))
+  })
+  it('NO cambia sector ni active de su organización', async () => {
+    const ref = doc(as(U.adminA), 'organizations/orgA')
+    await assertFails(updateDoc(ref, { sector: 'Hospital' }))
+    await assertFails(updateDoc(ref, { active: false }))
+    await assertFails(updateDoc(ref, { name: 'Ok', sector: 'Hospital' }))
+  })
+  it('NO crea ni borra organizaciones', async () => {
+    const db = as(U.adminA)
+    await assertFails(setDoc(doc(db, 'organizations/nueva'), { name: 'N' }))
+    await assertFails(deleteDoc(doc(db, 'organizations/orgA')))
+  })
+  it('crea usuarios inspector/admin de SU organización', async () => {
+    const db = as(U.adminA)
+    await assertSucceeds(setDoc(doc(db, 'users/nuevo1'), { name: 'N', role: 'inspector', orgId: 'orgA' }))
+    await assertSucceeds(setDoc(doc(db, 'users/nuevo2'), { name: 'N', role: 'admin', orgId: 'orgA' }))
+  })
+  it('NO crea superadmins ni usuarios de otra org ni sin org', async () => {
+    const db = as(U.adminA)
+    await assertFails(setDoc(doc(db, 'users/x1'), { name: 'N', role: 'superadmin' }))
+    await assertFails(setDoc(doc(db, 'users/x2'), { name: 'N', role: 'superadmin', orgId: 'orgA' }))
+    await assertFails(setDoc(doc(db, 'users/x3'), { name: 'N', role: 'inspector', orgId: 'orgB' }))
+    await assertFails(setDoc(doc(db, 'users/x4'), { name: 'N', role: 'inspector' }))
+  })
+  it('edita usuarios de su org pero no los eleva a superadmin ni los saca de la org', async () => {
+    const ref = doc(as(U.adminA), 'users/inspA')
+    await assertSucceeds(updateDoc(ref, { active: false }))
+    await assertSucceeds(updateDoc(ref, { role: 'admin' }))
+    await assertFails(updateDoc(ref, { role: 'superadmin' }))
+    await assertFails(updateDoc(ref, { orgId: 'orgB' }))
+  })
+  it('NO edita ni lee usuarios de otra org, ni borra usuarios', async () => {
+    const db = as(U.adminA)
+    await assertFails(updateDoc(doc(db, 'users/inspB'), { active: false }))
+    await assertFails(getDoc(doc(db, 'users/inspB')))
+    await assertFails(deleteDoc(doc(db, 'users/inspA')))
+  })
+  it('lista usuarios solo de su org', async () => {
+    const db = as(U.adminA)
+    await assertSucceeds(getDocs(query(collection(db, 'users'), where('orgId', '==', 'orgA'))))
+    await assertFails(getDocs(query(collection(db, 'users'), where('orgId', '==', 'orgB'))))
+    await assertFails(getDocs(collection(db, 'users')))
+  })
+})
+
+describe('superadmin', () => {
+  it('ve todo, crea organizaciones y cambia sector/active', async () => {
+    const db = as(U.sa)
+    await assertSucceeds(getDoc(doc(db, 'organizations/orgB/extinguishers/e1')))
+    await assertSucceeds(getDocs(collection(db, 'organizations')))
+    await assertSucceeds(getDocs(collection(db, 'users')))
+    await assertSucceeds(setDoc(doc(db, 'organizations/nueva'), { name: 'N', nit: '5', sector: 'Hospital', active: true }))
+    await assertSucceeds(updateDoc(doc(db, 'organizations/orgA'), { sector: 'Hospital', active: false }))
+  })
+  it('crea superadmins y elimina usuarios', async () => {
+    const db = as(U.sa)
+    await assertSucceeds(setDoc(doc(db, 'users/otroSA'), { name: 'SA2', role: 'superadmin' }))
+    await assertSucceeds(deleteDoc(doc(db, 'users/inspB')))
+  })
+})
+
+describe('airports/ (modelo anterior) es de solo lectura', () => {
+  it('un usuario sin migrar lee su aeropuerto pero no escribe', async () => {
+    const db = as(U.legacy)
+    await assertSucceeds(getDoc(doc(db, 'airports/EYP/extinguishers/x1')))
+    await assertFails(setDoc(doc(db, 'airports/EYP/extinguishers/x2'), { serial: 'X2' }))
+    await assertFails(updateDoc(doc(db, 'airports/EYP/extinguishers/x1'), { serial: 'hack' }))
+    await assertFails(deleteDoc(doc(db, 'airports/EYP/extinguishers/x1')))
+  })
+  it('nadie escribe, ni siquiera el superadmin; otras orgs no leen', async () => {
+    await assertFails(setDoc(doc(as(U.sa), 'airports/EYP/extinguishers/x2'), { serial: 'X2' }))
+    await assertFails(setDoc(doc(as(U.adminA), 'airports/EYP/extinguishers/x2'), { serial: 'X2' }))
+    await assertFails(getDoc(doc(as(U.inspA), 'airports/EYP/extinguishers/x1')))
+  })
+})
+
+describe('organización inactiva', () => {
+  it('sus usuarios pueden leer pero no escriben nada', async () => {
+    for (const uid of [U.inspOff, U.adminOff]) {
+      const db = as(uid)
+      await assertSucceeds(getDoc(doc(db, 'organizations/orgOff/extinguishers/e1')))
+      await assertFails(setDoc(doc(db, 'organizations/orgOff/extinguishers/nuevo'), { serial: 'N' }))
+      await assertFails(updateDoc(doc(db, 'organizations/orgOff/extinguishers/e1'), { zone: 'x' }))
+      await assertFails(addDoc(collection(db, 'organizations/orgOff/reports'), { date: 'x' }))
+      await assertFails(setDoc(doc(db, 'organizations/orgOff/drafts/current'), { inspected: [] }))
+    }
+  })
+  it('su admin no edita sedes, organización ni usuarios', async () => {
+    const db = as(U.adminOff)
+    await assertFails(setDoc(doc(db, 'organizations/orgOff/sites/nueva'), { name: 'N' }))
+    await assertFails(updateDoc(doc(db, 'organizations/orgOff'), { name: 'Nuevo' }))
+    await assertFails(updateDoc(doc(db, 'users/inspOff'), { active: false }))
+    await assertFails(setDoc(doc(db, 'users/nuevo'), { name: 'N', role: 'inspector', orgId: 'orgOff' }))
+  })
+  it('el superadmin sí puede escribir (y reactivarla)', async () => {
+    const db = as(U.sa)
+    await assertSucceeds(setDoc(doc(db, 'organizations/orgOff/extinguishers/nuevo'), { serial: 'N' }))
+    await assertSucceeds(updateDoc(doc(db, 'organizations/orgOff'), { active: true }))
+  })
+})

@@ -1,0 +1,57 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Rol y organización se leen de Firestore con firestore.get() (máx. 2 lecturas por solicitud:
+    // el perfil del usuario y el documento de la organización).
+    function isAuth() { return request.auth != null; }
+    function userProfile() {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
+    }
+    function isSuperAdmin() { return isAuth() && userProfile().role == 'superadmin'; }
+    function isMember(orgId) {
+      return isAuth() && userProfile().role in ['admin', 'inspector']
+        && userProfile().get('active', true) != false
+        && userProfile().get('orgId', null) == orgId;
+    }
+    function isOrgAdmin(orgId) { return isMember(orgId) && userProfile().role == 'admin'; }
+    function orgIsActive(orgId) {
+      return firestore.get(/databases/(default)/documents/organizations/$(orgId)).data.get('active', true) != false;
+    }
+
+    function isImage() { return request.resource.contentType.matches('image/.*'); }
+
+    // ── Logo y branding: solo admin de la org o superadmin · PNG/JPEG · máx. 1 MB ──
+    match /organizations/{orgId}/branding/{file} {
+      allow read: if isSuperAdmin() || isMember(orgId);
+      allow create, update: if (isSuperAdmin() || (isOrgAdmin(orgId) && orgIsActive(orgId)))
+        && request.resource.contentType.matches('image/(png|jpeg)')
+        && request.resource.size <= 1 * 1024 * 1024;
+      allow delete: if isSuperAdmin() || (isOrgAdmin(orgId) && orgIsActive(orgId));
+    }
+
+    // ── Fotos de extintores e inspecciones: miembros de la org · image/* · máx. 5 MB ──
+    match /organizations/{orgId}/extinguishers/{file} {
+      allow read: if isSuperAdmin() || isMember(orgId);
+      allow create, update: if (isSuperAdmin() || (isMember(orgId) && orgIsActive(orgId)))
+        && isImage() && request.resource.size <= 5 * 1024 * 1024;
+      allow delete: if isSuperAdmin() || (isOrgAdmin(orgId) && orgIsActive(orgId));
+    }
+    match /organizations/{orgId}/inspections/{file} {
+      allow read: if isSuperAdmin() || isMember(orgId);
+      allow create, update: if (isSuperAdmin() || (isMember(orgId) && orgIsActive(orgId)))
+        && isImage() && request.resource.size <= 5 * 1024 * 1024;
+      allow delete: if isSuperAdmin() || (isOrgAdmin(orgId) && orgIsActive(orgId));
+    }
+
+    // ── Rutas antiguas (previas a organizations/): solo lectura para autenticados ──
+    match /inspections/{allPaths=**} {
+      allow read: if isAuth();
+      allow write: if false;
+    }
+    match /extinguishers/{allPaths=**} {
+      allow read: if isAuth();
+      allow write: if false;
+    }
+  }
+}
