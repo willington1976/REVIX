@@ -1,7 +1,15 @@
 {
   "functions": {
     "source": "functions",
-    "runtime": "nodejs20"
+    "runtime": "nodejs22",
+    "predeploy": [
+      "node scripts/sync-functions-shared.mjs"
+    ],
+    "ignore": [
+      "node_modules",
+      ".git",
+      "*.log"
+    ]
   },
   "firestore": {
     "rules": "firestore.rules"
@@ -10,9 +18,17 @@
     "rules": "storage.rules"
   },
   "emulators": {
-    "firestore": { "host": "127.0.0.1", "port": 8080 },
-    "storage": { "host": "127.0.0.1", "port": 9199 },
-    "ui": { "enabled": false },
+    "firestore": {
+      "host": "127.0.0.1",
+      "port": 8080
+    },
+    "storage": {
+      "host": "127.0.0.1",
+      "port": 9199
+    },
+    "ui": {
+      "enabled": false
+    },
     "singleProjectMode": true
   }
 }

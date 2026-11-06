@@ -1,7 +1,7 @@
 // Lógica ÚNICA de vencimientos (frontend). functions/index.js replica estas
 // reglas porque las Cloud Functions se despliegan por separado: si cambias
 // umbrales o intervalos aquí, cámbialos allí también (ver functions/index.js).
-import { defaultHydroYears } from './extinguisherTypes'
+import { defaultHydroYears } from './extinguisherTypes.js'
 
 export const CRITICAL_DAYS = 30
 export const WARNING_DAYS = 60

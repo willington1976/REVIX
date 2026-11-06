@@ -35,3 +35,6 @@ env
 *serviceAccount*.json
 *-sa.json
 secrets/
+
+# Copia generada de src/utils (ver scripts/sync-functions-shared.mjs)
+functions/shared/

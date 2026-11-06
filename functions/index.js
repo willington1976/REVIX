@@ -1,154 +1,62 @@
-const { onSchedule } = require('firebase-functions/v2/scheduler')
-const { setGlobalOptions } = require('firebase-functions/v2')
-const admin = require('firebase-admin')
+import { onSchedule } from 'firebase-functions/v2/scheduler'
+import { setGlobalOptions } from 'firebase-functions/v2'
+import { initializeApp } from 'firebase-admin/app'
+import { getFirestore } from 'firebase-admin/firestore'
+import { getMessaging } from 'firebase-admin/messaging'
+import { collectAlerts, isOrgActive, recipientsFor, buildMessage, LEVEL_COLOR } from './alerts.js'
 
-admin.initializeApp()
-const db = admin.firestore()
+initializeApp()
+const db = getFirestore()
 
 setGlobalOptions({ region: 'us-central1' })
 
-// Runs every day at 6:00 AM Colombia time (UTC-5 = 11:00 UTC)
-exports.checkExtinguisherExpiry = onSchedule('0 11 * * *', async () => {
+// Todos los días a las 6:00 a. m. hora de Colombia (UTC-5 = 11:00 UTC).
+// Recorre las organizaciones ACTIVAS y avisa solo a los admin e inspectores de cada una.
+export const checkExtinguisherExpiry = onSchedule('0 11 * * *', async () => {
   const now = new Date()
-  const today = now.toISOString().split('T')[0]
-
-  // Date thresholds
-  const in30 = new Date(now); in30.setDate(in30.getDate() + 30)
-  const in60 = new Date(now); in60.setDate(in60.getDate() + 60)
-  const d30 = in30.toISOString().split('T')[0]
-  const d60 = in60.toISOString().split('T')[0]
-
-  // Get all airports
-  const airportsSnap = await db.collection('airports').listDocuments()
-  const alerts = [] // { airportCode, serial, zone, type, field, daysLeft }
-
-  for (const airportRef of airportsSnap) {
-    const airportCode = airportRef.id
-    const extSnap = await db.collection('airports').doc(airportCode)
-      .collection('extinguishers').get()
-
-    for (const extDoc of extSnap.docs) {
-      const ext = extDoc.data()
-
-      // Check expiryDate
-      if (ext.expiryDate) {
-        const diff = Math.ceil((new Date(ext.expiryDate) - now) / (1000*60*60*24))
-        if (diff < 0 || diff <= 30 || diff <= 60) {
-          alerts.push({
-            airportCode,
-            serial: ext.serial,
-            zone: ext.zone,
-            type: 'Agente extintor',
-            date: ext.expiryDate,
-            daysLeft: diff,
-            level: diff < 0 ? 'vencido' : diff <= 30 ? 'critico' : 'advertencia'
-          })
-        }
-      }
-
-      // Check lastHydroTest (every 5 years = 1825 days)
-      if (ext.lastHydroTest) {
-        const hydroExp = new Date(ext.lastHydroTest)
-        hydroExp.setFullYear(hydroExp.getFullYear() + 5)
-        const diff = Math.ceil((hydroExp - now) / (1000*60*60*24))
-        if (diff < 0 || diff <= 30 || diff <= 60) {
-          alerts.push({
-            airportCode,
-            serial: ext.serial,
-            zone: ext.zone,
-            type: 'Prueba hidrostática',
-            date: hydroExp.toISOString().split('T')[0],
-            daysLeft: diff,
-            level: diff < 0 ? 'vencido' : diff <= 30 ? 'critico' : 'advertencia'
-          })
-        }
-      }
-    }
-  }
-
-  if (alerts.length === 0) {
-    console.log('No alerts today')
-    return
-  }
-
-  // Group alerts by airport
-  const byAirport = {}
-  alerts.forEach(a => {
-    if (!byAirport[a.airportCode]) byAirport[a.airportCode] = []
-    byAirport[a.airportCode].push(a)
-  })
-
-  // Get all users with FCM tokens
+  const orgsSnap = await db.collection('organizations').get()
   const usersSnap = await db.collection('users').get()
+  const users = usersSnap.docs.map(d => ({ id: d.id, ...d.data() }))
 
-  for (const userDoc of usersSnap.docs) {
-    const user = userDoc.data()
-    if (!user.fcmToken) continue
-    if (user.active === false) continue
+  let orgsProcessed = 0, alertsTotal = 0, sent = 0
 
-    // Determine which airports this user sees
-    const userAirports = user.role === 'superadmin'
-      ? Object.keys(byAirport)
-      : [user.airportCode]
+  for (const orgDoc of orgsSnap.docs) {
+    const org = orgDoc.data()
+    if (!isOrgActive(org)) continue
+    orgsProcessed++
 
-    const userAlerts = userAirports
-      .flatMap(code => byAirport[code] || [])
+    const extSnap = await orgDoc.ref.collection('extinguishers').get()
+    const alerts = collectAlerts(extSnap.docs.map(d => d.data()), now)
+    alertsTotal += alerts.length
 
-    if (userAlerts.length === 0) continue
+    const message = buildMessage(org.name || orgDoc.id, alerts)
+    if (!message) continue
 
-    const vencidos  = userAlerts.filter(a => a.level === 'vencido').length
-    const criticos  = userAlerts.filter(a => a.level === 'critico').length
-    const advertencias = userAlerts.filter(a => a.level === 'advertencia').length
-
-    let title, body
-    if (vencidos > 0) {
-      title = `🔴 REVIX — ${vencidos} extintor${vencidos>1?'es':''} VENCIDO${vencidos>1?'S':''}`
-      body = `Requiere acción inmediata en ${userAirports.join(', ')}`
-    } else if (criticos > 0) {
-      title = `🟠 REVIX — ${criticos} extintor${criticos>1?'es':''} por vencer`
-      body = `Menos de 30 días para vencer en ${userAirports.join(', ')}`
-    } else {
-      title = `🟡 REVIX — ${advertencias} extintor${advertencias>1?'es':''} próximos a vencer`
-      body = `Entre 30 y 60 días para vencer`
-    }
-
-    try {
-      await admin.messaging().send({
-        token: user.fcmToken,
-        notification: { title, body },
-        data: { airportCode: user.airportCode, type: 'expiry_alert' },
-        android: {
-          notification: {
-            channelId: 'revix-alerts',
-            priority: vencidos > 0 ? 'high' : 'default',
-            color: vencidos > 0 ? '#DC2626' : criticos > 0 ? '#D97706' : '#2563EB'
-          }
-        },
-        apns: {
-          payload: {
-            aps: {
-              badge: userAlerts.length,
-              sound: vencidos > 0 ? 'default' : null
-            }
-          }
+    for (const user of recipientsFor(orgDoc.id, users)) {
+      try {
+        await getMessaging().send({
+          token: user.fcmToken,
+          notification: { title: message.title, body: message.body },
+          data: { orgId: orgDoc.id, type: 'expiry_alert' },
+          android: {
+            notification: {
+              channelId: 'revix-alerts',
+              priority: message.level === 'vencido' ? 'high' : 'default',
+              color: LEVEL_COLOR[message.level],
+            },
+          },
+          apns: { payload: { aps: { badge: alerts.length, ...(message.level === 'vencido' ? { sound: 'default' } : {}) } } },
+        })
+        sent++
+      } catch (err) {
+        // Token vencido: se elimina para no volver a intentarlo
+        if (err.code === 'messaging/registration-token-not-registered') {
+          await db.collection('users').doc(user.id).update({ fcmToken: null })
         }
-      })
-      console.log(`Notification sent to ${user.email}`)
-    } catch (err) {
-      // Token expired — remove it
-      if (err.code === 'messaging/registration-token-not-registered') {
-        await db.collection('users').doc(userDoc.id).update({ fcmToken: null })
+        console.error(`Error enviando a ${user.id} (${orgDoc.id}):`, err.message)
       }
-      console.error(`Error sending to ${user.email}:`, err.message)
     }
   }
 
-  // Save alerts summary to Firestore for dashboard banner
-  await db.collection('system').doc('alerts').set({
-    date: today,
-    alerts,
-    updatedAt: admin.firestore.FieldValue.serverTimestamp()
-  })
-
-  console.log(`Done. ${alerts.length} alerts processed for ${Object.keys(byAirport).length} airports.`)
+  console.log(`Listo. ${orgsProcessed} organizaciones activas, ${alertsTotal} alertas, ${sent} notificaciones enviadas.`)
 })
