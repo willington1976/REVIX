@@ -1,7 +1,10 @@
 import { useState, useRef, useEffect } from 'react'
 import { getDoc, updateDoc, deleteDoc, serverTimestamp, query, orderBy, limit, getDocs } from 'firebase/firestore'
-import { uploadBytes, getDownloadURL } from 'firebase/storage'
-import { extinguisherDoc, reportsCol, extinguisherPhotoRef } from '../lib/paths'
+import { extinguisherDoc, reportsCol, extinguisherPhotoPath } from '../lib/paths'
+import { commit } from '../lib/offlineWrite'
+import { compressImage, enqueuePhoto } from '../lib/photoQueue'
+import { syncPhotos } from '../lib/photoSync'
+import { toast } from '../lib/toast'
 import { useAuth } from '../contexts/AuthContext'
 import { useNavigate, useParams } from 'react-router-dom'
 import { QRCodeCanvas as QRCode } from 'qrcode.react'
@@ -34,7 +37,7 @@ function statusBadge(ext) {
 
 export default function ExtinguisherDetail() {
   const { id } = useParams()
-  const { orgId, orgName, sites, readOnly } = useAuth()
+  const { user, orgId, orgName, sites, readOnly } = useAuth()
   const navigate = useNavigate()
   const qrRef = useRef()
 
@@ -96,7 +99,7 @@ export default function ExtinguisherDetail() {
     if (!String(form.zone || '').trim()) { alert('Indica la zona'); return }
     setSaving(true)
     try {
-      await updateDoc(extinguisherDoc(orgId, id), {
+      await commit(updateDoc(extinguisherDoc(orgId, id), {
         serial: form.serial,
         placa: form.placa || '',
         zone: form.zone,
@@ -111,7 +114,7 @@ export default function ExtinguisherDetail() {
         hydroIntervalYears: Number(form.hydroIntervalYears) || defaultHydroYears(finalType),
         homolograma: form.homolograma || '',
         updatedAt: serverTimestamp(),
-      })
+      }))
       setExt(f => ({ ...f, ...form, type: finalType, hydroIntervalYears: Number(form.hydroIntervalYears) || defaultHydroYears(finalType) }))
       setEditing(false)
     } catch (err) {
@@ -141,7 +144,7 @@ export default function ExtinguisherDetail() {
     if (deleteConfirm !== ext.serial) { alert('El serial no coincide'); return }
     setDeleting(true)
     try {
-      await deleteDoc(extinguisherDoc(orgId, id))
+      await commit(deleteDoc(extinguisherDoc(orgId, id)))
       navigate('/extinguishers')
     } catch(err) {
       alert('Error al eliminar: ' + err.message)
@@ -150,19 +153,26 @@ export default function ExtinguisherDetail() {
     }
   }
 
+  // La foto se comprime (JPEG 0.8, máx. 1600 px) y se encola: se sube sola cuando hay conexión
+  // y entonces se guarda su URL en el extintor. Mientras tanto se muestra la copia local.
   const handlePhotoUpload = async (e, type) => {
     const file = e.target.files[0]
+    e.target.value = ''
     if (!file || readOnly) return
     setUploadingPhoto(type)
     try {
-      const storageRef = extinguisherPhotoRef(orgId, id, type)
-      await uploadBytes(storageRef, file)
-      const url = await getDownloadURL(storageRef)
+      const blob = await compressImage(file)
       const field = type === 'context' ? 'photoContext' : 'photoClose'
-      await updateDoc(extinguisherDoc(orgId, id), { [field]: url })
-      setExt(p => ({ ...p, [field]: url }))
+      await enqueuePhoto({
+        uid: user.uid, orgId, blob,
+        storagePath: extinguisherPhotoPath(orgId, id, type),
+        target: { docPath: extinguisherDoc(orgId, id).path, field },
+      })
+      setExt(p => ({ ...p, [field]: URL.createObjectURL(blob) }))
+      toast(navigator.onLine === false ? 'Foto guardada — se subirá al recuperar conexión' : 'Subiendo foto…')
+      syncPhotos(user.uid).catch(() => {})
     } catch (err) {
-      alert('Error al subir foto: ' + err.message)
+      alert('No se pudo guardar la foto: ' + err.message)
     } finally {
       setUploadingPhoto(null)
     }

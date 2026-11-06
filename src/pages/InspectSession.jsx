@@ -1,7 +1,10 @@
 import { useState, useEffect, useRef } from 'react'
-import { getDoc, setDoc, deleteDoc, addDoc, getDocs, serverTimestamp } from 'firebase/firestore'
-import { uploadBytes, getDownloadURL } from 'firebase/storage'
-import { extinguishersCol, extinguisherDoc, reportsCol, draftDoc, inspectionPhotoRef } from '../lib/paths'
+import { doc, getDoc, setDoc, deleteDoc, getDocs, serverTimestamp } from 'firebase/firestore'
+import { extinguishersCol, extinguisherDoc, reportsCol, draftDoc, inspectionPhotoPath } from '../lib/paths'
+import { commit } from '../lib/offlineWrite'
+import { compressImage, enqueuePhoto } from '../lib/photoQueue'
+import { syncPhotos } from '../lib/photoSync'
+import { toast } from '../lib/toast'
 import { useAuth } from '../contexts/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import { Html5Qrcode } from 'html5-qrcode'
@@ -27,7 +30,7 @@ const defaultChecks = () => ({ pressure:null,pasador:null,seal:null,paint:null,h
 const BG='#0A0F1E', CARD='#1E293B', BLUE='#1D6FE8', GREEN='#15803D', RED='#DC2626', AMBER='#B45309'
 
 export default function InspectSession() {
-  const { profile, orgId, org, orgName } = useAuth()
+  const { user, profile, orgId, org, orgName } = useAuth()
   const sel = useSiteSelection()
   const navigate = useNavigate()
   const scannerRef = useRef(null)
@@ -160,14 +163,14 @@ export default function InspectSession() {
     if (inspected.length === 0) return
     setSavingDraft(true)
     try {
-      await setDoc(draftDoc(orgId), {
+      await commit(setDoc(draftDoc(orgId), {
         sessionDate,
         startTime,
         inspectorName: profile.name,
         inspectorUid: profile.uid || '',
         inspected: inspected.map(({photo:_,...rest})=>rest), // exclude File objects
         savedAt: serverTimestamp(),
-      })
+      }))
       setDraftExists(true)
       alert(`Sesión guardada. Llevas ${inspected.length} extintor${inspected.length!==1?'es':''} inspeccionado${inspected.length!==1?'s':''}. Puedes retomar mañana.`)
       navigate('/')
@@ -188,7 +191,7 @@ export default function InspectSession() {
   }
 
   const handleDiscardDraft = async () => {
-    await deleteDoc(draftDoc(orgId))
+    await commit(deleteDoc(draftDoc(orgId)))
     setDraftExists(false)
     setShowDraftModal(false)
   }
@@ -197,39 +200,54 @@ export default function InspectSession() {
     if (!inspected.length) return
     setSaving(true)
     try {
-      const enriched = await Promise.all(inspected.map(async item => {
-        let photoUrl = null
-        if (item.photo) {
-          try {
-            const r = inspectionPhotoRef(orgId, item.serial)
-            await uploadBytes(r, item.photo); photoUrl = await getDownloadURL(r)
-          } catch {}
-        }
-        const { photo:_, ...rest } = item; return { ...rest, photoUrl }
-      }))
+      // Id del informe local: sirve para rutas de fotos deterministas y funciona sin conexión.
+      const reportRef = doc(reportsCol(orgId))
+      const photos = []
+      const items = inspected.map(item => {
+        const { photo, ...rest } = item
+        // Las fotos NO se suben aquí: se encolan y suben solas; el informe solo guarda la ruta.
+        const photoPath = photo ? inspectionPhotoPath(orgId, reportRef.id, item.extinguisherId) : null
+        if (photo) photos.push({ blob: photo, storagePath: photoPath })
+        return { ...rest, photoPath }
+      })
       const endTime = new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'})
       const omitidos = pending.map(e=>({serial:e.serial,zone:e.zone,exactLocation:e.exactLocation}))
       const data = {
         orgId, orgName:orgName||orgId, orgNit:org?.nit||'',
         siteId:sel.siteId||'', siteName:sel.site?.name||'',
         date:sessionDate, startTime, endTime, inspectorName:profile.name, inspectorUid:profile.uid||'',
-        items:enriched, omitidos, totalRegistered:allExt.length, totalInspected:enriched.length,
-        totalOk:enriched.filter(e=>e.result==='ok').length,
-        totalNovedad:enriched.filter(e=>e.result==='novedad').length,
+        items, omitidos, totalRegistered:allExt.length, totalInspected:items.length,
+        totalOk:items.filter(e=>e.result==='ok').length,
+        totalNovedad:items.filter(e=>e.result==='novedad').length,
         totalOmitidos:omitidos.length, createdAt:serverTimestamp(),
       }
-      await addDoc(reportsCol(orgId), data)
-      const pdfDoc = generateInspectionPDF(data,enriched,omitidos,await loadOrgBranding(org))
-      const fileName = `REVIX_Inspeccion_${orgId}_${sessionDate}.pdf`
-      const blob = pdfDoc.output('blob')
-      const file = new File([blob], fileName, { type:'application/pdf' })
-      if (navigator.canShare && navigator.canShare({ files:[file] })) {
-        await navigator.share({ files:[file], title:`Inspección REVIX ${orgId} ${sessionDate}` })
-      } else {
-        pdfDoc.save(fileName)
+      // 1) El informe primero: nunca se pierde por una foto pendiente
+      await commit(setDoc(reportRef, data))
+      // 2) Fotos a la cola persistente (si una no se puede guardar, se avisa pero el informe ya existe)
+      let lostPhotos = 0
+      for (const p of photos) {
+        try { await enqueuePhoto({ uid:user.uid, orgId, blob:p.blob, storagePath:p.storagePath }) }
+        catch { lostPhotos++ }
       }
-      // Delete draft if existed
-      try { await deleteDoc(draftDoc(orgId)) } catch {}
+      if (lostPhotos) toast(`${lostPhotos} foto(s) no se pudieron guardar; el informe sí quedó registrado`, { ms:7000 })
+      else if (photos.length && navigator.onLine === false) toast('Informe guardado — las fotos se subirán al recuperar conexión', { ms:6000 })
+      syncPhotos(user.uid).catch(()=>{})
+
+      // 3) PDF (si falla, el informe ya está guardado y se puede regenerar desde Informes)
+      try {
+        const pdfDoc = generateInspectionPDF(data,items,omitidos,await loadOrgBranding(org))
+        const fileName = `REVIX_Inspeccion_${orgId}_${sessionDate}.pdf`
+        const file = new File([pdfDoc.output('blob')], fileName, { type:'application/pdf' })
+        if (navigator.canShare && navigator.canShare({ files:[file] })) {
+          await navigator.share({ files:[file], title:`Inspección REVIX ${orgId} ${sessionDate}` })
+        } else {
+          pdfDoc.save(fileName)
+        }
+      } catch(err) {
+        if (err?.name !== 'AbortError') toast('Informe guardado. No se pudo generar el PDF: '+err.message+' (puedes generarlo desde Informes)', { ms:8000 })
+      }
+      // 4) Borrador, si existía
+      try { await commit(deleteDoc(draftDoc(orgId))) } catch { /* el borrador sobrante no es crítico */ }
       navigate('/reports')
     } catch(err) { alert('Error: '+err.message) } finally { setSaving(false) }
   }
@@ -567,7 +585,7 @@ export default function InspectSession() {
             <label className="flex flex-col items-center justify-center w-full rounded-xl cursor-pointer border-2 border-dashed border-white/10 hover:border-blue-500/50" style={{minHeight:80}}>
               <span className="text-2xl mb-1">📷</span>
               <span className="font-mono text-xs text-slate-500 uppercase tracking-widest">Tomar foto</span>
-              <input type="file" accept="image/*" capture="environment" onChange={e=>{const f=e.target.files[0];if(f){setPhoto(f);setPhotoPreview(URL.createObjectURL(f))}}} className="hidden"/>
+              <input type="file" accept="image/*" capture="environment" onChange={async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const b=await compressImage(f);setPhoto(b);setPhotoPreview(URL.createObjectURL(b))}catch(err){toast('No se pudo procesar la foto: '+err.message)}}} className="hidden"/>
             </label>
           )}
         </div>

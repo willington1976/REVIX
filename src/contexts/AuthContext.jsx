@@ -4,6 +4,7 @@ import { getDoc, getDocs } from 'firebase/firestore'
 import { auth } from '../firebase'
 import { userDoc, orgDoc, sitesCol } from '../lib/paths'
 import Splash from '../pages/Splash'
+import { startPhotoSync } from '../lib/photoSync'
 const AuthContext = createContext()
 export const useAuth = () => useContext(AuthContext)
 export function AuthProvider({ children }) {
@@ -30,6 +31,9 @@ export function AuthProvider({ children }) {
   const orgId = isSuperAdmin ? supportOrgId : (profile?.orgId ?? profile?.airportCode ?? null)
   const isSupport = isSuperAdmin && !!supportOrgId
   const readOnly = isSupport   // en modo soporte no se escribe nada
+
+  // Sube las fotos pendientes al abrir la app y cada vez que vuelve la conexión
+  useEffect(() => startPhotoSync(user?.uid), [user?.uid])
 
   // Datos de la organización y sus sedes activas
   useEffect(() => {

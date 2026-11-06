@@ -3,7 +3,12 @@
 // El logo se precarga a base64 porque jsPDF necesita los bytes de la imagen.
 // Requiere CORS configurado en el bucket de Storage (ver README).
 
+import { createStore, get, set } from 'idb-keyval'
+
 const LOGO_TIMEOUT_MS = 5000
+let _cache
+const cache = () => (_cache ??= createStore('revix-cache', 'kv'))
+const cached = (url) => get(`logo:${url}`, cache()).catch(() => null)
 
 function readAsDataUrl(blob) {
   return new Promise((resolve, reject) => {
@@ -34,6 +39,7 @@ export async function loadOrgBranding(org) {
     signatureLabels: org?.signatureLabels || {},
   }
   if (!org?.logoUrl) return branding
+  if (navigator.onLine === false) { branding.logo = (await cached(org.logoUrl)) || null; return branding }
   try {
     const ctrl = new AbortController()
     const timer = setTimeout(() => ctrl.abort(), LOGO_TIMEOUT_MS)
@@ -42,8 +48,10 @@ export async function loadOrgBranding(org) {
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     const dataUrl = await readAsDataUrl(await res.blob())
     branding.logo = { dataUrl, ...(await imageSize(dataUrl)) }
+    set(`logo:${org.logoUrl}`, branding.logo, cache()).catch(() => {})
   } catch (err) {
-    console.warn('No se pudo cargar el logo de la organización; se usa el de REVIX:', err.message)
+    console.warn('No se pudo cargar el logo; se usa el guardado o el de REVIX:', err.message)
+    branding.logo = (await cached(org.logoUrl)) || null
   }
   return branding
 }

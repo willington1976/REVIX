@@ -35,11 +35,6 @@ export default defineConfig({
             urlPattern: /^https:\/\/fonts\.googleapis\.com/,
             handler: 'StaleWhileRevalidate',
             options: { cacheName: 'google-fonts' }
-          },
-          {
-            urlPattern: /^https:\/\/firestore\.googleapis\.com/,
-            handler: 'NetworkFirst',
-            options: { cacheName: 'firestore', networkTimeoutSeconds: 4 }
           }
         ]
       }

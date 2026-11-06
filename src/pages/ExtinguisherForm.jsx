@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react'
-import { addDoc, serverTimestamp, getDocs, query, where } from 'firebase/firestore'
+import { doc, setDoc, serverTimestamp, getDocs, query, where } from 'firebase/firestore'
+import { commit } from '../lib/offlineWrite'
 import { extinguishersCol } from '../lib/paths'
 import { useAuth } from '../contexts/AuthContext'
 import { useNavigate } from 'react-router-dom'
@@ -59,7 +60,8 @@ export default function ExtinguisherForm() {
         alert(`Ya existe un extintor con serial "${form.serial}" en el inventario.`)
         setSaving(false); return
       }
-      const ref = await addDoc(extinguishersCol(orgId), {
+      const ref = doc(extinguishersCol(orgId)) // id local: el QR se puede generar sin conexión
+      await commit(setDoc(ref, {
         ...form,
         type: finalType,
         zone: finalZone,
@@ -67,7 +69,7 @@ export default function ExtinguisherForm() {
         hydroIntervalYears: Number(form.hydroIntervalYears) || defaultHydroYears(finalType),
         serial: form.serial.trim(),
         createdAt:serverTimestamp(), createdBy:profile.name||'admin', active:true,
-      })
+      }))
       setSavedId(ref.id)
     } catch(err) { alert('Error: '+err.message) } finally { setSaving(false) }
   }

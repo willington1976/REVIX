@@ -13,6 +13,7 @@ import MyAccount from './pages/MyAccount'
 import NotFound from './pages/NotFound'
 import Organizations from './pages/Organizations'
 import Sites from './pages/Sites'
+import SyncStatus from './components/SyncStatus'
 
 // roles: roles permitidos · needsOrg: requiere una organización activa (el superadmin
 // solo la tiene en modo soporte) · writes: pantalla de escritura, bloqueada en modo soporte.
@@ -44,6 +45,7 @@ function AppRoutes() {
       <Route path="/account" element={<PrivateRoute><MyAccount /></PrivateRoute>} />
       <Route path="*" element={<NotFound/>} />
     </Routes>
+    <SyncStatus />
     </div>
   )
 }
