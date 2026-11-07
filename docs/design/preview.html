@@ -1,0 +1,652 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REVIX Tarjeta de inspección</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Atkinson+Hyperlegible+Next:wght@400..800&display=swap" rel="stylesheet">
+<style>
+/* ───────────── Tokens ───────────── */
+:root{
+  --paper:#EEE9DD;      /* fondo general: papel cálido, no blanco */
+  --card:#F8F4EA;       /* superficies elevadas, campos */
+  --tag:#F2E4BA;        /* cartulina manila de la tarjeta del extintor */
+  --ink:#1D1B17;        /* tinta: texto y trazos */
+  --ink-2:#57514A;      /* texto secundario */
+  --rule:#8C8273;       /* bordes de componentes (≥3:1) */
+  --grid:#DDD5C3;       /* retícula de plano, solo decorativa de fondo */
+  --red:#B7121F;        /* rojo seguridad ISO 3864: peligro, vencido, acción primaria */
+  --yellow:#F3B800;     /* amarillo señal: solo relleno, texto encima en tinta */
+  --ochre:#7A5200;      /* tinta del sello POR VENCER (amarillo legible) */
+  --green:#1A6B3C;      /* verde condición segura ISO 7010 */
+  --white:#FFFFFF;
+  --canvas:#DCD5C5;     /* lienzo de presentación, fuera de la app */
+
+  --f-display:'Archivo', 'Arial Narrow', sans-serif;
+  --f-body:'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', sans-serif;
+  --r:4px; --r-lg:8px;
+  --tap:56px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--canvas);color:var(--ink);font-family:var(--f-body);font-size:17px;line-height:1.45;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums lining-nums}
+
+/* Icons (trazo lucide) */
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.i-sm{width:18px;height:18px}
+.i-lg{width:28px;height:28px}
+
+/* Display type */
+.d{font-family:var(--f-display);font-stretch:75%;font-weight:700;line-height:1;letter-spacing:0}
+.d-x{font-stretch:62%}
+
+/* ───────────── Presentación ───────────── */
+.deck{padding:48px 40px 24px;max-width:2520px;margin:0 auto}
+.deck-head{display:flex;align-items:flex-end;gap:32px;flex-wrap:wrap;margin-bottom:40px}
+.deck-head h1{font-family:var(--f-display);font-stretch:62%;font-weight:900;font-size:72px;line-height:.9}
+.deck-head p{max-width:60ch;color:var(--ink-2)}
+.phones{display:flex;flex-wrap:wrap;gap:40px 32px}
+.phone figcaption{display:flex;align-items:baseline;gap:10px;margin-bottom:12px}
+.phone figcaption b{font-family:var(--f-display);font-stretch:62%;font-size:28px;font-weight:800}
+.phone figcaption span{color:var(--ink-2)}
+.phone figcaption button{margin-left:auto;font-size:14px;text-decoration:underline;text-underline-offset:3px;color:var(--ink-2)}
+.device{padding:10px;background:var(--ink);border-radius:52px;width:max-content}
+.screen{width:390px;height:844px;border-radius:42px;overflow:hidden;position:relative;background:var(--paper);display:flex;flex-direction:column}
+.shot .screen{border-radius:0}
+
+/* Status bar */
+.sb{height:47px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:6px 30px 0 34px;font-family:var(--f-display);font-weight:700;font-size:16px}
+.sb svg{height:12px}
+.home-ind{position:absolute;bottom:8px;left:50%;width:134px;height:5px;border-radius:3px;background:var(--ink);transform:translateX(-50%);z-index:5}
+
+/* ───────────── Componentes ───────────── */
+/* Botones */
+.btn{min-height:var(--tap);display:flex;align-items:center;justify-content:center;gap:10px;padding:0 20px;border-radius:var(--r);font-family:var(--f-display);font-stretch:75%;font-weight:700;font-size:19px;letter-spacing:.03em;text-transform:uppercase;width:100%}
+.btn--primary{background:var(--red);color:var(--white)}
+.btn--secondary{border:2px solid var(--ink);color:var(--ink);background:transparent}
+.btn--danger{border:2px solid var(--red);color:var(--red);background:transparent;box-shadow:inset 0 0 0 2px var(--card),inset 0 0 0 4px var(--red)}
+.btn--disabled{border:2px dashed var(--rule);color:var(--ink-2);background:transparent}
+.btn--xl{min-height:64px;font-size:22px}
+.btn--ok{background:var(--green);color:var(--white)}
+.btn--no{border:2px solid var(--red);color:var(--red)}
+
+/* Campos */
+.field{display:block}
+.field>span{display:block;font-weight:700;font-size:15px;margin-bottom:6px}
+.input{height:var(--tap);display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--card);border:2px solid var(--rule);border-radius:var(--r);font-size:17px}
+.input--focus{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink)}
+.input .ph{color:var(--ink-2)}
+.input .end{margin-left:auto;display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin-right:-8px}
+
+/* Sellos de estado */
+.stamp{display:inline-flex;flex-direction:row;align-items:center;justify-content:center;border:4px double currentColor;border-radius:3px;padding:3px 9px 2px;font-family:var(--f-display);font-stretch:68%;font-weight:800;text-transform:uppercase;letter-spacing:.06em;line-height:1;font-size:17px;transform:rotate(-3deg);white-space:nowrap;mix-blend-mode:multiply}
+.stamp--sm{font-size:13px;border-width:3px;padding:2px 6px 1px;transform:rotate(-2deg)}
+.stamp--ok{color:var(--green)}
+.stamp--due{color:var(--ochre)}
+.stamp--exp{color:var(--red)}
+.stamp--nov{color:var(--ink)}
+.stamp .tri{display:inline-block;width:.9em;height:.8em;margin-right:.25em;vertical-align:-.05em}
+.stamp-row{display:flex;align-items:center}
+
+/* Casilla del checklist */
+.check{display:flex;align-items:center;gap:14px;min-height:var(--tap);padding:8px 16px;border-bottom:1px solid var(--rule)}
+.check .box{width:32px;height:32px;flex:none;border:2px solid var(--ink);border-radius:2px;display:flex;align-items:center;justify-content:center;background:var(--card)}
+.check .box .i{width:22px;height:22px;stroke-width:3}
+.check--ok .box{background:var(--green);border-color:var(--green);color:var(--white)}
+.check--no .box{border-color:var(--red);color:var(--red);box-shadow:inset 0 0 0 2px var(--red)}
+.check .t{flex:1;font-size:16px;line-height:1.3}
+.check .s{font-size:14px;color:var(--ink-2);font-weight:700}
+.check--ok .s{color:var(--green)}
+.check--no .s{color:var(--red)}
+.check--current{background:var(--card);box-shadow:inset 4px 0 0 0 transparent;outline:2px solid var(--ink);outline-offset:-2px}
+.check .n{font-family:var(--f-display);font-stretch:62%;font-weight:700;font-size:17px;width:18px;color:var(--ink-2)}
+
+/* Tarjeta de inspección (InspectionTag) */
+.tag{position:relative;background:var(--tag);color:var(--ink);clip-path:polygon(28px 0,calc(100% - 28px) 0,100% 28px,100% 100%,0 100%,0 28px);padding:44px 0 0}
+.tag .hole{position:absolute;top:12px;left:50%;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:var(--paper);box-shadow:0 0 0 5px var(--card),0 0 0 6px var(--rule)}
+.tag.on-grid .hole{background:var(--grid)}
+.tag-band{display:flex;align-items:center;gap:12px;background:var(--red);color:var(--white);padding:10px 16px}
+.tag-band .pict{width:44px;height:44px;border:2px solid var(--white);border-radius:2px;display:flex;align-items:center;justify-content:center}
+.tag-band .pict .i{width:30px;height:30px}
+.tag-band .serial{font-family:var(--f-display);font-stretch:62%;font-weight:900;font-size:44px;line-height:.9;letter-spacing:.01em}
+.tag-band small{display:block;font-size:13px;font-weight:700;letter-spacing:.02em}
+.tag dl{display:grid;grid-template-columns:1fr 1fr;border-top:2px solid var(--ink)}
+.tag dl>div{padding:7px 16px 8px;border-bottom:1px solid var(--ink)}
+.tag dl>div.l{border-right:1px solid var(--ink)}
+.tag dl>div.wide{grid-column:1/-1;border-right:0}
+.tag dt{font-family:var(--f-display);font-stretch:75%;font-weight:600;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)}
+.tag dd{font-family:var(--f-display);font-stretch:75%;font-weight:700;font-size:21px;line-height:1.1;font-variant-numeric:tabular-nums}
+.tag dd.body{font-family:var(--f-body);font-size:15px;font-weight:700;line-height:1.3}
+.months{padding:10px 16px 12px;border-bottom:1px solid var(--ink)}
+.months dt{margin-bottom:6px}
+.months ol{list-style:none;display:grid;grid-template-columns:repeat(12,1fr);gap:2px}
+.months li{display:flex;flex-direction:column;align-items:center;gap:4px;font-family:var(--f-display);font-stretch:75%;font-weight:700;font-size:13px}
+.months li::after{content:"";width:16px;height:16px;border-radius:50%;border:1.5px dashed var(--rule)}
+.months li.p::after{border:0;background:var(--ink);box-shadow:inset 0 2px 0 rgba(255,255,255,.18)}
+.months li.cur::after{border:2px solid var(--ink)}
+.months li.cur{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px}
+.sig{display:flex;align-items:flex-end;gap:12px;padding:8px 16px 14px}
+.sig .line{flex:1;border-bottom:1px solid var(--ink);height:36px;position:relative}
+.sig .line svg{position:absolute;left:4px;bottom:2px;width:110px;height:34px;fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round}
+.sig dt{white-space:nowrap}
+
+/* Navegación inferior */
+.nav{flex:none;display:grid;grid-template-columns:repeat(4,1fr);border-top:2px solid var(--ink);background:var(--card);padding-bottom:22px}
+.nav a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:60px;font-size:13px;color:var(--ink-2);text-decoration:none;position:relative}
+.nav a.on{color:var(--ink);font-weight:800}
+.nav a.on::before{content:"";position:absolute;top:-2px;left:22%;right:22%;height:5px;background:var(--ink)}
+
+/* Retícula de plano */
+.grid-bg{background-color:var(--paper);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:16px 16px;background-position:-1px -1px}
+
+/* Encabezados de pantalla */
+.topbar{display:flex;align-items:center;gap:4px;padding:0 8px;min-height:var(--tap);flex:none}
+.iconbtn{width:var(--tap);height:var(--tap);display:flex;align-items:center;justify-content:center;flex:none}
+.h-title{font-family:var(--f-display);font-stretch:75%;font-weight:700;font-size:20px}
+.pad{padding:0 16px}
+.muted{color:var(--ink-2)}
+.scroll{flex:1;overflow:hidden;position:relative}
+
+/* ───────────── a) Login ───────────── */
+.login-top{height:356px;position:relative;flex:none;border-bottom:2px solid var(--ink)}
+.string{position:absolute;left:50%;top:-10px;width:2px;height:66px;background:var(--ink-2);transform-origin:top;transform:rotate(3deg)}
+.login-tag{position:absolute;left:50%;top:44px;width:258px;margin-left:-129px;transform:rotate(-3deg);transform-origin:50% 22px}
+.login-tag .tag{padding:52px 20px 20px;text-align:center}
+.login-tag .hole{background:var(--grid)}
+.wordmark{font-family:var(--f-display);font-stretch:62%;font-weight:900;font-size:100px;line-height:.8;letter-spacing:-.01em;display:block}
+.login-tag .tagline{display:block;margin-top:12px;padding-top:10px;border-top:2px solid var(--ink);font-weight:700;font-size:16px}
+.login-tag .redline{height:10px;background:var(--red);margin:14px -20px -20px}
+.login-form{padding:22px 16px 0;display:flex;flex-direction:column;gap:14px}
+.login-form h2{font-family:var(--f-display);font-stretch:75%;font-weight:700;font-size:26px}
+.linkbtn{min-height:48px;display:flex;align-items:center;justify-content:center;font-weight:700;text-decoration:underline;text-underline-offset:4px}
+.login-note{padding:4px 16px 0;font-size:14px;color:var(--ink-2);text-align:center}
+
+/* ───────────── b) Dashboard ───────────── */
+.dash-head{display:flex;align-items:center;justify-content:space-between;padding:4px 8px 4px 16px;min-height:var(--tap);border-bottom:1px solid var(--rule)}
+.site{display:flex;align-items:center;gap:6px;min-height:var(--tap)}
+.site small{display:block;font-size:13px;color:var(--ink-2);line-height:1.1}
+.site strong{font-family:var(--f-display);font-stretch:75%;font-size:21px;line-height:1.05}
+.sync{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--ink-2);padding:0 8px;min-height:44px}
+.parte{padding:14px 16px 0}
+.parte .date{font-size:15px;color:var(--ink-2)}
+.big{display:flex;align-items:flex-end;gap:14px;margin-top:2px}
+.big .pct{font-family:var(--f-display);font-stretch:62%;font-weight:800;font-size:132px;line-height:.78;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.big .pct sup{font-size:56px;vertical-align:top;position:relative;top:4px;margin-left:2px}
+.big .what{padding-bottom:2px;font-size:16px;line-height:1.3}
+.big .what b{display:block;font-family:var(--f-display);font-stretch:75%;font-size:22px}
+.bar{display:flex;gap:2px;height:30px;margin-top:20px;border:2px solid var(--ink);padding:2px;background:var(--card)}
+.bar>i{display:block}
+.seg-ok{background:var(--green)}
+.seg-due{background:var(--yellow)}
+.seg-exp{background:var(--red)}
+.seg-nov{background:repeating-linear-gradient(135deg,var(--ink) 0 3px,var(--card) 3px 6px)}
+.legend{display:grid;grid-template-columns:1fr 1fr;column-gap:20px;margin-top:10px}
+.legend div{display:flex;align-items:center;gap:8px;min-height:30px;font-size:15px;border-bottom:1px solid var(--grid)}
+.legend i{width:14px;height:14px;flex:none;border:1px solid var(--ink)}
+.legend b{margin-left:auto;font-family:var(--f-display);font-stretch:75%;font-size:20px}
+.sec-h{display:flex;align-items:baseline;justify-content:space-between;padding:20px 16px 6px;border-bottom:2px solid var(--ink)}
+.sec-h h2{font-family:var(--f-display);font-stretch:75%;font-weight:700;font-size:24px}
+.sec-h span{font-size:15px;color:var(--ink-2)}
+.urg{display:flex;align-items:center;gap:12px;min-height:68px;padding:8px 16px;border-bottom:1px solid var(--rule)}
+.urg .id{flex:1;min-width:0}
+.urg .id b{font-family:var(--f-display);font-stretch:75%;font-size:22px;font-variant-numeric:tabular-nums;display:block;line-height:1.05}
+.urg .id span{font-size:15px;color:var(--ink-2)}
+.urg .chev{color:var(--ink-2)}
+.cta-dock{position:absolute;left:0;right:0;bottom:82px;padding:12px 16px;background:var(--paper);border-top:1px solid var(--rule)}
+.dash-screen .nav{position:absolute;bottom:0;left:0;right:0}
+
+/* ───────────── c) Inventario ───────────── */
+.inv-head{display:flex;align-items:baseline;justify-content:space-between;padding:8px 16px 12px}
+.inv-head h1{font-family:var(--f-display);font-stretch:62%;font-weight:800;font-size:44px;line-height:1}
+.inv-tools{display:flex;flex-direction:column;gap:8px;padding:0 16px 0}
+.tabs{display:flex;border-bottom:2px solid var(--ink);margin-top:12px;padding:0 4px}
+.tabs button{flex:1;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14px;color:var(--ink-2);position:relative;line-height:1.1}
+.tabs button b{font-family:var(--f-display);font-stretch:75%;font-size:19px;color:var(--ink)}
+.tabs button.on{color:var(--ink);font-weight:800}
+.tabs button.on::after{content:"";position:absolute;left:8px;right:8px;bottom:-2px;height:5px;background:var(--ink)}
+.grp{display:flex;justify-content:space-between;align-items:baseline;padding:14px 16px 4px;background:var(--paper);border-bottom:1px solid var(--ink)}
+.grp b{font-family:var(--f-display);font-stretch:75%;font-size:17px}
+.grp span{font-size:14px;color:var(--ink-2)}
+.row{display:flex;align-items:center;gap:12px;min-height:62px;padding:6px 16px;border-bottom:1px solid var(--rule);background:var(--card)}
+.row .id{flex:1;min-width:0}
+.row .id b{font-family:var(--f-display);font-stretch:75%;font-size:20px;display:block;line-height:1.1;font-variant-numeric:tabular-nums}
+.row .id span{font-size:14px;color:var(--ink-2)}
+.row .due{text-align:right;font-size:13px;color:var(--ink-2);line-height:1.2}
+.row .due b{display:block;font-family:var(--f-display);font-stretch:75%;font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}
+.row .okmark{display:flex;align-items:center;gap:4px;color:var(--green);font-weight:700;font-size:14px}
+
+/* ───────────── d) Ficha ───────────── */
+.ficha-body{padding:4px 16px 0}
+.ficha-tag{position:relative}
+.ficha-meta{display:flex;gap:10px;margin-top:14px}
+.ficha-meta .btn{flex:1}
+
+/* ───────────── e) Checklist ───────────── */
+.chk-head{display:flex;align-items:center;gap:4px;padding:0 8px 0 4px;min-height:64px;border-bottom:1px solid var(--rule)}
+.chk-head .id b{font-family:var(--f-display);font-stretch:62%;font-weight:800;font-size:32px;line-height:1;display:block}
+.chk-head .id span{font-size:14px;color:var(--ink-2)}
+.chk-head .iconbtn:last-child{margin-left:auto}
+.punch{padding:12px 16px 4px}
+.punch-top{display:flex;justify-content:space-between;align-items:baseline;font-size:15px}
+.punch-top b{font-family:var(--f-display);font-stretch:75%;font-size:20px}
+.punch ol{list-style:none;display:grid;grid-template-columns:repeat(9,1fr);gap:4px;margin-top:8px}
+.punch li{aspect-ratio:1;border:1.5px solid var(--rule);display:flex;align-items:center;justify-content:center;background:var(--card)}
+.punch li::after{content:"";width:46%;height:46%;border-radius:50%}
+.punch li.ok::after{background:var(--ink)}
+.punch li.no{border-color:var(--red)}
+.punch li.no::after{background:var(--ink);box-shadow:0 0 0 3px var(--red)}
+.punch li.cur{border:3px solid var(--ink)}
+.item{margin:12px 16px 0;background:var(--card);border:2px solid var(--ink);border-radius:var(--r);padding:14px 16px 16px}
+.item-top{display:flex;gap:12px;align-items:flex-start}
+.item .k{font-family:var(--f-display);font-stretch:62%;font-weight:800;font-size:44px;line-height:.85;font-variant-numeric:tabular-nums}
+.item h2{font-family:var(--f-display);font-stretch:75%;font-weight:700;font-size:27px;line-height:1.05}
+.item p{font-size:16px;color:var(--ink-2);margin-top:6px;line-height:1.35}
+.gauge{display:flex;align-items:center;gap:12px;margin:12px 0 14px;padding:8px 10px;border:1px dashed var(--rule)}
+.gauge svg{width:104px;height:62px;flex:none}
+.gauge span{font-size:14px;line-height:1.3}
+.answer{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.answer .btn{min-height:72px;font-size:20px;padding:0 8px;gap:6px;white-space:nowrap}
+.obs{display:flex;align-items:center;justify-content:center;gap:8px;min-height:var(--tap);font-weight:700;margin-top:4px}
+.chk-list-h{padding:14px 16px 6px;font-family:var(--f-display);font-stretch:75%;font-weight:700;font-size:18px;border-bottom:2px solid var(--ink)}
+.chk-foot{position:absolute;left:0;right:0;bottom:0;padding:12px 16px 34px;background:var(--paper);border-top:2px solid var(--ink);display:grid;grid-template-columns:1fr 2fr;gap:10px}
+
+/* ───────────── f) Confirmación ───────────── */
+.conf-top{flex:none;padding:6px 26px 20px;border-bottom:2px solid var(--ink);position:relative}
+.conf-tag{position:relative}
+.conf-tag .tag{padding-top:44px}
+.sealbox{height:136px;padding:8px 16px;position:relative}
+.sigmark{position:absolute;left:14px;bottom:10px;width:120px;height:36px;opacity:.9}
+.sigmark svg{width:100%;height:100%;fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round}
+.seal{position:absolute;right:30px;bottom:12px;width:218px;color:var(--green);border:6px double var(--green);border-radius:4px;padding:8px 10px 9px;text-align:center;transform:rotate(-7deg);mix-blend-mode:multiply;font-family:var(--f-display);text-transform:uppercase}
+.seal .big-word{font-stretch:62%;font-weight:900;font-size:44px;line-height:.9;letter-spacing:.04em}
+.seal .dt{display:block;white-space:pre;font-size:19px !important;border-top:2px solid var(--green);border-bottom:2px solid var(--green);margin:6px 0 5px;padding:3px 0 1px;font-stretch:75%;font-weight:800;font-size:22px;letter-spacing:.06em;font-variant-numeric:tabular-nums}
+.seal .who{font-stretch:75%;font-weight:700;font-size:15px;letter-spacing:.08em}
+.conf-body{padding:16px 16px 0}
+.conf-body p{margin-top:6px}
+.conf-body h1{font-family:var(--f-display);font-stretch:62%;font-weight:800;font-size:38px;line-height:1}
+.conf-body p{margin-top:8px;font-size:16px}
+.note{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding:10px 12px;border:2px solid var(--ink);border-radius:var(--r);background:var(--card);font-size:15px;line-height:1.35}
+.syncline{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink-2);margin-top:10px}
+.note.warn{border-color:var(--ink);background:var(--yellow)}
+.conf-actions{position:absolute;left:0;right:0;bottom:0;padding:12px 16px 34px;display:flex;flex-direction:column;gap:10px;background:var(--paper)}
+
+@keyframes stamp-in{
+  0%{opacity:0;transform:rotate(-7deg) scale(1.7)}
+  55%{opacity:1;transform:rotate(-7deg) scale(.95)}
+  75%{transform:rotate(-7deg) scale(1.02)}
+  100%{opacity:1;transform:rotate(-7deg) scale(1)}
+}
+@keyframes thud{0%,40%{transform:translateY(0)}55%{transform:translateY(3px)}100%{transform:translateY(0)}}
+.seal.run{animation:stamp-in .52s cubic-bezier(.3,.7,.3,1) .35s both}
+.conf-tag.run .tag{animation:thud .52s ease-out .35s both}
+@media (prefers-reduced-motion:reduce){.seal.run,.conf-tag.run .tag{animation:none}}
+
+/* ───────────── Style tile ───────────── */
+.tile{margin-top:72px;padding-top:24px;border-top:4px solid var(--ink)}
+.tile>h2{font-family:var(--f-display);font-stretch:62%;font-weight:900;font-size:64px;line-height:.9}
+.tile>p{color:var(--ink-2);max-width:70ch;margin-top:8px}
+.tile-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:28px;margin-top:28px;align-items:start}
+.blk{background:var(--paper);border:2px solid var(--ink);padding:20px}
+.blk h3{font-family:var(--f-display);font-stretch:75%;font-weight:700;font-size:22px;margin-bottom:14px;padding-bottom:8px;border-bottom:1px solid var(--rule)}
+.sw{display:grid;grid-template-columns:56px 1fr;gap:4px 14px;align-items:center;margin-bottom:12px}
+.sw i{grid-row:span 2;width:56px;height:56px;border:1px solid var(--ink)}
+.sw b{font-family:var(--f-display);font-stretch:75%;font-size:18px}
+.sw b em{font-style:normal;font-weight:600;color:var(--ink-2);margin-left:6px;font-variant-numeric:tabular-nums}
+.sw span{font-size:14px;color:var(--ink-2);line-height:1.3}
+.c-paper{background:var(--paper)}.c-card{background:var(--card)}.c-tag{background:var(--tag)}.c-ink{background:var(--ink)}.c-ink2{background:var(--ink-2)}.c-rule{background:var(--rule)}.c-red{background:var(--red)}.c-yellow{background:var(--yellow)}.c-ochre{background:var(--ochre)}.c-green{background:var(--green)}
+.scale>div{display:flex;align-items:baseline;gap:16px;border-bottom:1px solid var(--grid);padding:6px 0}
+.scale small{width:116px;flex:none;font-size:13px;color:var(--ink-2)}
+.stamps{display:flex;flex-wrap:wrap;gap:22px 26px;align-items:center;padding:8px 0}
+.stamps .stamp{font-size:24px}
+.btns{display:flex;flex-direction:column;gap:12px}
+.navdemo{border:1px solid var(--rule)}
+.navdemo .nav{padding-bottom:0}
+.checks{border-top:1px solid var(--rule);background:var(--paper)}
+</style>
+</head>
+<body>
+
+<!-- Íconos: trazos de lucide (ISC) + pictograma propio -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></symbol>
+  <symbol id="i-today" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M15 6.5V3a1 1 0 0 0-1-1h-2a1 1 0 0 0-1 1v3.5"/><path d="M9 18h8"/><path d="M18 3h-3"/><path d="M11 3a6 6 0 0 0-6 6v11"/><path d="M5 13h4"/><path d="M17 10a4 4 0 0 0-8 0v10a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2Z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8M16 13H8M16 17H8"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.4 3.6a1 1 0 0 1 3 3L7.4 18.6a2 2 0 0 1-.9.5l-2.9.9a.5.5 0 0 1-.6-.6l.8-2.9a2 2 0 0 1 .5-.9z"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-9 5.7a2 2 0 0 1-2 0L2 7"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-cloudoff" viewBox="0 0 24 24"><path d="m2 2 20 20"/><path d="M5.8 5.8A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.3-.2"/><path d="M21.5 16.5A4.5 4.5 0 0 0 17.5 10h-1.8A7 7 0 0 0 10 5.1"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+  <symbol id="i-tri" viewBox="0 0 24 22"><path d="M12 1 23 21H1Z" fill="currentColor" stroke="none"/><path d="M12 8v6M12 17.5v.5" stroke="var(--card)" stroke-width="2.6" stroke-linecap="round"/></symbol>
+</svg>
+
+<template id="statusbar">
+  <div class="sb"><span class="num">9:41</span>
+    <svg viewBox="0 0 66 12" aria-hidden="true"><g fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/><rect x="38" y=".5" width="24" height="11" rx="3" fill="none" stroke="currentColor"/><rect x="40" y="2.5" width="15" height="7" rx="1.5"/><rect x="63.5" y="4" width="2" height="4" rx="1"/></g></svg>
+  </div>
+</template>
+
+<main class="deck">
+  <header class="deck-head">
+    <h1>REVIX<br>Tarjeta de inspección</h1>
+    <p>Prototipo para aprobación. Seis pantallas del recorrido real de un inspector de Logística Andina S.A.S. en la sede CEDI Funza, el sábado 7 de noviembre de 2026, y el sistema visual que las sostiene.</p>
+  </header>
+
+  <section class="phones">
+
+    <!-- a) Login -->
+    <figure class="phone"><figcaption><b>a</b><span>Ingreso</span></figcaption>
+      <div class="device"><div class="screen" id="s-login" data-shot="login">
+        <div class="login-top grid-bg">
+          <div data-sb></div>
+          <span class="string" aria-hidden="true"></span>
+          <div class="login-tag">
+            <div class="tag on-grid"><span class="hole"></span>
+              <span class="wordmark">REVIX</span>
+              <span class="tagline">Inspección de extintores</span>
+              <div class="redline"></div>
+            </div>
+          </div>
+        </div>
+        <form class="login-form" onsubmit="return false">
+          <h2>Ingresa con tu cuenta de la empresa</h2>
+          <label class="field"><span>Correo</span>
+            <div class="input input--focus"><svg class="i muted"><use href="#i-mail"/></svg>drincon@logisticaandina.co</div></label>
+          <label class="field"><span>Contraseña</span>
+            <div class="input"><svg class="i muted"><use href="#i-lock"/></svg><span class="num">••••••••••</span><button class="end" type="button" aria-label="Mostrar contraseña"><svg class="i"><use href="#i-eye"/></svg></button></div></label>
+          <button class="btn btn--primary btn--xl" type="submit">Entrar</button>
+          <button class="linkbtn" type="button">Olvidé mi contraseña</button>
+        </form>
+        <p class="login-note">Después del primer ingreso puedes inspeccionar sin señal.</p>
+        <span class="home-ind"></span>
+      </div></div>
+    </figure>
+
+    <!-- b) Dashboard -->
+    <figure class="phone"><figcaption><b>b</b><span>Parte del día</span></figcaption>
+      <div class="device"><div class="screen dash-screen" data-shot="dashboard">
+        <div data-sb></div>
+        <div class="dash-head">
+          <button class="site"><svg class="i"><use href="#i-pin"/></svg><span><small>Logística Andina</small><strong>CEDI Funza</strong></span><svg class="i i-sm"><use href="#i-down"/></svg></button>
+          <span class="sync"><svg class="i i-sm"><use href="#i-cloudoff"/></svg><span class="num">2 fotos en cola</span></span>
+        </div>
+        <div class="parte">
+          <p class="date">Sábado 7 de noviembre de 2026</p>
+          <div class="big">
+            <span class="pct">62<sup>%</sup></span>
+            <span class="what"><b class="num">87 de 140</b>inspeccionados en noviembre.<br><span class="muted num">Faltan 53, quedan 23 días.</span></span>
+          </div>
+          <div class="bar" role="img" aria-label="Estado de los 140 extintores: 118 conformes, 14 por vencer, 3 vencidos, 5 con novedad">
+            <i class="seg-ok" style="flex:118"></i><i class="seg-due" style="flex:14"></i><i class="seg-exp" style="flex:3;min-width:8px"></i><i class="seg-nov" style="flex:5"></i>
+          </div>
+          <div class="legend">
+            <div><i class="seg-ok"></i>Conforme<b class="num">118</b></div>
+            <div><i class="seg-due"></i>Por vencer<b class="num">14</b></div>
+            <div><i class="seg-exp"></i>Vencido<b class="num">3</b></div>
+            <div><i class="seg-nov"></i>Novedad<b class="num">5</b></div>
+          </div>
+        </div>
+        <div class="sec-h"><h2>Atender primero</h2><span class="num">3 de 22</span></div>
+        <a class="urg"><span class="id"><b>EXT-0142</b><span>Bodega 2. Recarga venció el 28 oct.</span></span><span class="stamp stamp--sm stamp--exp">Vencido</span><svg class="i chev"><use href="#i-right"/></svg></a>
+        <a class="urg"><span class="id"><b>EXT-0097</b><span>Cocina. Recarga venció el 2 nov.</span></span><span class="stamp stamp--sm stamp--exp">Vencido</span><svg class="i chev"><use href="#i-right"/></svg></a>
+        <a class="urg"><span class="id"><b>EXT-0150</b><span>Bodega 2. Manguera agrietada.</span></span><span class="stamp stamp--sm stamp--nov"><svg class="tri"><use href="#i-tri"/></svg>Novedad</span><svg class="i chev"><use href="#i-right"/></svg></a>
+        <div class="cta-dock"><button class="btn btn--primary btn--xl"><svg class="i i-lg"><use href="#i-scan"/></svg>Iniciar inspección</button></div>
+        <nav class="nav" data-nav="0"></nav>
+        <span class="home-ind"></span>
+      </div></div>
+    </figure>
+
+    <!-- c) Inventario -->
+    <figure class="phone"><figcaption><b>c</b><span>Inventario</span></figcaption>
+      <div class="device"><div class="screen" data-shot="inventario">
+        <div data-sb></div>
+        <div class="inv-head"><h1>Inventario</h1><span class="muted num">140 extintores</span></div>
+        <div class="inv-tools">
+          <div class="input"><svg class="i"><use href="#i-pin"/></svg><span><b>CEDI Funza</b> <span class="muted">(todas las zonas)</span></span><span class="end"><svg class="i"><use href="#i-down"/></svg></span></div>
+          <div class="input"><svg class="i muted"><use href="#i-search"/></svg><span class="ph">Buscar serial o zona</span></div>
+        </div>
+        <div class="tabs" role="tablist">
+          <button class="on" role="tab"><b class="num">140</b>Todos</button>
+          <button role="tab"><b class="num">14</b>Por vencer</button>
+          <button role="tab"><b class="num">3</b>Vencidos</button>
+          <button role="tab"><b class="num">5</b>Novedad</button>
+        </div>
+        <div class="scroll">
+          <div class="grp"><b>Bodega 2</b><span class="num">18</span></div>
+          <div class="row"><span class="id"><b>EXT-0142</b><span>PQS 20 lb, rack 14</span></span><span class="stamp stamp--sm stamp--exp">Vencido</span></div>
+          <div class="row"><span class="id"><b>EXT-0143</b><span>PQS 20 lb, rack 18</span></span><span class="due">Vence<b>08/2027</b></span></div>
+          <div class="row"><span class="id"><b>EXT-0150</b><span>CO₂ 15 lb, tablero eléctrico</span></span><span class="stamp stamp--sm stamp--nov"><svg class="tri"><use href="#i-tri"/></svg>Novedad</span></div>
+          <div class="row"><span class="id"><b>EXT-0151</b><span>PQS 30 lb, muelle 3</span></span><span class="due">Vence<b>05/2027</b></span></div>
+          <div class="grp"><b>Cocina</b><span class="num">4</span></div>
+          <div class="row"><span class="id"><b>EXT-0097</b><span>Clase K 6 L, junto a la estufa</span></span><span class="stamp stamp--sm stamp--exp">Vencido</span></div>
+          <div class="row"><span class="id"><b>EXT-0098</b><span>CO₂ 10 lb, puerta de servicio</span></span><span class="due">Vence<b>01/2027</b></span></div>
+          <div class="grp"><b>Recepción</b><span class="num">3</span></div>
+          <div class="row"><span class="id"><b>EXT-0215</b><span>PQS 10 lb, columna B-3</span></span><span class="stamp stamp--sm stamp--due">Por vencer</span></div>
+        </div>
+        <nav class="nav" data-nav="1"></nav>
+        <span class="home-ind"></span>
+      </div></div>
+    </figure>
+
+    <!-- d) Ficha -->
+    <figure class="phone"><figcaption><b>d</b><span>Ficha del extintor</span></figcaption>
+      <div class="device"><div class="screen" data-shot="ficha">
+        <div data-sb></div>
+        <div class="topbar"><button class="iconbtn" aria-label="Volver"><svg class="i"><use href="#i-left"/></svg></button><span class="h-title">Ficha</span></div>
+        <div class="ficha-body">
+          <div class="ficha-tag">
+            <div class="tag"><span class="hole"></span>
+              <div class="tag-band"><span class="pict"><svg class="i"><use href="#i-ext"/></svg></span><span><span class="serial num">EXT-0215</span><small>Logística Andina S.A.S.</small></span></div>
+              <dl>
+                <div class="l"><dt>Tipo</dt><dd>PQS ABC</dd></div>
+                <div><dt>Capacidad</dt><dd class="num">10 lb</dd></div>
+                <div class="l"><dt>Zona</dt><dd>Recepción</dd></div>
+                <div><dt>Estado</dt><dd><span class="stamp stamp--due" style="font-size:18px;margin-top:3px">Por vencer</span></dd></div>
+                <div class="wide"><dt>Ubicación</dt><dd class="body">CEDI Funza, columna B-3, junto a la puerta principal</dd></div>
+                <div class="l"><dt>Última recarga</dt><dd class="num">15/11/2025</dd></div>
+                <div><dt>Vence recarga</dt><dd class="num">15/11/2026</dd></div>
+                <div class="wide"><dt>Prueba hidrostática</dt><dd class="num">03/2022, próxima 03/2027</dd></div>
+              </dl>
+              <div class="months"><dt>Inspecciones 2026</dt>
+                <ol><li class="p">E</li><li class="p">F</li><li class="p">M</li><li class="p">A</li><li class="p">M</li><li class="p">J</li><li class="p">J</li><li class="p">A</li><li class="p">S</li><li class="p">O</li><li class="cur">N</li><li>D</li></ol>
+              </div>
+              <div class="sig"><dt>Última firma</dt><span class="line"><svg viewBox="0 0 110 34"><path d="M3 26c6-14 10-20 13-12s-3 14 2 10 8-16 12-15-2 15 3 13 6-10 10-11 1 9 5 9 8-6 12-7 4 5 9 4 9-3 14-2"/></svg></span><span class="num" style="font-size:14px">09/10/2026<br>D. Rincón</span></div>
+            </div>
+          </div>
+          <div class="ficha-meta">
+            <button class="btn btn--secondary" style="flex:0 0 40%"><svg class="i"><use href="#i-history"/></svg>Historial</button>
+            <button class="btn btn--primary">Inspeccionar</button>
+          </div>
+        </div>
+        <span class="home-ind"></span>
+      </div></div>
+    </figure>
+
+    <!-- e) Checklist -->
+    <figure class="phone"><figcaption><b>e</b><span>Checklist</span></figcaption>
+      <div class="device"><div class="screen" data-shot="checklist">
+        <div data-sb></div>
+        <div class="chk-head">
+          <button class="iconbtn" aria-label="Salir de la inspección"><svg class="i"><use href="#i-x"/></svg></button>
+          <span class="id"><b class="num">EXT-0215</b><span>Recepción, PQS 10 lb</span></span>
+        </div>
+        <div class="punch">
+          <div class="punch-top"><span>Paso <b class="num">4</b> de <b class="num">9</b></span><span class="muted">Después: foto y firma</span></div>
+          <ol aria-label="Progreso: 3 de 9 ítems revisados"><li class="ok"></li><li class="ok"></li><li class="ok"></li><li class="cur"></li><li></li><li></li><li></li><li></li><li></li></ol>
+        </div>
+        <div class="item">
+          <div class="item-top"><span class="k num">04</span>
+            <div><h2>Manómetro en zona verde</h2><p>La aguja debe quedar dentro de la franja verde, sin golpes en el vidrio.</p></div></div>
+          <div class="gauge">
+            <svg viewBox="0 0 120 72" aria-hidden="true"><g fill="none" stroke-width="11"><path d="M16 60A44 44 0 0 1 31.7 26.3" stroke="var(--red)"/><path d="M31.7 26.3A44 44 0 0 1 88.3 26.3" stroke="var(--green)"/><path d="M88.3 26.3A44 44 0 0 1 104 60" stroke="var(--red)"/></g><path d="M60 60 57 24" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/><circle cx="60" cy="60" r="6" fill="var(--ink)"/></svg>
+            <span>Rojo izquierdo: falta presión. Rojo derecho: sobrecargado.</span>
+          </div>
+          <div class="answer">
+            <button class="btn btn--no"><svg class="i"><use href="#i-x"/></svg>No cumple</button>
+            <button class="btn btn--ok"><svg class="i"><use href="#i-check"/></svg>Cumple</button>
+          </div>
+          <button class="obs"><svg class="i"><use href="#i-pen"/></svg>Agregar observación</button>
+        </div>
+        <div class="chk-list-h">Revisados</div>
+        <div class="check check--ok"><span class="n num">1</span><span class="box"><svg class="i"><use href="#i-check"/></svg></span><span class="t">Señalización visible y legible</span><span class="s">Cumple</span></div>
+        <div class="check check--ok"><span class="n num">2</span><span class="box"><svg class="i"><use href="#i-check"/></svg></span><span class="t">Pasador de seguridad intacto</span><span class="s">Cumple</span></div>
+        <div class="check check--ok"><span class="n num">3</span><span class="box"><svg class="i"><use href="#i-check"/></svg></span><span class="t">Sello sin violación</span><span class="s">Cumple</span></div>
+        <div class="chk-foot">
+          <button class="btn btn--secondary">Anterior</button>
+          <button class="btn btn--disabled" disabled>Foto y firma</button>
+        </div>
+        <span class="home-ind"></span>
+      </div></div>
+    </figure>
+
+    <!-- f) Confirmación -->
+    <figure class="phone"><figcaption><b>f</b><span>Confirmación</span><button type="button" id="replay">Repetir estampado</button></figcaption>
+      <div class="device"><div class="screen" data-shot="confirmacion">
+        <div class="grid-bg" style="flex:none"><div data-sb></div>
+        <div class="conf-top">
+          <div class="conf-tag run" id="conf-tag">
+            <div class="tag on-grid"><span class="hole"></span>
+              <div class="tag-band"><span class="pict"><svg class="i"><use href="#i-ext"/></svg></span><span><span class="serial num">EXT-0215</span><small>Recepción, PQS 10 lb</small></span></div>
+              <div class="months"><dt>Inspecciones 2026</dt>
+                <ol><li class="p">E</li><li class="p">F</li><li class="p">M</li><li class="p">A</li><li class="p">M</li><li class="p">J</li><li class="p">J</li><li class="p">A</li><li class="p">S</li><li class="p">O</li><li class="p">N</li><li>D</li></ol>
+              </div>
+              <div class="sealbox"><dt>Sello del<br>inspector</dt><span class="sigmark"><svg viewBox="0 0 110 34"><path d="M3 26c6-14 10-20 13-12s-3 14 2 10 8-16 12-15-2 15 3 13 6-10 10-11 1 9 5 9 8-6 12-7 4 5 9 4 9-3 14-2"/></svg></span></div>
+            </div>
+            <div class="seal run" id="seal" role="img" aria-label="Sello: conforme, 7 de noviembre de 2026, 10:42, inspectora Daniela Rincón">
+              <div class="big-word">Conforme</div>
+              <span class="dt">07 NOV 2026  10:42</span>
+              <div class="who">Insp. D. Rincón</div>
+            </div>
+          </div>
+        </div></div>
+        <div class="conf-body">
+          <h1>Inspección registrada</h1>
+          <p>9 de 9 ítems cumplen. Próxima inspección: diciembre de 2026.</p>
+          <div class="note warn"><svg class="i"><use href="#i-alert"/></svg><span>La recarga vence el <b class="num">15/11/2026</b>. Programa el servicio esta semana.</span></div>
+          <p class="syncline"><svg class="i i-sm"><use href="#i-cloudoff"/></svg>Sin señal: la foto se sube al recuperar conexión.</p>
+        </div>
+        <div class="conf-actions">
+          <button class="btn btn--primary btn--xl"><svg class="i i-lg"><use href="#i-scan"/></svg>Escanear siguiente</button>
+          <button class="btn btn--secondary">Volver al parte del día</button>
+        </div>
+        <span class="home-ind"></span>
+      </div></div>
+    </figure>
+  </section>
+
+  <!-- ───────────── Style tile ───────────── -->
+  <section class="tile" data-shot="style-tile">
+    <h2>Sistema visual</h2>
+    <p>Rojo, amarillo y verde conservan el significado de ISO 3864 / ISO 7010: nunca decoran. La jerarquía la dan el tamaño y el peso del tipo.</p>
+    <div class="tile-grid">
+      <div class="blk"><h3>Paleta</h3>
+        <div class="sw"><i class="c-paper"></i><b>Papel <em>#EEE9DD</em></b><span>Fondo general. Cálido y mate: menos reflejo al sol que el blanco.</span></div>
+        <div class="sw"><i class="c-card"></i><b>Superficie <em>#F8F4EA</em></b><span>Campos, filas, navegación.</span></div>
+        <div class="sw"><i class="c-tag"></i><b>Cartulina <em>#F2E4BA</em></b><span>Solo la tarjeta del extintor.</span></div>
+        <div class="sw"><i class="c-ink"></i><b>Tinta <em>#1D1B17</em></b><span>Texto, trazos, bordes de foco.</span></div>
+        <div class="sw"><i class="c-ink2"></i><b>Tinta 2 <em>#57514A</em></b><span>Texto secundario (6,5:1).</span></div>
+        <div class="sw"><i class="c-rule"></i><b>Regla <em>#8C8273</em></b><span>Bordes de campos y filas (3,1:1).</span></div>
+      </div>
+      <div class="blk"><h3>Colores normativos</h3>
+        <div class="sw"><i class="c-red"></i><b>Rojo seguridad <em>#B7121F</em></b><span>Vencido, peligro y la única acción primaria de cada pantalla.</span></div>
+        <div class="sw"><i class="c-yellow"></i><b>Amarillo señal <em>#F3B800</em></b><span>Advertencia. Solo como relleno, con texto en tinta encima.</span></div>
+        <div class="sw"><i class="c-ochre"></i><b>Ocre sello <em>#7A5200</em></b><span>Tinta del sello POR VENCER: el amarillo legible sobre papel.</span></div>
+        <div class="sw"><i class="c-green"></i><b>Verde condición segura <em>#1A6B3C</em></b><span>Conforme, cumple.</span></div>
+        <p class="muted" style="font-size:14px;margin-top:6px">Sin azul. Sin gradientes. Los 21 pares texto/fondo pasan WCAG AA (ver DESIGN.md).</p>
+      </div>
+      <div class="blk scale"><h3>Escala tipográfica</h3>
+        <div><small>Cifra héroe<br>Archivo 62% 800</small><span class="d d-x num" style="font-size:96px;font-weight:800;line-height:.8">62%</span></div>
+        <div><small>Serial<br>Archivo 62% 900</small><span class="d d-x num" style="font-size:44px;font-weight:900">EXT-0142</span></div>
+        <div><small>Título<br>Archivo 75% 700</small><span class="d" style="font-size:27px">Manómetro en zona verde</span></div>
+        <div><small>Etiqueta de campo<br>Archivo 75% 600</small><span class="d" style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)">Vence recarga</span></div>
+        <div><small>Cuerpo 17<br>Atkinson Next 400</small><span>La aguja debe quedar dentro de la franja verde.</span></div>
+        <div><small>Secundario 15<br>Atkinson Next 400</small><span class="muted" style="font-size:15px">Bodega 2. Recarga venció el 28 oct.</span></div>
+        <div><small>Cifras tabulares</small><span class="d num" style="font-size:24px">0142<br>1111<br>0808</span></div>
+      </div>
+      <div class="blk"><h3>Sellos de estado</h3>
+        <div class="stamps">
+          <span class="stamp stamp--ok">Conforme</span>
+          <span class="stamp stamp--due">Por vencer</span>
+          <span class="stamp stamp--exp">Vencido</span>
+          <span class="stamp stamp--nov"><svg class="tri"><use href="#i-tri"/></svg>Novedad</span>
+        </div>
+        <div class="stamps" style="margin-top:6px">
+          <span class="stamp stamp--sm stamp--ok">Conforme</span>
+          <span class="stamp stamp--sm stamp--due">Por vencer</span>
+          <span class="stamp stamp--sm stamp--exp">Vencido</span>
+          <span class="stamp stamp--sm stamp--nov"><svg class="tri"><use href="#i-tri"/></svg>Novedad</span>
+        </div>
+        <p class="muted" style="font-size:14px;margin-top:10px">Borde doble, condensada en mayúsculas, rotación de 2 a 3°. Tamaño pequeño para listas.</p>
+      </div>
+      <div class="blk"><h3>Botones</h3>
+        <div class="btns">
+          <button class="btn btn--primary btn--xl"><svg class="i i-lg"><use href="#i-scan"/></svg>Iniciar inspección</button>
+          <button class="btn btn--secondary"><svg class="i"><use href="#i-history"/></svg>Historial</button>
+          <button class="btn btn--danger"><svg class="i"><use href="#i-alert"/></svg>Dar de baja</button>
+          <button class="btn btn--disabled" disabled>Foto y firma</button>
+        </div>
+        <p class="muted" style="font-size:14px;margin-top:10px">Alto mínimo 56 px (64 px en la acción principal). Peligro: doble filete rojo, nunca relleno, para no competir con la primaria.</p>
+      </div>
+      <div class="blk"><h3>Casilla del checklist</h3>
+        <div class="checks">
+          <div class="check"><span class="n num">5</span><span class="box"></span><span class="t">Manguera sin daños ni obstrucciones</span><span class="s">Sin revisar</span></div>
+          <div class="check check--ok"><span class="n num">6</span><span class="box"><svg class="i"><use href="#i-check"/></svg></span><span class="t">Boquilla sin obstrucciones</span><span class="s">Cumple</span></div>
+          <div class="check check--no"><span class="n num">7</span><span class="box"><svg class="i"><use href="#i-x"/></svg></span><span class="t">Cilindro sin corrosión ni golpes</span><span class="s">No cumple</span></div>
+        </div>
+        <p class="muted" style="font-size:14px;margin-top:10px">El estado se lee por forma (vacía, chulo, equis) además del color.</p>
+      </div>
+      <div class="blk"><h3>Tarjeta de extintor</h3>
+        <div class="tag" style="max-width:358px"><span class="hole"></span>
+          <div class="tag-band"><span class="pict"><svg class="i"><use href="#i-ext"/></svg></span><span><span class="serial num">EXT-0142</span><small>Bodega 2, rack 14</small></span></div>
+          <dl>
+            <div class="l"><dt>Tipo</dt><dd>PQS ABC</dd></div>
+            <div><dt>Capacidad</dt><dd class="num">20 lb</dd></div>
+            <div class="l"><dt>Vence recarga</dt><dd class="num">28/10/2026</dd></div>
+            <div><dt>Estado</dt><dd><span class="stamp stamp--sm stamp--exp">Vencido</span></dd></div>
+          </dl>
+          <div class="months"><dt>Inspecciones 2026</dt>
+            <ol><li class="p">E</li><li class="p">F</li><li class="p">M</li><li class="p">A</li><li class="p">M</li><li>J</li><li class="p">J</li><li class="p">A</li><li class="p">S</li><li class="p">O</li><li class="cur">N</li><li>D</li></ol>
+          </div>
+        </div>
+        <p class="muted" style="font-size:14px;margin-top:10px">Esquinas troqueladas, ojal reforzado, meses perforados (punto lleno = inspeccionado, línea punteada = pendiente).</p>
+      </div>
+      <div class="blk"><h3>Navegación inferior</h3>
+        <div class="navdemo"><nav class="nav" data-nav="0"></nav></div>
+        <p class="muted" style="font-size:14px;margin-top:10px">Cuatro destinos con ícono y texto. El activo se marca con barra de tinta y peso, no con color.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  const sb = document.getElementById('statusbar').content;
+  document.querySelectorAll('[data-sb]').forEach(el => el.replaceWith(sb.cloneNode(true)));
+  const items = [['i-today','Hoy'],['i-ext','Inventario'],['i-file','Reportes'],['i-user','Cuenta']];
+  document.querySelectorAll('[data-nav]').forEach(nav => {
+    const on = +nav.dataset.nav;
+    nav.innerHTML = items.map(([ic, t], i) =>
+      `<a href="#" class="${i === on ? 'on' : ''}"${i === on ? ' aria-current="page"' : ''}><svg class="i"><use href="#${ic}"/></svg>${t}</a>`).join('');
+  });
+  document.getElementById('replay').addEventListener('click', () => {
+    for (const el of [document.getElementById('seal'), document.getElementById('conf-tag')]) {
+      el.classList.remove('run'); void el.offsetWidth; el.classList.add('run');
+    }
+  });
+</script>
+</body>
+</html>
