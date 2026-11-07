@@ -3,7 +3,7 @@
 const T = {
   paper: '#EEE9DD', card: '#F8F4EA', tag: '#F2E4BA',
   ink: '#1D1B17', ink2: '#57514A',
-  red: '#B7121F', yellow: '#F3B800', ochre: '#7A5200', green: '#1A6B3C',
+  red: '#B7121F', yellow: '#F3B800', green: '#1A6B3C',
   white: '#FFFFFF', rule: '#8C8273',
 };
 const lum = (hex) => {
@@ -27,11 +27,14 @@ const pairs = [
   ['green', 'paper', 'Sello CONFORME', 4.5],
   ['green', 'card', 'Sello CONFORME sobre superficie', 4.5],
   ['green', 'tag', 'Sello CONFORME sobre la tarjeta', 4.5],
-  ['ochre', 'paper', 'Sello POR VENCER', 4.5],
-  ['ochre', 'card', 'Sello POR VENCER sobre superficie', 4.5],
-  ['ochre', 'tag', 'Sello POR VENCER sobre la tarjeta', 4.5],
   ['ink', 'yellow', 'Texto sobre amarillo señal', 4.5],
-  ['white', 'green', 'Casilla CUMPLE marcada', 4.5],
+  ['white', 'green', 'Casilla CUMPLE y chulo de la placa CONFORME', 4.5],
+  ['white', 'red', 'X de la placa VENCIDO y botón NO CUMPLE seleccionado (gráfico)', 3],
+  ['yellow', 'ink', 'Signo "!" de la placa NOVEDAD sobre tinta (gráfico)', 3],
+  ['ink', 'card', 'Texto de las placas de estado', 4.5],
+  ['paper', 'ink', 'Texto sobre el visor de cámara', 4.5],
+  ['green', 'yellow', 'Barra de estado: verde junto a amarillo (gráfico)', 3],
+  ['red', 'yellow', 'Barra de estado: rojo junto a amarillo (gráfico)', 3],
   ['white', 'ink', 'Casilla / nav activa invertida', 4.5],
   ['rule', 'paper', 'Bordes de campos (componente UI)', 3],
   ['rule', 'card', 'Bordes de campos sobre superficie (UI)', 3],
