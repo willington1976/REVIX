@@ -15,8 +15,8 @@ export default defineConfig({
         name: 'REVIX - Inspección de Extintores',
         short_name: 'REVIX',
         description: 'Sistema de inspección y control de extintores para organizaciones y sedes',
-        theme_color: '#0F172A',
-        background_color: '#0F172A',
+        theme_color: '#EEE9DD',
+        background_color: '#EEE9DD',
         display: 'standalone',
         orientation: 'portrait',
         icons: [
@@ -35,6 +35,13 @@ export default defineConfig({
             urlPattern: /^https:\/\/fonts\.googleapis\.com/,
             handler: 'StaleWhileRevalidate',
             options: { cacheName: 'google-fonts' }
+          },
+          {
+            // Archivos de las fuentes: sin esto las tipografías no cargan sin conexión.
+            urlPattern: /^https:\/\/fonts\.gstatic\.com/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'google-fonts-files', cacheableResponse: { statuses: [0, 200] },
+                       expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 } }
           }
         ]
       }

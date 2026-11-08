@@ -1,0 +1,76 @@
+/* Tokens del sistema "Tarjeta de inspección". Referencia: docs/design/DESIGN.md */
+@theme {
+  /* Se descarta la paleta por defecto de Tailwind: solo existen los colores del sistema. */
+  --color-*: initial;
+  --color-paper: #EEE9DD;   /* fondo general */
+  --color-card:  #F8F4EA;   /* superficies, campos, filas */
+  --color-tag:   #F2E4BA;   /* cartulina de la tarjeta */
+  --color-ink:   #1D1B17;   /* texto y trazos */
+  --color-ink-2: #57514A;   /* texto secundario */
+  --color-rule:  #8C8273;   /* bordes (>=3:1) */
+  --color-grid:  #DDD5C3;   /* retícula de plano */
+  --color-red:    #B7121F;  /* rojo seguridad: vencido, peligro, acción primaria */
+  --color-yellow: #F3B800;  /* amarillo señal: por vencer y avisos */
+  --color-green:  #1A6B3C;  /* verde condición segura: conforme, cumple */
+  --color-white:  #FFFFFF;
+  --color-scrim:  rgb(29 27 23 / 0.6);
+
+  --font-display: 'Archivo', 'Arial Narrow', sans-serif;
+  --font-sans: 'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', system-ui, sans-serif;
+
+  /* Radios: nunca mayores de 8 px */
+  --radius-xs: 2px;
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
+  --radius-xl: 8px;
+  --radius-2xl: 8px;
+  --radius-3xl: 8px;
+
+  --animate-stamp-in: stamp-in .5s cubic-bezier(.3,.7,.3,1) 1s both;
+  --animate-punch: punch .35s ease-out .2s both;
+  --animate-thud: thud .5s ease-out 1s both;
+  --animate-item-in: item-in .18s ease-out;
+}
+
+/* Tipografía: Archivo condensada para títulos y cifras; Atkinson para el cuerpo */
+@utility font-cond   { font-family: var(--font-display); font-stretch: 75%; }
+@utility font-cond-x { font-family: var(--font-display); font-stretch: 62%; }
+/* Cifras: siempre Archivo con numerales tabulares */
+@utility num { font-family: var(--font-display); font-stretch: 75%; font-variant-numeric: tabular-nums lining-nums; }
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 17px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; }
+  ::placeholder { color: var(--color-ink-2); opacity: 1; }
+}
+
+@keyframes stamp-in {
+  0%   { opacity: 0; transform: rotate(-7deg) scale(1.7); }
+  55%  { opacity: 1; transform: rotate(-7deg) scale(.95); }
+  75%  { transform: rotate(-7deg) scale(1.02); }
+  100% { opacity: 1; transform: rotate(-7deg) scale(1); }
+}
+@keyframes punch {
+  0%   { background: transparent; transform: scale(1); }
+  45%  { transform: scale(1.5); }
+  100% { background: var(--color-ink); transform: scale(1); }
+}
+@keyframes thud { 0%, 40% { transform: translateY(0); } 55% { transform: translateY(3px); } 100% { transform: translateY(0); } }
+@keyframes item-in { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}

@@ -1,7 +1,6 @@
 @import "tailwindcss";
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@300;400;500;600;700&display=swap');
+@import "./styles/tokens.css";
 
-* { box-sizing: border-box; }
 
 :root {
   --bg-base:     #0A0F1E;
@@ -18,15 +17,7 @@
   --accent-amber: #B45309;
 }
 
-body {
-  margin: 0;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  background: var(--bg-base);
-  color: var(--text-primary);
-  -webkit-font-smoothing: antialiased;
-}
-
-.font-mono { font-family: 'JetBrains Mono', monospace; }
+/* LEGACY (se elimina al terminar el rediseño de todas las páginas) */
 
 /* Card surface */
 .card {
