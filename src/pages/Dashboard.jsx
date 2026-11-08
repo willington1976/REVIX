@@ -123,7 +123,7 @@ export default function Dashboard() {
             <p className="text-[15px] font-bold first-letter:uppercase"><Num>{mes}</Num></p>
           </div>
 
-          {loadingStats ? (
+          {(loadingStats || !stats) ? (
             <p className="mt-3 text-[16px] text-ink-2" role="status">Cargando estado del mes...</p>
           ) : stats?.sinInspeccion ? (
             <div className="mt-3">
