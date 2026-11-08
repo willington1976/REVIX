@@ -1,26 +1,40 @@
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { REVIX_LOGO } from './revixLogo'
-import { reportOrgName } from './reportMeta'
 import { resolveSignatureLabels } from './signatureLabels'
-import { ARCHIVO_COND_BOLD, ATKINSON_REGULAR, ATKINSON_BOLD } from './pdfFonts'
+import { formatDate } from './formatDate'
 
-// Tipografía del sistema "Tarjeta de inspección": Archivo condensada para títulos y rótulos,
-// Atkinson Hyperlegible Next para el cuerpo. Solo cambian fuentes y colores, no la estructura.
-const F_HEAD = 'ArchivoCond'
-const F_BODY = 'AtkinsonNext'
-function registerFonts(doc) {
-  doc.addFileToVFS('ArchivoCond-Bold.ttf', ARCHIVO_COND_BOLD)
-  doc.addFileToVFS('AtkinsonNext-Regular.ttf', ATKINSON_REGULAR)
-  doc.addFileToVFS('AtkinsonNext-Bold.ttf', ATKINSON_BOLD)
-  doc.addFont('ArchivoCond-Bold.ttf', F_HEAD, 'normal')
-  doc.addFont('ArchivoCond-Bold.ttf', F_HEAD, 'bold')
-  doc.addFont('AtkinsonNext-Regular.ttf', F_BODY, 'normal')
-  doc.addFont('AtkinsonNext-Bold.ttf', F_BODY, 'bold')
-}
+// Réplica del formato oficial MSER 5.0-12-006 v04 (docs/formatos/MSER-5.0-12-006-v04.docx).
+// La estructura no se modifica: por organización solo cambian el logo, los tres valores de
+// control documental (clave, versión, fecha de aprobación) y los cargos que firman.
+// Medidas en mm tomadas del .docx; fuente Helvetica (equivalente métrico de Arial).
 
-// Paleta del sistema (RGB): tinta, tinta secundaria, regla, retícula y superficie.
-const INK = [29,27,23], INK2 = [87,81,74], RULE = [140,130,115], GRID = [221,213,195], CARD = [248,244,234]
+const PAGE_W = 279.4, PAGE_H = 215.9          // carta horizontal
+const MARGIN = 20                              // márgenes de 20 mm
+const FOOTER_BASELINE = PAGE_H - 10 - 0.6      // pie a 10 mm del borde inferior
+const LW = 0.18                                // borde sencillo de 0,5 pt
+const BLACK = [0, 0, 0], GRAY = [191, 191, 191]
+
+// Encabezado (tabla de 3 filas con el logo combinado a la izquierda).
+const HDR_X = 17.4, HDR_Y = 15
+const HDR_COLS = [42.5, 50, 45, 102.5]
+const HDR_ROWS = [7.04, 20.76, 8.08]
+const HDR_H = HDR_ROWS[0] + HDR_ROWS[1] + HDR_ROWS[2]
+
+// Tabla principal: ancho de cada una de las 22 columnas y alturas del encabezado.
+const TBL_X = 21
+const W = [10.3, 19.5, 5.9, 5.5, 5.9, 5.9, 5.9, 8.9, 6.2, 7.5, 5, 5, 5, 5, 5, 5, 7.5, 20, 17.5, 25, 25, 30]
+const X = W.reduce((acc, w, i) => (acc.push(i ? acc[i - 1] + W[i - 1] : TBL_X), acc), [])
+const TBL_W = W.reduce((a, b) => a + b, 0)
+const TH = [9.54, 3.25, 20.09]                 // filas del encabezado de la tabla
+const TH_TOTAL = TH[0] + TH[1] + TH[2]
+const ROW_H = 6.07, MIN_ROWS = 7
+const LINE = 4.9, SIG_BLOCK = LINE * 9          // bloque de firmas: 2 renglones en blanco + 7
+const BODY_TOP = 59.6                          // la tabla arranca a 59,6 mm, como en el original
+const BODY_BOTTOM = PAGE_H - MARGIN
+
+const span = (a, b) => W.slice(a, b + 1).reduce((s, w) => s + w, 0)
+const mm = (pt) => pt * 0.3528
 
 function chk(val) {
   if (val===true  || val===1 || val==='true')  return 'OK'
@@ -39,35 +53,6 @@ function tipoBucket(type) {
   return                                                                {pos:'',sol:'',co2:'',agua:'',otro:'X'}
 }
 
-// Columns that need vertical text in header row 2
-// index = column index in the table (0-based)
-const VERTICAL_COLS = {
-  2:  'POS',
-  3:  'SOLKAFLAM',
-  4:  'CO2',
-  5:  'AGUA',
-  6:  'OTRO',
-  7:  'CAPACIDAD',
-  8:  'PINTURA',
-  9:  ['MANIJA DE','TRANSPORTE'],
-  10: 'MANGUERA',
-  11: 'PRESION',
-  12: 'MANOMETRO',
-  13: 'BOQUILLA',
-  14: 'CORNETA',
-  15: 'PASADOR',
-  16: 'SEÑALIZACION',
-}
-
-// Recorta el texto para que quepa en `maxW` mm con la fuente actual.
-function fit(doc, text, maxW) {
-  let t = String(text ?? '')
-  while (t.length > 1 && doc.getTextWidth(t) > maxW) t = t.slice(0, -2) + '…'
-  return t
-}
-
-const LOGO_BOX = 26 // mm
-
 // jsPDF solo admite PNG y JPEG.
 function imageFormat(dataUrl) {
   const m = /^data:image\/(\w+)/.exec(dataUrl || '')
@@ -75,87 +60,125 @@ function imageFormat(dataUrl) {
   return t === 'jpeg' || t === 'jpg' ? 'JPEG' : t === 'png' ? 'PNG' : null
 }
 
-// Dibuja el logo de la organización (proporcional dentro de LOGO_BOX) o, si falla, el de REVIX.
+// Logo de la organización (proporcional dentro de la celda) o, si no hay o falla, el de REVIX.
 function drawLogo(doc, logo) {
-  const x0 = 5 + (35 - LOGO_BOX) / 2, y0 = 6
+  const pad = 2, boxW = HDR_COLS[0] - 2 * pad, boxH = HDR_H - 2 * pad
+  const x0 = HDR_X + pad, y0 = HDR_Y + pad
   if (logo?.dataUrl && imageFormat(logo.dataUrl)) {
     try {
-      const k = Math.min(LOGO_BOX / logo.width, LOGO_BOX / logo.height)
+      const k = Math.min(boxW / logo.width, boxH / logo.height)
       const w = logo.width * k, h = logo.height * k
-      doc.addImage(logo.dataUrl, imageFormat(logo.dataUrl), x0 + (LOGO_BOX - w) / 2, y0 + (LOGO_BOX - h) / 2, w, h)
+      doc.addImage(logo.dataUrl, imageFormat(logo.dataUrl), x0 + (boxW - w) / 2, y0 + (boxH - h) / 2, w, h)
       return
     } catch { /* cae al logo REVIX */ }
   }
-  try { doc.addImage(REVIX_LOGO, 'PNG', x0, y0, LOGO_BOX, LOGO_BOX) } catch { /* sin logo */ }
+  const s = Math.min(boxW, boxH)
+  try { doc.addImage(REVIX_LOGO, 'PNG', x0 + (boxW - s) / 2, y0 + (boxH - s) / 2, s, s) } catch { /* sin logo */ }
 }
 
-// Franja institucional (código, versión, fecha de aprobación): solo si la organización la configuró.
-const hasFormStrip = (b) => !!(b?.formCode || b?.formVersion || b?.formApprovalDate)
-const stripHeight = (b) => (hasFormStrip(b) ? 8 : 0)
+function box(doc, x, y, w, h, fill) {
+  if (fill) { doc.setFillColor(...fill); doc.rect(x, y, w, h, 'FD') } else doc.rect(x, y, w, h)
+}
 
-function drawPageHeader(doc, inspection, branding, W, LG, MG, BK, DG) {
-  const orgName = reportOrgName(inspection)
-  // Outer border
-  doc.setDrawColor(...MG); doc.setLineWidth(0.4)
-  doc.rect(5, 5, W-10, H_HEADER)
+// Texto horizontal centrado en una celda (admite saltos de línea y ajuste al ancho).
+function cellText(doc, text, x, y, w, h, size, bold = false, bottom = false) {
+  doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size)
+  const lines = doc.splitTextToSize(String(text), w - 1.2)
+  const lh = mm(size) * 1.15
+  const top = (bottom ? y + h - lines.length * lh - 1 : y + (h - lines.length * lh) / 2) + mm(size) * 0.82
+  lines.forEach((l, i) => doc.text(l, x + w / 2, top + i * lh, { align: 'center' }))
+}
 
-  // Vertical divider after logo
-  doc.setLineWidth(0.3)
-  doc.line(40, 5, 40, 5+H_HEADER)
-  doc.line(W-45, 5, W-45, 15)
+// Texto vertical (de abajo hacia arriba, como "btLr" de Word). `center` lo centra a lo largo
+// de la celda; si no, arranca desde el borde inferior.
+function verticalText(doc, text, x, y, w, h, size, center) {
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(size)
+  const lines = doc.splitTextToSize(String(text), h - 1.5)
+  const lh = mm(size) * 1.15
+  const left = x + (w - lines.length * lh) / 2 + mm(size) * 0.82
+  lines.forEach((l, i) => {
+    const len = doc.getTextWidth(l)
+    const ty = center ? y + (h + len) / 2 : y + h - 0.8
+    doc.text(l, left + i * lh, ty, { angle: 90 })
+  })
+}
 
-  // FORMATO — full width gray band
-  doc.setFillColor(...LG)
-  doc.rect(40, 5, W-10-35, 10, 'F')
-  doc.rect(40, 5, W-10-35, 10)
-  doc.setFont(F_HEAD,'bold'); doc.setFontSize(10); doc.setTextColor(...BK)
-  doc.text('FORMATO', 40+(W-10-35)/2, 11.5, {align:'center'})
-
-  // Logo cell white background
-  doc.setFillColor(255,255,255)
-  doc.rect(5.5, 5.5, 34, H_HEADER-0.5, 'F')
+// Encabezado de cada página: logo + FORMATO / título / clave-versión-fecha de aprobación.
+function drawPageHeader(doc, branding) {
+  doc.setDrawColor(...BLACK); doc.setLineWidth(LW); doc.setTextColor(...BLACK)
+  const [wl, w1, w2, w3] = HDR_COLS
+  const xr = HDR_X + wl, wr = w1 + w2 + w3
+  box(doc, HDR_X, HDR_Y, wl, HDR_H)
   drawLogo(doc, branding?.logo)
-
-  // Title
-  const cx = 40+(W-10-40)/2
-  doc.setFont(F_HEAD,'bold'); doc.setFontSize(13); doc.setTextColor(...BK)
-  doc.text('REVISION TECNICA DE EXTINTORES', cx, 5+14, {align:'center'})
-  doc.setFont(F_BODY,'normal'); doc.setFontSize(7); doc.setTextColor(...DG)
-  doc.text(fit(doc, `Organizacion: ${orgName}   |   NIT: ${inspection.orgNit || '--'}   |   Sede: ${inspection.siteName || '--'}`, W-10-45), cx, 5+21, {align:'center'})
-  doc.text(`Inspector: ${inspection.inspectorName}   |   Fecha: ${inspection.date}   |   Hora inicio: ${inspection.startTime||'--'}   Hora fin: ${inspection.endTime||'--'}`, cx, 5+26, {align:'center'})
-
-  // Franja institucional (opcional)
-  if (!hasFormStrip(branding)) return
-  const mY = 5+H_HEADER
-  doc.setDrawColor(...MG); doc.rect(5, mY, W-10, 8)
-  const mw=(W-10)/3
-  doc.line(5+mw,mY,5+mw,mY+8); doc.line(5+mw*2,mY,5+mw*2,mY+8)
-  doc.setFont(F_BODY,'bold'); doc.setFontSize(6.5); doc.setTextColor(...BK)
+  let y = HDR_Y
+  box(doc, xr, y, wr, HDR_ROWS[0], GRAY)
+  cellText(doc, 'FORMATO', xr, y, wr, HDR_ROWS[0], 12, true)
+  y += HDR_ROWS[0]
+  box(doc, xr, y, wr, HDR_ROWS[1])
+  cellText(doc, 'REVISIÓN TÉCNICA DE EXTINTORES', xr, y, wr, HDR_ROWS[1], 12)
+  y += HDR_ROWS[1]
+  // La fila de control documental aparece siempre; sin valor queda la línea en blanco.
+  const blank = '________'
   const cells = [
-    `Clave: ${branding.formCode || '--'}`,
-    `Version: ${branding.formVersion || '--'}`,
-    `Fecha de aprobacion: ${branding.formApprovalDate || '--'}`,
+    [`Clave: ${branding?.formCode || blank}`, w1],
+    [`Versión: ${branding?.formVersion || blank}`, w2],
+    [`Fecha de aprobación: ${branding?.formApprovalDate || blank}`, w3],
   ]
-  cells.forEach((t, i) => doc.text(fit(doc, t, mw-4), 5+mw*i+mw/2, mY+5, {align:'center'}))
+  let x = xr
+  cells.forEach(([t, w]) => { box(doc, x, y, w, HDR_ROWS[2]); cellText(doc, t, x, y, w, HDR_ROWS[2], 8, true); x += w })
 }
 
-const H_HEADER = 32 // header block height in mm
+// Encabezado de la tabla (estructura exacta del formato, con celdas combinadas).
+function drawTableHeader(doc, signatureColumn) {
+  doc.setDrawColor(...BLACK); doc.setLineWidth(LW); doc.setTextColor(...BLACK)
+  const y0 = BODY_TOP, y1 = y0 + TH[0], y2 = y1 + TH[1], yEnd = y2 + TH[2]
+  const full = TH_TOTAL
+
+  // Nº y UBICACIÓN
+  ;[[0, 'Nº'], [1, 'UBICACIÓN']].forEach(([i, t]) => { box(doc, X[i], y0, W[i], full); cellText(doc, t, X[i], y0, W[i], full, 8, false, true) })
+
+  // TIPO: rótulo arriba, nombres verticales debajo
+  box(doc, X[2], y0, span(2, 6), TH[0]); cellText(doc, 'TIPO', X[2], y0, span(2, 6), TH[0], 8)
+  ;[[2, 'PQS', 8], [3, 'SOLKAFLAM', 7], [4, 'CO2', 8], [5, 'AGUA', 8], [6, 'OTRO', 8]].forEach(([i, t, s]) => {
+    box(doc, X[i], y1, W[i], TH[1] + TH[2]); verticalText(doc, t, X[i], y1, W[i], TH[1] + TH[2], s, false)
+  })
+
+  // CAPACIDAD (vertical, combinada en las 3 filas)
+  box(doc, X[7], y0, W[7], full); verticalText(doc, 'CAPACIDAD', X[7], y0, W[7], full, 8, false)
+
+  // REVISIÓN ESTADO GENERAL: rótulo arriba, ocho ítems verticales debajo
+  box(doc, X[8], y0, span(8, 15), TH[0] + TH[1])
+  cellText(doc, 'REVISIÓN ESTADO GENERAL', X[8], y0, span(8, 15), TH[0] + TH[1], 8)
+  ;[[8, 'PINTURA', 8], [9, 'MANIJA DE TRANSPORTE', 7], [10, 'MANGUERA', 7], [11, 'PRESIÓN', 8],
+    [12, 'MANOMETRO', 6], [13, 'BOQUILLA', 8], [14, 'CORNETA', 8], [15, 'PASADOR', 8]].forEach(([i, t, s]) => {
+    box(doc, X[i], y2, W[i], TH[2])
+    verticalText(doc, t, X[i], y2, W[i], TH[2], s, i !== 10)
+  })
+
+  // SEÑALIZACIÓN: columna independiente, fuera del grupo
+  box(doc, X[16], y0, W[16], full); verticalText(doc, 'SEÑALIZACIÓN', X[16], y0, W[16], full, 8, false)
+
+  // Columnas horizontales
+  ;[[17, '# PLACA INVENTARIO'], [18, 'FECHA ÚLT TEST'], [19, 'HOMOLOGRAMA'], [20, 'OBSERVACIONES'], [21, signatureColumn]]
+    .forEach(([i, t]) => { box(doc, X[i], y0, W[i], full); cellText(doc, t, X[i], y0, W[i], full, 7, false, true) })
+  return yEnd
+}
+
+// Línea de firma como en el original: etiqueta de 12 pt y guiones bajos.
+function signatureLine(doc, label, y, { tab, count }, value) {
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(12)
+  doc.text(label, MARGIN, y)
+  let x = MARGIN + doc.getTextWidth(label)
+  if (tab) x = MARGIN + Math.ceil((x - MARGIN + 0.01) / 12.5) * 12.5   // tabulación de 12,5 mm
+  doc.text('_'.repeat(count), x, y)
+  if (value) { doc.setFontSize(10); doc.text(String(value), x + 2, y - 0.9) }
+}
 
 // branding: resultado de loadOrgBranding(org) (opcional).
 export function generateInspectionPDF(inspection, extinguishers, omitidos=[], branding={}) {
-  const doc = new jsPDF({ orientation:'landscape', unit:'mm', format:'a4' })
-  registerFonts(doc)
-  const W = doc.internal.pageSize.getWidth()
-  const H = doc.internal.pageSize.getHeight()
-
+  void omitidos
+  const doc = new jsPDF({ orientation:'landscape', unit:'mm', format:'letter' })
   const sig = resolveSignatureLabels(branding?.signatureLabels)
-  const BK=INK, WH=CARD, LG=GRID, MG=RULE, DG=INK2
-
-  // Draw header on page 1
-  drawPageHeader(doc, inspection, branding, W, LG, MG, BK, DG)
-
-  // ── TABLE ────────────────────────────────────────────
-  const tY = 5 + H_HEADER + stripHeight(branding) + 1  // header + franja opcional + gap
 
   const rows = extinguishers.map((e,i) => {
     const tb  = tipoBucket(e.type)
@@ -174,177 +197,71 @@ export function generateInspectionPDF(inspection, extinguishers, omitidos=[], br
       chk(e.checks?.pasador),
       chk(e.checks?.signage),
       e.placa||'',
-      e.lastHydroTest||'',
+      formatDate(e.lastHydroTest),
       e.homolograma&&e.homolograma!=='sin_homolograma'?e.homolograma.replace(/_/g,' ').toUpperCase():'',
       e.novedad||'',
       inspection.inspectorName,
     ]
   })
+  // La plantilla tiene 7 filas como mínimo: se completan con filas en blanco.
+  while (rows.length < MIN_ROWS) rows.push(Array(W.length).fill(''))
 
-  const HEAD_H = 28 // height reserved for vertical text headers
+  const headerEnd = BODY_TOP + TH_TOTAL
+  const columnStyles = Object.fromEntries(W.map((w, i) => [i, { cellWidth: w }]))
+  columnStyles[1].halign = 'left'
+  columnStyles[20].halign = 'left'
 
   autoTable(doc, {
-    startY: tY,
-    margin: {left:5, right:5, top: 5+H_HEADER+stripHeight(branding)+1},
-    head: [
-      // ROW 1 — group labels (horizontal)
-      [
-        {content:'N°',       rowSpan:2, styles:{valign:'middle',halign:'center',fontStyle:'bold'}},
-        {content:'UBICACION',rowSpan:2, styles:{valign:'middle',halign:'center',fontStyle:'bold'}},
-        {content:'TIPO',     colSpan:5, styles:{halign:'center',fontStyle:'bold'}},
-        // col 7 = CAPACIDAD — rowSpan:2, text drawn vertically in didDrawCell
-        {content:'',         rowSpan:2, styles:{valign:'middle',halign:'center'}},
-        {content:'REVISION ESTADO GENERAL', colSpan:9, styles:{halign:'center',fontStyle:'bold'}},
-        {content:'# PLACA\nINVENT.',  rowSpan:2, styles:{valign:'middle',halign:'center',fontStyle:'bold',fontSize:5.5}},
-        {content:'FECHA\nULT TEST',   rowSpan:2, styles:{valign:'middle',halign:'center',fontStyle:'bold',fontSize:5.5}},
-        {content:'HOMOLOG.',           rowSpan:2, styles:{valign:'middle',halign:'center',fontStyle:'bold',fontSize:5.5}},
-        {content:'OBSERVACIONES',      rowSpan:2, styles:{valign:'middle',halign:'center',fontStyle:'bold',fontSize:5.5}},
-        {content:sig.column, rowSpan:2, styles:{valign:'middle',halign:'center',fontStyle:'bold',fontSize:5}},
-      ],
-      // ROW 2 — vertical column names (content empty — drawn in didDrawCell)
-      [
-        {content:'', styles:{minCellHeight:HEAD_H}}, // POS
-        {content:'', styles:{minCellHeight:HEAD_H}}, // SOLKAFLAM
-        {content:'', styles:{minCellHeight:HEAD_H}}, // CO2
-        {content:'', styles:{minCellHeight:HEAD_H}}, // AGUA
-        {content:'', styles:{minCellHeight:HEAD_H}}, // OTRO
-        // col 7 CAPACIDAD handled by rowSpan above
-        {content:'', styles:{minCellHeight:HEAD_H}}, // PINTURA
-        {content:'', styles:{minCellHeight:HEAD_H}}, // MANIJA DE TRANSPORTE
-        {content:'', styles:{minCellHeight:HEAD_H}}, // MANGUERA
-        {content:'', styles:{minCellHeight:HEAD_H}}, // PRESION
-        {content:'', styles:{minCellHeight:HEAD_H}}, // MANOMETRO
-        {content:'', styles:{minCellHeight:HEAD_H}}, // BOQUILLA
-        {content:'', styles:{minCellHeight:HEAD_H}}, // CORNETA
-        {content:'', styles:{minCellHeight:HEAD_H}}, // PASADOR
-        {content:'', styles:{minCellHeight:HEAD_H}}, // SEÑALIZACION
-      ],
-    ],
+    startY: headerEnd,
+    showHead: 'never',
+    margin: { left: TBL_X, right: PAGE_W - TBL_X - TBL_W, top: headerEnd, bottom: MARGIN + SIG_BLOCK },   // deja sitio al bloque de firmas en cada página
+    tableWidth: TBL_W,
+    theme: 'plain',
     body: rows,
     styles: {
-      fontSize:6, cellPadding:{top:1.2,bottom:1.2,left:0.8,right:0.8},
-      lineColor:MG, lineWidth:0.2, textColor:BK, font:F_BODY,
-      halign:'center', valign:'middle',
+      font: 'helvetica', fontSize: 7, cellPadding: 0.5, minCellHeight: ROW_H,
+      lineColor: BLACK, lineWidth: LW, textColor: BLACK, fillColor: false,
+      halign: 'center', valign: 'middle', overflow: 'linebreak',
     },
-    headStyles: {
-      fillColor:WH, textColor:BK, fontStyle:'bold', fontSize:6,
-      lineColor:MG, lineWidth:0.2, halign:'center', valign:'middle',
-    },
-    columnStyles: {
-      0:  {cellWidth:6},
-      1:  {cellWidth:34, halign:'left'},
-      2:  {cellWidth:7},   // POS
-      3:  {cellWidth:7},   // SOLKAFLAM
-      4:  {cellWidth:7},   // CO2
-      5:  {cellWidth:7},   // AGUA
-      6:  {cellWidth:7},   // OTRO
-      7:  {cellWidth:8},   // CAPACIDAD
-      8:  {cellWidth:7},   // PINTURA
-      9:  {cellWidth:8},   // MANIJA DE TRANSPORTE
-      10: {cellWidth:8},   // MANGUERA
-      11: {cellWidth:7},   // PRESION
-      12: {cellWidth:9},   // MANOMETRO
-      13: {cellWidth:8},   // BOQUILLA
-      14: {cellWidth:8},   // CORNETA
-      15: {cellWidth:8},   // PASADOR
-      16: {cellWidth:10},  // SEÑALIZACION
-      17: {cellWidth:11, fontSize:5.2},  // # PLACA
-      18: {cellWidth:11, fontSize:5.2},  // FECHA ULT TEST
-      19: {cellWidth:10, fontSize:5.2},  // HOMOLOG
-      20: {cellWidth:'auto'}, // OBSERV
-      21: {cellWidth:16},  // FIRMA
-    },
-
-    didDrawCell(data) {
-      // Only act on header row 2 (rowIndex 1) for vertical columns
-      if (data.section !== 'head') return
-
-      const ci = data.column.index
-
-      // CAPACIDAD is rowSpan:2 starting at row 0 — handle separately
-      if (data.row.index === 0 && ci === 7) {
-        const { x, y, width, height } = data.cell
-        doc.setFillColor(...WH)
-        doc.rect(x+0.1, y+0.1, width-0.2, height-0.2, 'F')
-        doc.setFont(F_HEAD,'bold')
-        doc.setFontSize(6)
-        doc.setTextColor(...BK)
-        doc.text('CAPACIDAD', x+width/2, y+height-2, {angle:90, align:'left'})
-        return
-      }
-
-      if (data.row.index !== 1) return
-
-      const label = VERTICAL_COLS[ci]
-      if (!label) return
-
-      const { x, y, width, height } = data.cell
-
-      // Paint white to erase any autotable text
-      doc.setFillColor(...WH)
-      doc.rect(x+0.1, y+0.1, width-0.2, height-0.2, 'F')
-
-      // Draw vertical text — rotated 90° (bottom to top, reading upward)
-      doc.setFont(F_HEAD,'bold')
-      doc.setFontSize(6)
-      doc.setTextColor(...BK)
-
-      const textX = x + width/2     // center horizontally
-      const textY = y + height - 2  // start near bottom
-
-      if (Array.isArray(label)) {
-        // Multi-line vertical text reading bottom to top
-        // angle:90 draws text going upward from textY
-        // Line 0 = first word (bottom), Line 1 = second word (above it)
-        const lineGap = 11.5
-        doc.text(label[0], textX, textY,           {angle:90, align:'left'})
-        doc.text(label[1], textX, textY - lineGap, {angle:90, align:'left'})
-      } else {
-        doc.text(label, textX, textY, {angle:90, align:'left'})
-      }
-    },
-
-    didDrawPage() {
-      // Repeat institutional header on every page
-      drawPageHeader(doc, inspection, branding, W, LG, MG, BK, DG)
-    },
-
+    columnStyles,
     didParseCell(data) {
-      if (data.section!=='body') return
-      if (data.column.index>=2&&data.column.index<=6&&data.cell.raw==='X') {
-        data.cell.styles.fontStyle='bold'
-      }
+      if (data.column.index >= 8 && data.column.index <= 16) data.cell.styles.fontSize = 6
+      if (data.column.index >= 2 && data.column.index <= 6 && data.cell.raw === 'X') data.cell.styles.fontStyle = 'bold'
     },
-
-    alternateRowStyles: {fillColor:CARD},
-    rowPageBreak:'avoid',
+    didDrawPage() {
+      drawPageHeader(doc, branding)
+      drawTableHeader(doc, sig.column)
+    },
+    rowPageBreak: 'avoid',
   })
 
-  const finalY = doc.lastAutoTable.finalY
+  // ── Bloque de firmas: "Fecha" + tres líneas, tras dos renglones en blanco ──
+  let y = doc.lastAutoTable.finalY + 2 * LINE + 3.5
+  if (y - 3.5 + LINE * 7 > BODY_BOTTOM) {            // no cabe: va en una página nueva
+    doc.addPage()
+    drawPageHeader(doc, branding)
+    y = BODY_TOP + 2 * LINE + 3.5
+  }
+  doc.setTextColor(...BLACK)
+  signatureLine(doc, 'Fecha', y, { tab: true, count: 29 }, formatDate(inspection.date))
+  signatureLine(doc, sig.inspector, y + 2 * LINE, { tab: false, count: 61 }, inspection.inspectorName)
+  signatureLine(doc, sig.responsable, y + 4 * LINE, { tab: true, count: 61 })
+  signatureLine(doc, sig.supervisor, y + 6 * LINE, { tab: true, count: 61 })
 
-  // ── SIGNATURES — last page only, compact, same font as table body ──
-  const sigY = Math.min(finalY+6, H-30)
-  doc.setFont(F_BODY,'normal'); doc.setFontSize(6)
-  doc.setTextColor(...BK); doc.setDrawColor(...BK); doc.setLineWidth(0.25)
-
-  ;[
-    {label:'Fecha',              value: inspection.date},
-    {label:sig.inspector, value: inspection.inspectorName},
-    {label:sig.responsable, value: ''},
-    {label:sig.supervisor, value: ''},
-  ].forEach((s,i) => {
-    const y = sigY + i*7
-    doc.setFont(F_BODY,'bold'); doc.setFontSize(6)
-    doc.text(s.label, 8, y)
-    const lw = doc.getStringUnitWidth(s.label)*6*0.352+2
-    doc.setFont(F_BODY,'normal')
-    doc.line(8+lw, y+0.8, 110, y+0.8)
-    if (s.value) { doc.text(s.value, 8+lw+1, y-0.2) }
-  })
-
-  // Footer
-  doc.setFontSize(5); doc.setTextColor(...MG); doc.setFont(F_BODY,'normal')
-  doc.text(`REVIX · Sistema de Inspeccion de Extintores · ${new Date().toLocaleString('es-CO')}`, W/2, H-6, {align:'center'})
+  // ── Pie: "Página: X de Y" abajo a la derecha, en todas las páginas ──
+  const total = doc.getNumberOfPages()
+  for (let p = 1; p <= total; p++) {
+    doc.setPage(p)
+    doc.setFontSize(8); doc.setTextColor(...BLACK)
+    const right = PAGE_W - MARGIN
+    const parts = [['Página:', true], [' ', false], [String(p), true], [' de ', false], [String(total), true]]
+    let x = right
+    for (const [t, b] of [...parts].reverse()) {
+      doc.setFont('helvetica', b ? 'bold' : 'normal')
+      x -= doc.getTextWidth(t)
+      doc.text(t, x, FOOTER_BASELINE)
+    }
+  }
 
   return doc
 }
