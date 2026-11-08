@@ -16,6 +16,7 @@ import SiteSelect from '../components/SiteSelect'
 import { EXTINGUISHER_TYPES, defaultHydroYears } from '../utils/extinguisherTypes'
 import { toOptionState, fromOptionState, zoneModel, zoneValue, OTHER } from '../utils/otherOption'
 import jsPDF from 'jspdf'
+import { formatDate } from '../utils/formatDate'
 
 const TYPES = EXTINGUISHER_TYPES
 
@@ -229,7 +230,7 @@ export default function ExtinguisherDetail() {
 
   return (
     <div className="min-h-dvh bg-paper pb-16">
-      <TopBar title="Detalle de Extintor" back/>
+      <TopBar title="Detalle del extintor" back/>
 
       {/* Tarjeta del extintor */}
       <div className="px-4 pt-4 pb-3">
@@ -360,17 +361,12 @@ export default function ExtinguisherDetail() {
             <>
               <div className="border-t border-rule">
                 {[
-                  { l:'Serial', v: ext.serial },
                   ...(sites.length>1 ? [{ l:'Sede', v: sites.find(s=>s.id===ext.siteId)?.name || '—' }] : []),
-                  { l:'Zona', v: ext.zone },
-                  { l:'Ubicación exacta', v: ext.exactLocation },
-                  { l:'Tipo', v: ext.type },
-                  { l:'Capacidad', v: `${ext.capacity} ${ext.capacityUnit}` },
-                  { l:'Fecha vencimiento', v: ext.expiryDate || '—' },
-                  { l:'Última recarga', v: ext.lastRecharge || '—' },
+                  { l:'Fecha vencimiento', v: formatDate(ext.expiryDate) || '—' },
+                  { l:'Última recarga', v: formatDate(ext.lastRecharge) || '—' },
                   { l:'# Placa inventario', v: ext.placa || '—' },
-                  { l:'Último test hidrostático', v: ext.lastHydroTest || '—' },
-                  { l:'Intervalo hidrostático', v: `${hydroIntervalYears(ext)} años${hydroExpiryDate(ext) ? ' · vence ' + hydroExpiryDate(ext) : ''}` },
+                  { l:'Último test hidrostático', v: formatDate(ext.lastHydroTest) || '—' },
+                  { l:'Intervalo hidrostático', v: `${hydroIntervalYears(ext)} años${hydroExpiryDate(ext) ? ' · vence ' + formatDate(hydroExpiryDate(ext)) : ''}` },
                   { l:'Homolograma', v: ext.homolograma ? ext.homolograma.replace('_',' ').toUpperCase() : '—' },
                   { l:'Registrado por', v: ext.createdBy || '—' },
                 ].map(row => (
@@ -387,7 +383,7 @@ export default function ExtinguisherDetail() {
               )}
               {!readOnly && (
                 <ActionButton variant="danger" icon="trash" onClick={() => { setShowDeleteModal(true); setDeleteConfirm('') }} className="mt-2">
-                  Dar de baja / Eliminar extintor
+                  Dar de baja o eliminar extintor
                 </ActionButton>
               )}
             </>
@@ -440,7 +436,7 @@ export default function ExtinguisherDetail() {
               <div key={i} className="bg-card border-b border-rule px-4 py-3">
                 <div className="flex items-start justify-between gap-3 mb-2">
                   <div>
-                    <p className="num font-bold text-[20px] leading-tight">{h.date}</p>
+                    <p className="num font-bold text-[20px] leading-tight">{formatDate(h.date)}</p>
                     <p className="text-[14px] text-ink-2">{h.inspectorName}</p>
                   </div>
                   <StatusPlate status={h.item.result==='ok' ? 'ok' : 'nov'} label={h.item.result==='ok' ? 'OK' : 'NOV'} />

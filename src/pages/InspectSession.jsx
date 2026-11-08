@@ -15,6 +15,7 @@ import { loadOrgBranding } from '../utils/branding'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
 import { ActionButton, DateField, GaugeIllustration, HoseIllustration, Icon, Logo, Num, PlatePicture, ProgressBoxes, Sheet, StatusPlate, labelCls, textareaCls } from '../components/ui'
+import { formatDate } from '../utils/formatDate'
 
 const CHECKS = [
   { key:'pressure', label:'Manómetro en zona verde' },
@@ -43,6 +44,16 @@ export default function InspectSession() {
   const lockRef = useRef(false)
 
   const [phase, setPhase] = useState('start')
+  const [compactHead, setCompactHead] = useState(false)
+
+  // Encabezado del checklist: se compacta al bajar y se expande al volver arriba (histéresis para evitar saltos).
+  useEffect(() => {
+    if (phase !== 'checklist') return
+    const onScroll = () => setCompactHead(c => (c ? window.scrollY > 40 : window.scrollY > 140))
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => { window.removeEventListener('scroll', onScroll); setCompactHead(false) }
+  }, [phase])
   const [sessionDate, setSessionDate] = useState(new Date().toISOString().split('T')[0])
   const [startTime] = useState(new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'}))
   const [rawExt, setRawExt] = useState([])
@@ -262,7 +273,7 @@ export default function InspectSession() {
   // START
   if (phase==='start') return (
     <div className="min-h-dvh bg-paper pb-16">
-      <TopBar title="Nueva Inspección" back/>
+      <TopBar title="Nueva inspección" back/>
       <div className="px-4 py-5 space-y-4">
         <div>
           <p className="text-[15px] text-ink-2">Inspector</p>
@@ -448,7 +459,14 @@ export default function InspectSession() {
   // CHECKLIST
   if (phase==='checklist') return (
     <div className="min-h-dvh bg-paper flex flex-col pb-40">
-      {/* Encabezado del flujo: logotipo | ID. EQUIPO + serial */}
+      {/* Encabezado del flujo: al hacer scroll se compacta a una línea (serial + casillas) */}
+      {compactHead ? (
+        <div className="sticky z-10 bg-paper border-b-2 border-ink px-4 py-2 flex items-center gap-3" style={{ top: 'var(--support-offset, 0px)' }}>
+          <p className="font-cond-x font-extrabold text-[22px] leading-none tabular-nums shrink-0 max-w-[40%] truncate">{currentExt?.serial}</p>
+          <ProgressBoxes small results={itemResults} className="flex-1 min-w-0" />
+          <span className="num text-[14px] font-bold shrink-0">{doneCount}/9</span>
+        </div>
+      ) : (
       <div className="sticky z-10 bg-paper border-b-2 border-ink px-4 pt-3 pb-3" style={{ top: 'var(--support-offset, 0px)' }}>
         <div className="flex items-center gap-3.5">
           <Logo size="sm" />
@@ -472,6 +490,7 @@ export default function InspectSession() {
         <ProgressBoxes results={itemResults} className="mt-2" />
         <p className="text-[14px] text-ink-2 mt-1"><Num>{`${doneCount}/9`}</Num> ítems completados</p>
       </div>
+      )}
 
       <div className="flex-1 pt-4">
         <div className="px-4 space-y-3">
@@ -488,18 +507,8 @@ export default function InspectSession() {
           <div className="bg-card border-2 border-ink rounded-md px-4 py-3 grid grid-cols-3 gap-2 text-center">
             <div><p className="text-[14px] text-ink-2">Tipo</p><p className="font-cond font-bold text-[18px] leading-tight">{currentExt?.type?.split(' ')[0]}</p></div>
             <div><p className="text-[14px] text-ink-2">Capacidad</p><p className="font-cond font-bold text-[18px] leading-tight tabular-nums">{currentExt?.capacity} {currentExt?.capacityUnit}</p></div>
-            <div><p className="text-[14px] text-ink-2">Vence</p><p className={`font-cond font-bold text-[18px] leading-tight tabular-nums ${currentExt?.expiryDate&&(new Date(currentExt.expiryDate)-new Date())<0?'text-red':''}`}>{currentExt?.expiryDate||'--'}</p></div>
+            <div><p className="text-[14px] text-ink-2">Vence</p><p className={`font-cond font-bold text-[18px] leading-tight tabular-nums ${currentExt?.expiryDate&&(new Date(currentExt.expiryDate)-new Date())<0?'text-red':''}`}>{currentExt?.expiryDate?formatDate(currentExt.expiryDate):'--'}</p></div>
           </div>
-
-          {/* Todo OK */}
-          <ActionButton variant="secondary" icon="check" className="!border-green !text-green"
-            onClick={() => {
-              const allOk = {}
-              CHECKS.forEach(c => { allOk[c.key] = true })
-              setChecks(allOk)
-            }}>
-            Marcar todo como OK
-          </ActionButton>
         </div>
 
         <ol className="list-none mt-4 border-t-2 border-ink">
@@ -531,6 +540,18 @@ export default function InspectSession() {
             )
           })}
         </ol>
+
+        {/* Todo OK: acción secundaria, después del último ítem */}
+        <div className="px-4 pt-2 flex justify-center">
+          <ActionButton variant="text" icon="check" block={false} className="!text-[16px] !min-h-12"
+            onClick={() => {
+              const allOk = {}
+              CHECKS.forEach(c => { allOk[c.key] = true })
+              setChecks(allOk)
+            }}>
+            Marcar todo como OK
+          </ActionButton>
+        </div>
 
         <div className="px-4 pt-4 space-y-4">
           <div className="bg-card border-2 border-ink rounded-md p-4">

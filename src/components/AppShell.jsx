@@ -24,10 +24,11 @@ export function TopBar({ title, back, right }) {
 
 export function AppFooter() {
   const online = useOnlineStatus()
+  if (online) return null   // "En línea" no se muestra: solo se avisa cuando falta la conexión
   return (
     <div className="fixed bottom-0 inset-x-0 z-10 bg-card border-t-2 border-ink px-4 min-h-10 flex items-center gap-2 text-[14px] font-bold" role="status">
-      <span aria-hidden="true" className={`size-2.5 ${online ? 'bg-green' : 'bg-red'}`} />
-      {online ? 'En línea' : 'Sin conexión'}
+      <span aria-hidden="true" className="size-2.5 bg-red" />
+      Sin conexión
     </div>
   )
 }

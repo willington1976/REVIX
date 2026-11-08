@@ -6,17 +6,17 @@ import { extinguishersCol, reportsCol, orgsCol } from '../lib/paths'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
 import AlertsBanner from '../components/AlertsBanner'
 import { useNotifications } from '../hooks/useNotifications'
-import { ActionButton, BottomNav, Icon, Num, PlatePicture, Sheet, SiteSelector, labelCls } from '../components/ui'
+import { ActionButton, BottomNav, Icon, Num, PlatePicture, SiteSelector, labelCls } from '../components/ui'
+import { formatDate } from '../utils/formatDate'
 
 const ROLE_LABEL = { superadmin:'Super Admin', admin:'Administrador', inspector:'Inspector' }
 
 export default function Dashboard() {
-  const { user, profile, orgId, orgName, isSuperAdmin, readOnly, setSupportOrgId, logout } = useAuth()
+  const { user, profile, orgId, orgName, isSuperAdmin, readOnly, setSupportOrgId } = useAuth()
   const navigate = useNavigate()
   const role = profile?.role || 'inspector'
   const [stats, setStats] = useState(null)
   const [loadingStats, setLoadingStats] = useState(true)
-  const [showLogout, setShowLogout] = useState(false)
   const [orgList, setOrgList] = useState([])
   const [pickOrg, setPickOrg] = useState('')
   const noOrg = isSuperAdmin && !orgId
@@ -69,47 +69,31 @@ export default function Dashboard() {
     { label:'Usuarios', sub:'Gestión de acceso', icon:'users', path:'/users' },
   ]
   const adminActions = noOrg ? orgActions : [
-    ...(readOnly ? [] : [{ label:'Nueva Inspección', sub:'Escanear extintores', icon:'scan', path:'/inspect', primary:true }]),
-    ...(readOnly ? [] : [{ label:'Registrar Extintor', sub:'Añadir equipo + QR', icon:'plus', path:'/extinguishers/new' }]),
-    { label:'Inventario', sub:`${stats?.total??'—'} equipos`, icon:'ext', path:'/extinguishers' },
-    { label:'Informes', sub:'Historial y PDFs', icon:'file', path:'/reports' },
+    ...(readOnly ? [] : [{ label:'Nueva inspección', sub:'Escanear extintores', icon:'scan', path:'/inspect', primary:true }]),
+    ...(readOnly ? [] : [{ label:'Registrar extintor', sub:'Añadir equipo + QR', icon:'plus', path:'/extinguishers/new' }]),
     ...(readOnly ? [] : [{ label:'Usuarios', sub:'Gestión de acceso', icon:'users', path:'/users' }]),
     ...(role==='admin' ? [{ label:'Organización y sedes', sub:'Datos, logo, sedes y zonas', icon:'building', path:'/sites' }] : []),
     ...(role==='superadmin'?[{ label:'Organizaciones', sub:'Crear y gestionar clientes', icon:'users', path:'/organizations' }]:[]),
   ]
 
   const inspectorActions = [
-    { label:'Nueva Inspección', sub:'Escanear extintores', icon:'scan', path:'/inspect', primary:true },
-    { label:'Mis Informes', sub:'Historial y PDFs', icon:'file', path:'/reports' },
-    { label:'Inventario', sub:'Ver extintores', icon:'ext', path:'/extinguishers' },
+    { label:'Nueva inspección', sub:'Escanear extintores', icon:'scan', path:'/inspect', primary:true },
   ]
 
   const actions = role==='inspector' ? inspectorActions : adminActions
   const mes = new Date().toLocaleDateString('es-CO',{month:'long',year:'numeric'})
 
   return (
-    <div className="min-h-dvh bg-paper pb-28">
+    <div className="min-h-dvh bg-paper pb-nav">
 
       {/* Encabezado */}
       <div className="px-4 pt-4 pb-3 flex items-start justify-between gap-3 border-b border-rule">
-        <button onClick={()=>navigate('/account')} className="text-left min-h-14 min-w-0">
+        <div className="min-w-0 py-1">
           <p className="font-cond-x font-extrabold text-[30px] leading-none break-words">{profile?.name}</p>
           <p className="text-[14px] text-ink-2 mt-1.5">
             {ROLE_LABEL[role]}, <span className="font-bold text-ink">{noOrg ? 'Plataforma' : orgName}</span>
           </p>
-          <span className="inline-flex items-center gap-0.5 text-[14px] font-bold underline underline-offset-4">
-            Mi cuenta<Icon name="right" size={18} />
-          </span>
-        </button>
-        <ActionButton variant="secondary" block={false} onClick={()=>setShowLogout(true)} className="!px-4 !text-[17px]">
-          Salir
-        </ActionButton>
-      </div>
-
-      {/* Estado de conexión */}
-      <div className="px-4 pt-2 flex items-center gap-2 text-[14px] font-bold" role="status">
-        <span aria-hidden="true" className={`size-2.5 ${online ? 'bg-green' : 'bg-red'}`} />
-        {online ? 'En línea' : 'Sin conexión'}
+        </div>
       </div>
 
       {/* Alertas de vencimiento */}
@@ -175,7 +159,7 @@ export default function Dashboard() {
               </div>
               {stats.ultima && (
                 <p className="mt-3 text-[14px] text-ink-2">
-                  Última: <Num>{stats.ultima}</Num>, {stats.inspector}
+                  Última: <Num>{formatDate(stats.ultima)}</Num>, {stats.inspector}
                 </p>
               )}
             </>
@@ -193,7 +177,7 @@ export default function Dashboard() {
             <p className="mt-1.5 text-center text-[14px] text-ink-2">{a.sub}</p>
           </div>
         ))}
-        <p className="px-4 pb-1 font-cond font-bold text-[20px] border-b-2 border-ink">Acciones</p>
+        {actions.some(a=>!a.primary) && <p className="px-4 pb-1 font-cond font-bold text-[20px] border-b-2 border-ink">Acciones</p>}
         {actions.filter(a=>!a.primary).map(a=>(
           <button key={a.path} onClick={()=>navigate(a.path)}
             className="w-full min-h-16 px-4 flex items-center gap-3.5 text-left bg-card border-b border-rule">
@@ -214,16 +198,6 @@ export default function Dashboard() {
           <Icon name="cloudoff" size={18} />
           Sin conexión — trabajando en modo local
         </div>
-      )}
-
-      {/* Confirmación de cierre de sesión */}
-      {showLogout && (
-        <Sheet onClose={()=>setShowLogout(false)} title="¿Cerrar sesión?" subtitle="Confirma que deseas salir de REVIX.">
-          <div className="grid grid-cols-2 gap-2.5 px-4 pt-2">
-            <ActionButton variant="secondary" onClick={()=>setShowLogout(false)}>Cancelar</ActionButton>
-            <ActionButton variant="primary" onClick={logout}>Salir</ActionButton>
-          </div>
-        </Sheet>
       )}
 
       <BottomNav />

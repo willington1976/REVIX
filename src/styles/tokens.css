@@ -47,6 +47,9 @@
   background-position: -1px -1px;
 }
 
+/* Espacio inferior de las páginas con BottomNav: su altura (60 px + borde de 2 px) + zona segura + aire */
+@utility pb-nav { padding-bottom: calc(62px + env(safe-area-inset-bottom) + 24px); }
+
 @layer base {
   html { -webkit-text-size-adjust: 100%; }
   body {

@@ -108,7 +108,7 @@ export default function ExtinguisherForm() {
 
   return (
     <div className="min-h-dvh bg-paper pb-20">
-      <TopBar title="Registrar Extintor" back/>
+      <TopBar title="Registrar extintor" back/>
       <div className="px-4 py-5 flex flex-col gap-6">
 
         {/* Sección: Identificación */}

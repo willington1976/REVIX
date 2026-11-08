@@ -4,6 +4,7 @@ import { extinguishersCol } from '../lib/paths'
 import { alertChecks, LEVEL_LABEL } from '../utils/expiry'
 import { useAuth } from '../contexts/AuthContext'
 import { Icon, Num, PlatePicture, StatusPlate } from './ui'
+import { formatDate } from '../utils/formatDate'
 
 export default function AlertsBanner() {
   const { orgId } = useAuth()
@@ -100,7 +101,7 @@ export default function AlertsBanner() {
               <div className="min-w-0">
                 <p className="font-cond font-bold text-[20px] leading-tight tabular-nums">{a.serial}</p>
                 <p className="text-[14px] text-ink-2">{a.zone} · {a.type}</p>
-                <p className="text-[14px] text-ink-2">Vence: <Num>{a.date}</Num></p>
+                <p className="text-[14px] text-ink-2">Vence: <Num>{formatDate(a.date)}</Num></p>
               </div>
               <div className="shrink-0 flex flex-col items-end gap-1">
                 <StatusPlate status={LEVEL_PLATE[a.level]} label={LEVEL_LABEL[a.level]} />

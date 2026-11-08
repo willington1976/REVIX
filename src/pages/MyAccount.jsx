@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { updatePassword, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth'
 import { useAuth } from '../contexts/AuthContext'
 import { TopBar } from '../components/AppShell'
-import { ActionButton, BottomNav, Icon, Num, PlatePicture, inputCls, labelCls } from '../components/ui'
+import { ActionButton, BottomNav, Icon, Num, PlatePicture, Sheet, inputCls, labelCls } from '../components/ui'
 
 const ROLE_CFG = {
   superadmin:{label:'Super Admin'},
@@ -18,7 +18,7 @@ const EyeBtn = ({show,onToggle}) => (
 )
 
 export default function MyAccount() {
-  const { user, profile, orgName, isSuperAdmin } = useAuth()
+  const { user, profile, orgName, isSuperAdmin, logout } = useAuth()
   const cfg = ROLE_CFG[profile?.role] || ROLE_CFG.inspector
 
   const [cur, setCur] = useState('')
@@ -29,6 +29,7 @@ export default function MyAccount() {
   const [showConf, setShowConf] = useState(false)
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState(null)
+  const [showLogout, setShowLogout] = useState(false)
 
   const handleChange = async () => {
     setMsg(null)
@@ -48,8 +49,8 @@ export default function MyAccount() {
   }
 
   return (
-    <div className="min-h-dvh bg-paper pb-24">
-      <TopBar title="Mi cuenta" back/>
+    <div className="min-h-dvh bg-paper pb-nav">
+      <TopBar title="Mi cuenta"/>
       <div className="px-4 py-5 flex flex-col gap-6">
 
         {/* Perfil */}
@@ -116,7 +117,26 @@ export default function MyAccount() {
             </div>
           ))}
         </section>
+
+        {/* Sesión */}
+        <section>
+          <button type="button" onClick={()=>setShowLogout(true)}
+            className="flex w-[calc(100%+2rem)] -mx-4 min-h-16 items-center gap-3.5 text-left border-y-2 border-ink bg-card px-4">
+            <Icon name="logout" />
+            <span className="flex-1 font-bold text-[17px]">Cerrar sesión</span>
+            <Icon name="right" className="text-ink-2" />
+          </button>
+        </section>
       </div>
+
+      {showLogout && (
+        <Sheet onClose={()=>setShowLogout(false)} title="¿Cerrar sesión?" subtitle="Confirma que deseas salir de REVIX.">
+          <div className="grid grid-cols-2 gap-2.5 px-4 pt-2">
+            <ActionButton variant="secondary" onClick={()=>setShowLogout(false)}>Cancelar</ActionButton>
+            <ActionButton variant="primary" onClick={logout}>Salir</ActionButton>
+          </div>
+        </Sheet>
+      )}
       <BottomNav />
     </div>
   )

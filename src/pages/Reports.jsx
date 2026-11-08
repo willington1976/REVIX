@@ -9,6 +9,7 @@ import { generateInspectionPDF } from '../utils/generatePDF'
 import { loadOrgBranding } from '../utils/branding'
 import { TopBar } from '../components/AppShell'
 import { BottomNav, EmptyState, Icon, Num, PlatePicture } from '../components/ui'
+import { formatDate } from '../utils/formatDate'
 
 const MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
 
@@ -81,8 +82,8 @@ export default function Reports() {
   }
 
   return (
-    <div className="min-h-dvh bg-paper pb-24">
-      <TopBar title="Informes de Inspección" back/>
+    <div className="min-h-dvh bg-paper pb-nav">
+      <TopBar title="Informes de inspección"/>
       {sel.multiple && (
         <div className="px-4 pt-3">
           <SiteSelect sites={sel.sites} value={sel.siteId} onChange={sel.setSiteId} allowAll label=""/>
@@ -113,7 +114,7 @@ export default function Reports() {
                     {isCurrent && <span className="font-cond font-bold uppercase text-[13px] tracking-wide border-2 border-ink px-1.5 py-0.5">Actual</span>}
                   </span>
                   <span className="flex flex-col items-end text-[14px] gap-0.5">
-                    <span className="text-ink-2"><Num>{`${st.n} insp. · ${monthKeys.length} ${monthKeys.length===1?'mes':'meses'}`}</Num></span>
+                    <span className="text-ink-2"><Num>{`${st.n} ${st.n===1?'inspección':'inspecciones'} · ${monthKeys.length} ${monthKeys.length===1?'mes':'meses'}`}</Num></span>
                     <span className="flex items-center gap-3 font-bold">
                       <span className="inline-flex items-center gap-1"><PlatePicture status="ok" className="size-4" /><span className="num">{st.ok}</span></span>
                       {st.nov>0 && <span className="inline-flex items-center gap-1"><PlatePicture status="nov" className="size-4" /><span className="num">{st.nov}</span></span>}
@@ -133,7 +134,7 @@ export default function Reports() {
                         <div key={r.id} className="flex items-stretch bg-card border-b border-rule">
                           <button onClick={()=>handleOpen(r)} className="flex-1 min-w-0 text-left px-4 py-3 min-h-[88px]">
                             <span className="flex items-baseline gap-2 flex-wrap">
-                              <span className="num font-bold text-[20px]">{r.date}</span>
+                              <span className="num font-bold text-[20px]">{formatDate(r.date)}</span>
                               <span className="num text-[15px] text-ink-2">{r.startTime||'--'} → {r.endTime||'--'}</span>
                             </span>
                             <span className="block text-[15px] text-ink-2 truncate">{r.inspectorName}</span>
@@ -144,13 +145,13 @@ export default function Reports() {
                               <span className="num text-[14px] font-semibold">{cov}%</span>
                             </span>
                             <span className="flex flex-wrap items-center gap-x-4 gap-y-0.5 mt-1.5 text-[15px]">
-                              <span><span className="num font-bold">{r.totalInspected}</span> rev.</span>
+                              <span><span className="num font-bold">{r.totalInspected}</span> {r.totalInspected===1?'revisado':'revisados'}</span>
                               <span className="inline-flex items-center gap-1 font-bold"><PlatePicture status="ok" className="size-4" /><span className="num">{r.totalOk}</span></span>
                               {hasNov && <span className="inline-flex items-center gap-1 font-bold"><PlatePicture status="nov" className="size-4" /><span className="num">{r.totalNovedad}</span></span>}
-                              {hasOmit && <span className="text-ink-2"><span className="num font-bold">{r.totalOmitidos}</span> omit.</span>}
+                              {hasOmit && <span className="text-ink-2"><span className="num font-bold">{r.totalOmitidos}</span> {r.totalOmitidos===1?'omitido':'omitidos'}</span>}
                             </span>
                           </button>
-                          <button onClick={()=>handleOpen(r)} aria-label={`Descargar PDF del ${r.date}`}
+                          <button onClick={()=>handleOpen(r)} aria-label={`Descargar PDF del ${formatDate(r.date)}`}
                             className="w-14 shrink-0 flex items-center justify-center border-l border-rule text-ink">
                             <Icon name="download" />
                           </button>

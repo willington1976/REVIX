@@ -183,7 +183,7 @@ export default function UserManagement() {
   // ── MAIN LIST ─────────────────────────────────────────
   return (
     <div className="min-h-dvh bg-paper pb-20">
-      <TopBar title="Gestión de Usuarios"
+      <TopBar title="Gestión de usuarios"
         back
         right={
           <button onClick={()=>setShowForm(true)} aria-label="Nuevo usuario"

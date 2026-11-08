@@ -8,6 +8,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import { TopBar } from '../components/AppShell'
 import { BottomNav, EmptyState, Icon, Num, PlatePicture, StatusPlate, inputCls } from '../components/ui'
+import { formatDate } from '../utils/formatDate'
 
 // Estado de la fila: la placa solo aparece en las excepciones (por vencer y vencido).
 const LEVEL_PLATE = { vencido:'exp', critico:'due', advertencia:'due' }
@@ -55,8 +56,8 @@ export default function ExtinguisherList() {
   const warning = extinguishers.filter(e=>['critico','advertencia'].includes(statusBadge(e).level)).length
 
   return (
-    <div className="min-h-dvh bg-paper pb-24">
-      <TopBar title="Inventario de Extintores" back
+    <div className="min-h-dvh bg-paper pb-nav">
+      <TopBar title="Inventario de extintores"
         right={!isInspector && !readOnly && (
           <button onClick={()=>navigate('/extinguishers/new')} aria-label="Registrar extintor"
             className="size-14 shrink-0 flex items-center justify-center bg-red text-white rounded-md">
@@ -136,7 +137,7 @@ export default function ExtinguisherList() {
                     ? <StatusPlate status={badge.plate} label={badge.label} />
                     : badge.level==='none' && <span className="text-[14px] font-bold text-ink-2">{badge.label}</span>}
                   {badge.detail && <p className="text-[13px] font-bold"><Num>{badge.detail}</Num></p>}
-                  {ext.expiryDate && <p className="num text-[15px] font-semibold">{ext.expiryDate}</p>}
+                  {ext.expiryDate && <p className="num text-[15px] font-semibold">{formatDate(ext.expiryDate)}</p>}
                 </div>
               </Row>
             )
