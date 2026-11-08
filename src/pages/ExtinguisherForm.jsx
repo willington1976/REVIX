@@ -11,22 +11,10 @@ import { EXTINGUISHER_TYPES, defaultHydroYears } from '../utils/extinguisherType
 import { fromOptionState, zoneModel, zoneValue } from '../utils/otherOption'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
+import { ActionButton, DateField, Field, PlatePicture, Section, inputCls } from '../components/ui'
 import jsPDF from 'jspdf'
 
 const TYPES = EXTINGUISHER_TYPES
-
-const inp = {
-  width:'100%', background:'#111827', border:'1px solid rgba(255,255,255,0.12)',
-  color:'#F1F5F9', borderRadius:10, padding:'0 16px', fontSize:14,
-  minHeight:48, outline:'none', fontFamily:'Inter,sans-serif', boxSizing:'border-box'
-}
-const lbl = { fontSize:11, fontWeight:500, color:'#64748B', display:'block',
-               marginBottom:8, textTransform:'uppercase', letterSpacing:'0.08em' }
-const divider = { height:1, background:'rgba(255,255,255,0.04)', margin:'4px 0' }
-
-const Field = ({label, children}) => (
-  <div><label style={lbl}>{label}</label>{children}</div>
-)
 
 export default function ExtinguisherForm() {
   const { profile, orgId, orgName } = useAuth()
@@ -90,45 +78,28 @@ export default function ExtinguisherForm() {
   const qrValue = savedId ? encodeQRPayload(orgId, savedId) : ''
 
   if (savedId) return (
-    <div style={{minHeight:'100vh', background:'#111827', paddingBottom:80}}>
+    <div className="min-h-dvh bg-paper pb-20">
       <TopBar title="Extintor registrado" back/>
-      <div style={{padding:'20px 16px', display:'flex', flexDirection:'column', gap:16, alignItems:'center'}}>
-        <div style={{background:'#1E293B', border:'1px solid rgba(21,128,61,0.3)',
-                     borderRadius:16, padding:24, width:'100%', textAlign:'center'}}>
-          <div style={{display:'inline-flex', alignItems:'center', justifyContent:'center',
-                       width:40, height:40, borderRadius:10, background:'rgba(21,128,61,0.15)',
-                       marginBottom:12}}>
-            <svg width="20" height="20" fill="none" stroke="#4ADE80" strokeWidth="2.5" viewBox="0 0 24 24">
-              <polyline points="20 6 9 17 4 12"/>
-            </svg>
-          </div>
-          <p style={{fontSize:13, fontWeight:500, color:'#4ADE80', margin:'0 0 4px',
-                     textTransform:'uppercase', letterSpacing:'0.06em'}}>Registrado correctamente</p>
-          <p style={{fontFamily:'JetBrains Mono,monospace', fontSize:24, fontWeight:700,
-                     color:'#F1F5F9', margin:'8px 0 4px'}}>{form.serial}</p>
-          <p style={{fontSize:12, color:'#475569', margin:0}}>{orgName}{sel.site ? ` · ${sel.site.name}` : ''} · {form.zone}</p>
+      <div className="px-4 py-5 flex flex-col gap-4 items-center">
+        <div className="w-full text-center bg-card border-2 border-ink rounded-md p-5">
+          <span className="inline-flex"><PlatePicture status="ok" className="size-10" /></span>
+          <p className="font-bold text-[16px] text-green mt-2">Registrado correctamente</p>
+          <p className="font-cond-x font-black text-[44px] leading-none tabular-nums mt-1 break-words">{form.serial}</p>
+          <p className="text-[15px] text-ink-2 mt-1.5">{orgName}{sel.site ? ` · ${sel.site.name}` : ''} · {form.zone}</p>
         </div>
 
         {/* QR */}
-        <div style={{background:'white', padding:16, borderRadius:16}}>
+        <div className="bg-white p-4 border-2 border-ink">
           <div ref={qrRef}><QRCode value={qrValue} size={200} level="H"/></div>
         </div>
-        <p style={{fontSize:11, color:'#334155', fontFamily:'JetBrains Mono,monospace',
-                   textAlign:'center', margin:0}}>
-          Imprime y pega este QR en el extintor físico
-        </p>
+        <p className="text-[15px] text-ink-2 text-center">Imprime y pega este QR en el extintor físico</p>
 
-        <div style={{width:'100%', display:'flex', flexDirection:'column', gap:8}}>
-          <button onClick={downloadQR}
-            style={{minHeight:52, borderRadius:10, border:'none', background:'#1D6FE8',
-                    color:'white', fontWeight:600, fontSize:14, cursor:'pointer', fontFamily:'Inter,sans-serif'}}>
-            Descargar QR (PDF)
-          </button>
-          <button onClick={()=>{ setSavedId(null); setForm({serial:'',placa:'',zone:'',exactLocation:'',type:'',capacity:'',capacityUnit:'kg',expiryDate:'',lastRecharge:'',lastHydroTest:'',hydroIntervalYears:'',homolograma:''}); setCustomType('') }}
-            style={{minHeight:48, borderRadius:10, border:'1px solid rgba(255,255,255,0.12)',
-                    background:'transparent', color:'#94A3B8', fontSize:14, cursor:'pointer', fontFamily:'Inter,sans-serif'}}>
-            + Registrar otro extintor
-          </button>
+        <div className="w-full flex flex-col gap-2.5">
+          <ActionButton variant="primary" size="lg" icon="download" onClick={downloadQR}>Descargar QR (PDF)</ActionButton>
+          <ActionButton variant="secondary" icon="plus"
+            onClick={()=>{ setSavedId(null); setForm({serial:'',placa:'',zone:'',exactLocation:'',type:'',capacity:'',capacityUnit:'kg',expiryDate:'',lastRecharge:'',lastHydroTest:'',hydroIntervalYears:'',homolograma:''}); setCustomType('') }}>
+            Registrar otro extintor
+          </ActionButton>
         </div>
       </div>
       <AppFooter/>
@@ -136,26 +107,22 @@ export default function ExtinguisherForm() {
   )
 
   return (
-    <div style={{minHeight:'100vh', background:'#111827', paddingBottom:80}}>
+    <div className="min-h-dvh bg-paper pb-20">
       <TopBar title="Registrar Extintor" back/>
-      <div style={{padding:'20px 16px', display:'flex', flexDirection:'column', gap:16}}>
+      <div className="px-4 py-5 flex flex-col gap-6">
 
-        {/* Section: Identificación */}
-        <div style={{background:'#1E293B', border:'1px solid rgba(255,255,255,0.10)', borderRadius:12, padding:16, display:'flex', flexDirection:'column', gap:14}}>
-          <p style={{fontSize:11, fontWeight:600, color:'#334155', textTransform:'uppercase',
-                     letterSpacing:'0.1em', margin:0}}>Identificación</p>
-          <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:12}}>
+        {/* Sección: Identificación */}
+        <Section title="Identificación">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5">
             <Field label="Serial *">
-              <input value={form.serial} onChange={e=>set('serial',e.target.value)}
-                placeholder="EXT-001" style={inp}/>
+              <input value={form.serial} onChange={e=>set('serial',e.target.value)} placeholder="EXT-001" className={`${inputCls} num`}/>
             </Field>
             <Field label="# Placa inventario">
-              <input value={form.placa} onChange={e=>set('placa',e.target.value)}
-                placeholder="PLACA-001" style={inp}/>
+              <input value={form.placa} onChange={e=>set('placa',e.target.value)} placeholder="PLACA-001" className={`${inputCls} num`}/>
             </Field>
           </div>
           <Field label="Tipo *">
-            <select value={form.type} onChange={e=>setForm(p=>({...p,type:e.target.value,hydroIntervalYears:defaultHydroYears(e.target.value)}))} style={{...inp,cursor:'pointer'}}>
+            <select value={form.type} onChange={e=>setForm(p=>({...p,type:e.target.value,hydroIntervalYears:defaultHydroYears(e.target.value)}))} className={inputCls}>
               <option value="">Selecciona tipo</option>
               {TYPES.map(t=><option key={t} value={t}>{t}</option>)}
             </select>
@@ -163,38 +130,35 @@ export default function ExtinguisherForm() {
           {form.type==='Otro' && (
             <Field label="Especifica el tipo">
               <input value={customType} onChange={e=>setCustomType(e.target.value)}
-                placeholder="Ej: Halón 1301, Agua nebulizada..." style={inp}/>
+                placeholder="Ej: Halón 1301, Agua nebulizada..." className={inputCls}/>
             </Field>
           )}
-          <div style={{display:'grid', gridTemplateColumns:'1fr 100px', gap:12}}>
+          <div className="grid grid-cols-[1fr_7rem] gap-3.5">
             <Field label="Capacidad *">
-              <input type="number" value={form.capacity} onChange={e=>set('capacity',e.target.value)}
-                placeholder="5" style={inp}/>
+              <input type="number" value={form.capacity} onChange={e=>set('capacity',e.target.value)} placeholder="5" className={`${inputCls} num`}/>
             </Field>
             <Field label="Unidad">
-              <select value={form.capacityUnit} onChange={e=>set('capacityUnit',e.target.value)} style={{...inp,cursor:'pointer'}}>
+              <select value={form.capacityUnit} onChange={e=>set('capacityUnit',e.target.value)} className={inputCls}>
                 <option value="kg">kg</option>
                 <option value="lb">lb</option>
                 <option value="L">L</option>
               </select>
             </Field>
           </div>
-        </div>
+        </Section>
 
-        {/* Section: Ubicación */}
-        <div style={{background:'#1E293B', border:'1px solid rgba(255,255,255,0.10)', borderRadius:12, padding:16, display:'flex', flexDirection:'column', gap:14}}>
-          <p style={{fontSize:11, fontWeight:600, color:'#334155', textTransform:'uppercase',
-                     letterSpacing:'0.1em', margin:0}}>Ubicación</p>
+        {/* Sección: Ubicación */}
+        <Section title="Ubicación">
           <SiteSelect sites={sel.sites} value={sel.siteId} onChange={sel.setSiteId} label="Sede *"/>
           {zm.freeOnly ? (
             <Field label="Zona *">
               <input value={form.zone} onChange={e=>set('zone',e.target.value)}
-                placeholder="Ej: Bodega norte, Sala técnica..." style={inp}/>
+                placeholder="Ej: Bodega norte, Sala técnica..." className={inputCls}/>
             </Field>
           ) : (
             <>
               <Field label="Zona *">
-                <select value={zm.choice} onChange={e=>set('zone', zoneValue(zm,{choice:e.target.value}))} style={{...inp,cursor:'pointer'}}>
+                <select value={zm.choice} onChange={e=>set('zone', zoneValue(zm,{choice:e.target.value}))} className={inputCls}>
                   <option value="">Selecciona zona</option>
                   {zm.options.map(z=><option key={z} value={z}>{z}</option>)}
                 </select>
@@ -202,39 +166,31 @@ export default function ExtinguisherForm() {
               {zm.choice==='Otro' && (
                 <Field label="Especifica la zona">
                   <input value={zm.custom} onChange={e=>set('zone', zoneValue(zm,{custom:e.target.value}))}
-                    placeholder="Ej: Bodega norte, Sala técnica..." style={inp}/>
+                    placeholder="Ej: Bodega norte, Sala técnica..." className={inputCls}/>
                 </Field>
               )}
             </>
           )}
           <Field label="Ubicación exacta *">
             <input value={form.exactLocation} onChange={e=>set('exactLocation',e.target.value)}
-              placeholder="Frente a puerta 3, columna izquierda" style={inp}/>
+              placeholder="Frente a puerta 3, columna izquierda" className={inputCls}/>
           </Field>
-        </div>
+        </Section>
 
-        {/* Section: Fechas */}
-        <div style={{background:'#1E293B', border:'1px solid rgba(255,255,255,0.10)', borderRadius:12, padding:16, display:'flex', flexDirection:'column', gap:14}}>
-          <p style={{fontSize:11, fontWeight:600, color:'#334155', textTransform:'uppercase',
-                     letterSpacing:'0.1em', margin:0}}>Fechas y certificaciones</p>
-          <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:12}}>
-            <Field label="Vencimiento agente">
-              <input type="date" value={form.expiryDate} onChange={e=>set('expiryDate',e.target.value)} style={inp}/>
-            </Field>
-            <Field label="Última recarga">
-              <input type="date" value={form.lastRecharge} onChange={e=>set('lastRecharge',e.target.value)} style={inp}/>
-            </Field>
-            <Field label="Último test hidrostático">
-              <input type="date" value={form.lastHydroTest} onChange={e=>set('lastHydroTest',e.target.value)} style={inp}/>
-            </Field>
+        {/* Sección: Fechas */}
+        <Section title="Fechas y certificaciones">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5">
+            <DateField label="Vencimiento agente" value={form.expiryDate} onChange={e=>set('expiryDate',e.target.value)}/>
+            <DateField label="Última recarga" value={form.lastRecharge} onChange={e=>set('lastRecharge',e.target.value)}/>
+            <DateField label="Último test hidrostático" value={form.lastHydroTest} onChange={e=>set('lastHydroTest',e.target.value)}/>
             <Field label="Intervalo hidrostático (años)">
               <input type="number" min="1" value={form.hydroIntervalYears}
                 onChange={e=>set('hydroIntervalYears',e.target.value)}
-                placeholder={String(defaultHydroYears(form.type))} style={inp}/>
-              <p style={{fontSize:11, color:'#475569', margin:'6px 0 0'}}>5 años si es de cartucho o cilindro de acero inoxidable</p>
+                placeholder={String(defaultHydroYears(form.type))} className={`${inputCls} num`}/>
+              <p className="text-[14px] text-ink-2 mt-1.5">5 años si es de cartucho o cilindro de acero inoxidable</p>
             </Field>
             <Field label="Homolograma">
-              <select value={form.homolograma} onChange={e=>set('homolograma',e.target.value)} style={{...inp,cursor:'pointer'}}>
+              <select value={form.homolograma} onChange={e=>set('homolograma',e.target.value)} className={inputCls}>
                 <option value="">Selecciona</option>
                 <option value="vigente">Vigente</option>
                 <option value="vencido">Vencido</option>
@@ -242,14 +198,11 @@ export default function ExtinguisherForm() {
               </select>
             </Field>
           </div>
-        </div>
+        </Section>
 
-        <button onClick={handleSave} disabled={saving}
-          style={{minHeight:52, borderRadius:10, border:'none', background:'#15803D',
-                  color:'white', fontWeight:600, fontSize:15, cursor:'pointer',
-                  opacity:saving?0.7:1, fontFamily:'Inter,sans-serif'}}>
+        <ActionButton variant="primary" size="lg" icon="check" onClick={handleSave} disabled={saving}>
           {saving ? 'Guardando...' : 'Guardar y generar QR'}
-        </button>
+        </ActionButton>
       </div>
       <AppFooter/>
     </div>
