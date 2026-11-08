@@ -3,6 +3,7 @@ import { getDocs } from 'firebase/firestore'
 import { extinguishersCol } from '../lib/paths'
 import { alertChecks, LEVEL_LABEL } from '../utils/expiry'
 import { useAuth } from '../contexts/AuthContext'
+import { Icon, Num, PlatePicture, StatusPlate } from './ui'
 
 export default function AlertsBanner() {
   const { orgId } = useAuth()
@@ -62,25 +63,19 @@ export default function AlertsBanner() {
   const criticos     = alerts.filter(a => a.level === 'critico').length
   const advertencias = alerts.filter(a => a.level === 'advertencia').length
 
-  const bannerColor = vencidos > 0 ? '#DC2626' : criticos > 0 ? '#D97706' : '#2563EB'
-  const bannerBg    = vencidos > 0 ? '#450A0A' : criticos > 0 ? '#1C1A07' : '#0F1E3D'
-
-  const LEVEL_COLOR = { vencido:'#DC2626', critico:'#D97706', advertencia:'#2563EB' }
-  const levelLabel = (level) => ({ text: LEVEL_LABEL[level], color: LEVEL_COLOR[level] })
+  const LEVEL_PLATE = { vencido:'exp', critico:'due', advertencia:'due' }
+  const headStatus = vencidos > 0 ? 'exp' : 'due'
 
   return (
-    <div className="mx-4 mb-3 rounded-xl overflow-hidden border"
-         style={{background:bannerBg, borderColor:bannerColor+'44'}}>
+    <div className={`mb-3 bg-card border-2 rounded-md overflow-hidden ${vencidos > 0 ? 'border-red' : 'border-ink'}`}>
 
-      {/* Header */}
-      <button onClick={() => setExpanded(p=>!p)}
-        className="w-full px-4 py-3 flex items-center justify-between text-left">
-        <div className="flex items-center gap-2">
-          <span className="text-lg">
-            {vencidos > 0 ? '🔴' : criticos > 0 ? '🟠' : '🟡'}
-          </span>
-          <div>
-            <p className="font-mono text-xs font-bold" style={{color:bannerColor}}>
+      {/* Encabezado */}
+      <button onClick={() => setExpanded(p=>!p)} aria-expanded={expanded}
+        className="w-full min-h-16 px-3.5 py-2.5 flex items-center justify-between gap-3 text-left">
+        <div className="flex items-center gap-3 min-w-0">
+          <PlatePicture status={headStatus} className="size-9" />
+          <div className="min-w-0">
+            <p className="font-cond font-bold text-[17px] leading-tight uppercase tracking-wide">
               {vencidos > 0
                 ? `${vencidos} EXTINTOR${vencidos>1?'ES':''} VENCIDO${vencidos>1?'S':''}`
                 : criticos > 0
@@ -88,48 +83,34 @@ export default function AlertsBanner() {
                 : `${advertencias} EXTINTOR${advertencias>1?'ES':''} PRÓXIMOS A VENCER`
               }
             </p>
-            <p className="font-mono text-[10px] text-slate-500 mt-0.5">
-              {orgId} · Toca para ver detalles
-            </p>
+            <p className="text-[14px] text-ink-2">{orgId} · Toca para ver detalles</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="font-mono text-lg font-bold" style={{color:bannerColor}}>
-            {alerts.length}
-          </span>
-          <svg width="16" height="16" fill="none" stroke={bannerColor} strokeWidth="2" viewBox="0 0 24 24"
-               style={{transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)', transition:'0.2s'}}>
-            <path d="M6 9l6 6 6-6"/>
-          </svg>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="font-cond-x font-extrabold text-[32px] leading-none tabular-nums">{alerts.length}</span>
+          <Icon name="down" className={`transition-transform ${expanded ? 'rotate-180' : ''}`} />
         </div>
       </button>
 
-      {/* Detail list */}
+      {/* Detalle */}
       {expanded && (
-        <div className="px-4 pb-3 space-y-2 border-t border-white/5">
-          {alerts.map((a, i) => {
-            const lbl = levelLabel(a.level)
-            return (
-              <div key={i} className="flex items-center justify-between py-2 border-b border-white/5 last:border-0">
-                <div>
-                  <p className="font-mono text-xs font-bold text-white">{a.serial}</p>
-                  <p className="font-mono text-[10px] text-slate-500">{a.zone} · {a.type}</p>
-                  <p className="font-mono text-[10px] text-slate-600">Vence: {a.date}</p>
-                </div>
-                <div className="text-right">
-                  <span className="font-mono text-[10px] font-bold px-2 py-1 rounded"
-                        style={{background:lbl.color+'22', color:lbl.color}}>
-                    {lbl.text}
-                  </span>
-                  <p className="font-mono text-[10px] text-slate-600 mt-1">
-                    {a.daysLeft < 0 ? `${Math.abs(a.daysLeft)} días vencido` : `${a.daysLeft} días`}
-                  </p>
-                </div>
+        <div className="border-t-2 border-ink">
+          {alerts.map((a, i) => (
+            <div key={i} className="flex items-center justify-between gap-3 px-3.5 py-2.5 border-b border-rule">
+              <div className="min-w-0">
+                <p className="font-cond font-bold text-[20px] leading-tight tabular-nums">{a.serial}</p>
+                <p className="text-[14px] text-ink-2">{a.zone} · {a.type}</p>
+                <p className="text-[14px] text-ink-2">Vence: <Num>{a.date}</Num></p>
               </div>
-            )
-          })}
-          <button onClick={() => setDismissed(true)}
-            className="w-full font-mono text-[10px] text-slate-600 hover:text-slate-400 pt-1">
+              <div className="shrink-0 flex flex-col items-end gap-1">
+                <StatusPlate status={LEVEL_PLATE[a.level]} label={LEVEL_LABEL[a.level]} />
+                <p className="text-[14px] font-bold">
+                  <Num>{a.daysLeft < 0 ? `${Math.abs(a.daysLeft)} días vencido` : `${a.daysLeft} días`}</Num>
+                </p>
+              </div>
+            </div>
+          ))}
+          <button onClick={() => setDismissed(true)} className="w-full min-h-14 font-bold text-[16px] underline underline-offset-4">
             Descartar por hoy
           </button>
         </div>
