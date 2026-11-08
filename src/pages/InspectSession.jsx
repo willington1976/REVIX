@@ -385,13 +385,13 @@ export default function InspectSession() {
 
         <div className="grid grid-cols-2 gap-2.5">
           <div className="bg-card border-2 border-ink rounded-md p-3">
-            <p className="flex items-center gap-1.5 font-cond font-bold text-[17px] mb-2"><Icon name="history" size={18} />Pendientes (<span className="tabular-nums">{pending.length}</span>)</p>
+            <p className="flex items-center gap-1.5 font-cond font-bold text-[17px] mb-2"><Icon name="history" size={18} /><span>Pendientes (<span className="tabular-nums">{pending.length}</span>)</span></p>
             <div className="overflow-y-auto space-y-1" style={{maxHeight:120}}>
               {pending.map((e,i)=><p key={i} className="font-cond font-semibold text-[16px] truncate tabular-nums">{e.serial}</p>)}
             </div>
           </div>
           <div className="bg-card border-2 border-ink rounded-md p-3">
-            <p className="flex items-center gap-1.5 font-cond font-bold text-[17px] mb-2"><Icon name="check" size={18} />Revisados (<span className="tabular-nums">{inspected.length}</span>)</p>
+            <p className="flex items-center gap-1.5 font-cond font-bold text-[17px] mb-2"><Icon name="check" size={18} /><span>Revisados (<span className="tabular-nums">{inspected.length}</span>)</span></p>
             <div className="overflow-y-auto space-y-1" style={{maxHeight:120}}>
               {inspected.map((item,i)=>(
                 <p key={i} className="flex items-center justify-between gap-1">
@@ -562,7 +562,7 @@ export default function InspectSession() {
 
       <div className="fixed bottom-0 inset-x-0 z-20 bg-paper border-t-2 border-ink px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
         {!allChecked&&<p className="text-[15px] font-bold text-center mb-2">Faltan <Num>{`${9-doneCount}`}</Num> ítem{9-doneCount!==1?'s':''} por marcar</p>}
-        <ActionButton variant="primary" size="lg" onClick={handleSaveCheck} disabled={!allChecked}>
+        <ActionButton variant="primary" size="lg" onClick={handleSaveCheck} disabled={!allChecked} className="!text-[19px]">
           Guardar y escanear siguiente
         </ActionButton>
       </div>
@@ -600,7 +600,7 @@ export default function InspectSession() {
 
         {pending.length>0&&(
           <div className="mx-4 bg-yellow border-2 border-ink rounded-md p-4">
-            <p className="flex items-center gap-2 font-cond font-bold text-[19px] mb-2"><Icon name="alert" />No inspeccionados (<span className="tabular-nums">{pending.length}</span>)</p>
+            <p className="flex items-center gap-2 font-cond font-bold text-[19px] mb-2"><Icon name="alert" /><span>No inspeccionados (<span className="tabular-nums">{pending.length}</span>)</span></p>
             {pending.map((e,i)=><p key={i} className="text-[16px]"><b className="font-cond text-[18px] tabular-nums">{e.serial}</b> · {e.zone}</p>)}
           </div>
         )}

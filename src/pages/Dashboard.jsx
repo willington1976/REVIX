@@ -136,7 +136,7 @@ export default function Dashboard() {
         <section className="px-4 pt-4" aria-label="Estado del mes">
           <div className="flex items-baseline justify-between">
             <p className="text-[15px] text-ink-2">Estado del mes</p>
-            <p className="text-[15px] font-bold capitalize"><Num>{mes}</Num></p>
+            <p className="text-[15px] font-bold first-letter:uppercase"><Num>{mes}</Num></p>
           </div>
 
           {loadingStats ? (
