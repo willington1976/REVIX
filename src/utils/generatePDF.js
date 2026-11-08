@@ -3,6 +3,24 @@ import autoTable from 'jspdf-autotable'
 import { REVIX_LOGO } from './revixLogo'
 import { reportOrgName } from './reportMeta'
 import { resolveSignatureLabels } from './signatureLabels'
+import { ARCHIVO_COND_BOLD, ATKINSON_REGULAR, ATKINSON_BOLD } from './pdfFonts'
+
+// Tipografía del sistema "Tarjeta de inspección": Archivo condensada para títulos y rótulos,
+// Atkinson Hyperlegible Next para el cuerpo. Solo cambian fuentes y colores, no la estructura.
+const F_HEAD = 'ArchivoCond'
+const F_BODY = 'AtkinsonNext'
+function registerFonts(doc) {
+  doc.addFileToVFS('ArchivoCond-Bold.ttf', ARCHIVO_COND_BOLD)
+  doc.addFileToVFS('AtkinsonNext-Regular.ttf', ATKINSON_REGULAR)
+  doc.addFileToVFS('AtkinsonNext-Bold.ttf', ATKINSON_BOLD)
+  doc.addFont('ArchivoCond-Bold.ttf', F_HEAD, 'normal')
+  doc.addFont('ArchivoCond-Bold.ttf', F_HEAD, 'bold')
+  doc.addFont('AtkinsonNext-Regular.ttf', F_BODY, 'normal')
+  doc.addFont('AtkinsonNext-Bold.ttf', F_BODY, 'bold')
+}
+
+// Paleta del sistema (RGB): tinta, tinta secundaria, regla, retícula y superficie.
+const INK = [29,27,23], INK2 = [87,81,74], RULE = [140,130,115], GRID = [221,213,195], CARD = [248,244,234]
 
 function chk(val) {
   if (val===true  || val===1 || val==='true')  return 'OK'
@@ -90,7 +108,7 @@ function drawPageHeader(doc, inspection, branding, W, LG, MG, BK, DG) {
   doc.setFillColor(...LG)
   doc.rect(40, 5, W-10-35, 10, 'F')
   doc.rect(40, 5, W-10-35, 10)
-  doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(...BK)
+  doc.setFont(F_HEAD,'bold'); doc.setFontSize(10); doc.setTextColor(...BK)
   doc.text('FORMATO', 40+(W-10-35)/2, 11.5, {align:'center'})
 
   // Logo cell white background
@@ -100,9 +118,9 @@ function drawPageHeader(doc, inspection, branding, W, LG, MG, BK, DG) {
 
   // Title
   const cx = 40+(W-10-40)/2
-  doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(120,120,120)
+  doc.setFont(F_HEAD,'bold'); doc.setFontSize(13); doc.setTextColor(...BK)
   doc.text('REVISION TECNICA DE EXTINTORES', cx, 5+14, {align:'center'})
-  doc.setFont('helvetica','normal'); doc.setFontSize(7); doc.setTextColor(...DG)
+  doc.setFont(F_BODY,'normal'); doc.setFontSize(7); doc.setTextColor(...DG)
   doc.text(fit(doc, `Organizacion: ${orgName}   |   NIT: ${inspection.orgNit || '--'}   |   Sede: ${inspection.siteName || '--'}`, W-10-45), cx, 5+21, {align:'center'})
   doc.text(`Inspector: ${inspection.inspectorName}   |   Fecha: ${inspection.date}   |   Hora inicio: ${inspection.startTime||'--'}   Hora fin: ${inspection.endTime||'--'}`, cx, 5+26, {align:'center'})
 
@@ -112,7 +130,7 @@ function drawPageHeader(doc, inspection, branding, W, LG, MG, BK, DG) {
   doc.setDrawColor(...MG); doc.rect(5, mY, W-10, 8)
   const mw=(W-10)/3
   doc.line(5+mw,mY,5+mw,mY+8); doc.line(5+mw*2,mY,5+mw*2,mY+8)
-  doc.setFont('helvetica','bold'); doc.setFontSize(6.5); doc.setTextColor(...BK)
+  doc.setFont(F_BODY,'bold'); doc.setFontSize(6.5); doc.setTextColor(...BK)
   const cells = [
     `Clave: ${branding.formCode || '--'}`,
     `Version: ${branding.formVersion || '--'}`,
@@ -126,11 +144,12 @@ const H_HEADER = 32 // header block height in mm
 // branding: resultado de loadOrgBranding(org) (opcional).
 export function generateInspectionPDF(inspection, extinguishers, omitidos=[], branding={}) {
   const doc = new jsPDF({ orientation:'landscape', unit:'mm', format:'a4' })
+  registerFonts(doc)
   const W = doc.internal.pageSize.getWidth()
   const H = doc.internal.pageSize.getHeight()
 
   const sig = resolveSignatureLabels(branding?.signatureLabels)
-  const BK=[0,0,0], WH=[255,255,255], LG=[210,210,210], MG=[180,180,180], DG=[80,80,80]
+  const BK=INK, WH=CARD, LG=GRID, MG=RULE, DG=INK2
 
   // Draw header on page 1
   drawPageHeader(doc, inspection, branding, W, LG, MG, BK, DG)
@@ -204,7 +223,7 @@ export function generateInspectionPDF(inspection, extinguishers, omitidos=[], br
     body: rows,
     styles: {
       fontSize:6, cellPadding:{top:1.2,bottom:1.2,left:0.8,right:0.8},
-      lineColor:MG, lineWidth:0.2, textColor:BK, font:'helvetica',
+      lineColor:MG, lineWidth:0.2, textColor:BK, font:F_BODY,
       halign:'center', valign:'middle',
     },
     headStyles: {
@@ -229,9 +248,9 @@ export function generateInspectionPDF(inspection, extinguishers, omitidos=[], br
       14: {cellWidth:8},   // CORNETA
       15: {cellWidth:8},   // PASADOR
       16: {cellWidth:10},  // SEÑALIZACION
-      17: {cellWidth:11},  // # PLACA
-      18: {cellWidth:11},  // FECHA ULT TEST
-      19: {cellWidth:10},  // HOMOLOG
+      17: {cellWidth:11, fontSize:5.2},  // # PLACA
+      18: {cellWidth:11, fontSize:5.2},  // FECHA ULT TEST
+      19: {cellWidth:10, fontSize:5.2},  // HOMOLOG
       20: {cellWidth:'auto'}, // OBSERV
       21: {cellWidth:16},  // FIRMA
     },
@@ -245,11 +264,11 @@ export function generateInspectionPDF(inspection, extinguishers, omitidos=[], br
       // CAPACIDAD is rowSpan:2 starting at row 0 — handle separately
       if (data.row.index === 0 && ci === 7) {
         const { x, y, width, height } = data.cell
-        doc.setFillColor(255,255,255)
+        doc.setFillColor(...WH)
         doc.rect(x+0.1, y+0.1, width-0.2, height-0.2, 'F')
-        doc.setFont('helvetica','bold')
-        doc.setFontSize(5.5)
-        doc.setTextColor(0,0,0)
+        doc.setFont(F_HEAD,'bold')
+        doc.setFontSize(6)
+        doc.setTextColor(...BK)
         doc.text('CAPACIDAD', x+width/2, y+height-2, {angle:90, align:'left'})
         return
       }
@@ -266,8 +285,8 @@ export function generateInspectionPDF(inspection, extinguishers, omitidos=[], br
       doc.rect(x+0.1, y+0.1, width-0.2, height-0.2, 'F')
 
       // Draw vertical text — rotated 90° (bottom to top, reading upward)
-      doc.setFont('helvetica','bold')
-      doc.setFontSize(5.5)
+      doc.setFont(F_HEAD,'bold')
+      doc.setFontSize(6)
       doc.setTextColor(...BK)
 
       const textX = x + width/2     // center horizontally
@@ -297,7 +316,7 @@ export function generateInspectionPDF(inspection, extinguishers, omitidos=[], br
       }
     },
 
-    alternateRowStyles: {fillColor:[248,248,248]},
+    alternateRowStyles: {fillColor:CARD},
     rowPageBreak:'avoid',
   })
 
@@ -305,7 +324,7 @@ export function generateInspectionPDF(inspection, extinguishers, omitidos=[], br
 
   // ── SIGNATURES — last page only, compact, same font as table body ──
   const sigY = Math.min(finalY+6, H-30)
-  doc.setFont('helvetica','normal'); doc.setFontSize(6)
+  doc.setFont(F_BODY,'normal'); doc.setFontSize(6)
   doc.setTextColor(...BK); doc.setDrawColor(...BK); doc.setLineWidth(0.25)
 
   ;[
@@ -315,16 +334,16 @@ export function generateInspectionPDF(inspection, extinguishers, omitidos=[], br
     {label:sig.supervisor, value: ''},
   ].forEach((s,i) => {
     const y = sigY + i*7
-    doc.setFont('helvetica','bold'); doc.setFontSize(6)
+    doc.setFont(F_BODY,'bold'); doc.setFontSize(6)
     doc.text(s.label, 8, y)
     const lw = doc.getStringUnitWidth(s.label)*6*0.352+2
-    doc.setFont('helvetica','normal')
+    doc.setFont(F_BODY,'normal')
     doc.line(8+lw, y+0.8, 110, y+0.8)
     if (s.value) { doc.text(s.value, 8+lw+1, y-0.2) }
   })
 
   // Footer
-  doc.setFontSize(5); doc.setTextColor(180,180,180); doc.setFont('helvetica','normal')
+  doc.setFontSize(5); doc.setTextColor(...MG); doc.setFont(F_BODY,'normal')
   doc.text(`REVIX · Sistema de Inspeccion de Extintores · ${new Date().toLocaleString('es-CO')}`, W/2, H-6, {align:'center'})
 
   return doc
