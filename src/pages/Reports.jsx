@@ -5,16 +5,15 @@ import { reportOrgId } from '../utils/reportMeta'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
 import { useAuth } from '../contexts/AuthContext'
-import { useNavigate } from 'react-router-dom'
 import { generateInspectionPDF } from '../utils/generatePDF'
 import { loadOrgBranding } from '../utils/branding'
-import { TopBar, AppFooter } from '../components/AppShell'
+import { TopBar } from '../components/AppShell'
+import { BottomNav, EmptyState, Icon, Num, PlatePicture } from '../components/ui'
 
 const MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
 
 export default function Reports() {
   const { orgId, org } = useAuth()
-  const navigate = useNavigate()
   const sel = useSiteSelection()
   const [reports, setReports] = useState([])
   const [loading, setLoading] = useState(true)
@@ -81,33 +80,21 @@ export default function Reports() {
     }
   }
 
-  const S = { // shared styles
-    card: { background:'#1E293B', border:'1px solid rgba(255,255,255,0.10)', borderRadius:12 },
-    label: { fontSize:11, fontWeight:500, color:'#475569', textTransform:'uppercase', letterSpacing:'0.08em', fontFamily:'JetBrains Mono,monospace' },
-  }
-
   return (
-    <div style={{minHeight:'100vh', background:'#111827', paddingBottom:80}}>
+    <div className="min-h-dvh bg-paper pb-24">
       <TopBar title="Informes de Inspección" back/>
       {sel.multiple && (
-        <div style={{padding:'12px 16px 0'}}>
+        <div className="px-4 pt-3">
           <SiteSelect sites={sel.sites} value={sel.siteId} onChange={sel.setSiteId} allowAll label=""/>
         </div>
       )}
 
       {loading ? (
-        <div style={{padding:'16px'}}>
-          {[1,2,3].map(i=><div key={i} className="skeleton" style={{height:88,borderRadius:12,marginBottom:8}}/>)}
-        </div>
+        <p className="px-4 py-6 text-[16px] text-ink-2" role="status">Cargando informes...</p>
       ) : reports.length===0 ? (
-        <div style={{display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',
-                     padding:'80px 32px',textAlign:'center'}}>
-          <div style={{fontSize:40,marginBottom:16}}>📋</div>
-          <p style={{fontSize:15,fontWeight:600,color:'#334155',margin:0}}>Sin informes aún</p>
-          <p style={{fontSize:13,color:'#1E293B',margin:'8px 0 0'}}>Los informes aparecen aquí al finalizar una inspección</p>
-        </div>
+        <EmptyState className="pt-16" title="Sin informes aún" text="Los informes aparecen aquí al finalizar una inspección" />
       ) : (
-        <div style={{padding:'12px 16px', display:'flex', flexDirection:'column', gap:8}}>
+        <div className="pt-3">
           {years.map(year => {
             const months = byYear[year]
             const collapsed = collapsedYears[year]
@@ -116,120 +103,68 @@ export default function Reports() {
             const isCurrent = year===new Date().getFullYear().toString()
 
             return (
-              <div key={year}>
-                {/* Year header */}
-                <button onClick={()=>toggleYear(year)}
-                  style={{...S.card, width:'100%', padding:'14px 16px', cursor:'pointer',
-                          display:'flex', alignItems:'center', justifyContent:'space-between',
-                          marginBottom:collapsed?4:0, border:`1px solid ${isCurrent?'rgba(29,111,232,0.2)':'rgba(255,255,255,0.10)'}`,
-                          background:isCurrent?'rgba(29,111,232,0.05)':'#1E293B'}}>
-                  <div style={{display:'flex', alignItems:'center', gap:12}}>
-                    <div style={{display:'flex', alignItems:'center', gap:8}}>
-                      <svg style={{transform:collapsed?'rotate(-90deg)':'rotate(0deg)', transition:'0.2s',
-                                   color:isCurrent?'#60A5FA':'#475569'}}
-                           width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-                        <path d="M6 9l6 6 6-6"/>
-                      </svg>
-                      <span style={{fontFamily:'JetBrains Mono,monospace', fontSize:26, fontWeight:700,
-                                    color:isCurrent?'#F1F5F9':'#475569', letterSpacing:'-0.02em'}}>
-                        {year}
-                      </span>
-                      {isCurrent && (
-                        <span style={{fontSize:10, fontWeight:600, padding:'2px 7px', borderRadius:5,
-                                      background:'rgba(29,111,232,0.15)', color:'#60A5FA',
-                                      textTransform:'uppercase', letterSpacing:'0.06em'}}>
-                          Actual
-                        </span>
-                      )}
-                    </div>
-                    <span style={{...S.label, fontSize:10}}>{st.n} insp. · {monthKeys.length} {monthKeys.length===1?'mes':'meses'}</span>
-                  </div>
-                  <div style={{display:'flex', gap:12, alignItems:'center'}}>
-                    <span style={{fontSize:12, fontWeight:600, color:'#4ADE80'}}>✓ {st.ok}</span>
-                    {st.nov>0&&<span style={{fontSize:12, fontWeight:600, color:'#F87171'}}>⚠ {st.nov}</span>}
-                  </div>
+              <section key={year}>
+                {/* Encabezado del año */}
+                <button onClick={()=>toggleYear(year)} aria-expanded={!collapsed}
+                  className={`w-full min-h-16 px-4 flex items-center justify-between gap-3 border-y-2 border-ink text-left ${isCurrent ? 'bg-card' : 'bg-paper'}`}>
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <Icon name="down" className={`transition-transform ${collapsed ? '-rotate-90' : ''}`} />
+                    <span className="font-cond-x font-black text-[34px] leading-none tabular-nums">{year}</span>
+                    {isCurrent && <span className="font-cond font-bold uppercase text-[13px] tracking-wide border-2 border-ink px-1.5 py-0.5">Actual</span>}
+                  </span>
+                  <span className="flex flex-col items-end text-[14px] gap-0.5">
+                    <span className="text-ink-2"><Num>{`${st.n} insp. · ${monthKeys.length} ${monthKeys.length===1?'mes':'meses'}`}</Num></span>
+                    <span className="flex items-center gap-3 font-bold">
+                      <span className="inline-flex items-center gap-1"><PlatePicture status="ok" className="size-4" /><span className="num">{st.ok}</span></span>
+                      {st.nov>0 && <span className="inline-flex items-center gap-1"><PlatePicture status="nov" className="size-4" /><span className="num">{st.nov}</span></span>}
+                    </span>
+                  </span>
                 </button>
 
-                {/* Months */}
-                {!collapsed && (
-                  <div style={{paddingLeft:12, borderLeft:'2px solid rgba(255,255,255,0.04)',
-                               marginLeft:12, marginBottom:4, display:'flex', flexDirection:'column', gap:12}}>
-                    {monthKeys.map(mk => (
-                      <div key={mk}>
-                        <p style={{...S.label, margin:'12px 0 6px 4px'}}>{monthLabel(mk)} {year}</p>
-                        <div style={{display:'flex', flexDirection:'column', gap:4}}>
-                          {[...months[mk]].sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0)).map(r => {
-                            const cov = r.totalRegistered>0 ? Math.round(((r.totalInspected||0)/r.totalRegistered)*100) : 100
-                            const hasNov = (r.totalNovedad||0)>0
-                            const hasOmit = (r.totalOmitidos||0)>0
-                            return (
-                              <div key={r.id} style={{...S.card, padding:'14px 16px',
-                                                      borderLeft:`3px solid ${hasNov?'#DC2626':cov===100?'#15803D':'#1D6FE8'}`}}>
-                                <div style={{display:'flex', alignItems:'flex-start', gap:12}}>
-                                  <div style={{flex:1, minWidth:0}}>
-                                    {/* Date + time */}
-                                    <div style={{display:'flex', alignItems:'baseline', gap:8, flexWrap:'wrap'}}>
-                                      <span style={{fontSize:14, fontWeight:600, color:'#F1F5F9',
-                                                    fontFamily:'JetBrains Mono,monospace'}}>
-                                        {r.date}
-                                      </span>
-                                      <span style={{fontSize:12, color:'#1D6FE8', fontFamily:'JetBrains Mono,monospace'}}>
-                                        {r.startTime||'--'} → {r.endTime||'--'}
-                                      </span>
-                                    </div>
-                                    <p style={{fontSize:12, color:'#64748B', margin:'3px 0 8px',
-                                               overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap'}}>
-                                      {r.inspectorName}
-                                    </p>
-                                    {/* Coverage bar */}
-                                    <div style={{display:'flex', alignItems:'center', gap:8, marginBottom:8}}>
-                                      <div style={{flex:1, height:3, background:'rgba(255,255,255,0.10)', borderRadius:2, overflow:'hidden'}}>
-                                        <div style={{height:'100%', borderRadius:2, transition:'width .4s',
-                                                     width:`${cov}%`,
-                                                     background:cov===100?'#15803D':cov>=80?'#1D6FE8':'#B45309'}}/>
-                                      </div>
-                                      <span style={{fontSize:10, color:'#475569',
-                                                    fontFamily:'JetBrains Mono,monospace'}}>{cov}%</span>
-                                    </div>
-                                    {/* Stats */}
-                                    <div style={{display:'flex', gap:12}}>
-                                      <span style={{fontSize:12, color:'#475569'}}>{r.totalInspected} rev.</span>
-                                      <span style={{fontSize:12, color:'#4ADE80', fontWeight:500}}>✓ {r.totalOk}</span>
-                                      {hasNov&&<span style={{fontSize:12, color:'#F87171', fontWeight:500}}>⚠ {r.totalNovedad}</span>}
-                                      {hasOmit&&<span style={{fontSize:12, color:'#FCD34D'}}>— {r.totalOmitidos} omit.</span>}
-                                    </div>
-                                  </div>
-                                  {/* PDF button */}
-                                  <button onClick={()=>handleOpen(r)}
-                                    style={{flexShrink:0, minHeight:52, minWidth:52, borderRadius:10,
-                                            border:'1px solid rgba(29,111,232,0.3)',
-                                            background:'rgba(29,111,232,0.08)', color:'#60A5FA',
-                                            cursor:'pointer', display:'flex', flexDirection:'column',
-                                            alignItems:'center', justifyContent:'center', gap:3}}>
-                                    <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
-                                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                                      <polyline points="14 2 14 8 20 8"/>
-                                      <line x1="12" y1="18" x2="12" y2="12"/>
-                                      <line x1="9" y1="15" x2="15" y2="15"/>
-                                    </svg>
-                                    <span style={{fontSize:9, fontFamily:'JetBrains Mono,monospace',
-                                                  fontWeight:600, letterSpacing:'0.06em'}}>PDF</span>
-                                  </button>
-                                </div>
-                              </div>
-                            )
-                          })}
+                {/* Meses */}
+                {!collapsed && monthKeys.map(mk => (
+                  <div key={mk}>
+                    <p className="px-4 pt-3 pb-1 bg-paper border-b border-ink font-cond font-bold text-[17px]">{monthLabel(mk)} <span className="num">{year}</span></p>
+                    {[...months[mk]].sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0)).map(r => {
+                      const cov = r.totalRegistered>0 ? Math.round(((r.totalInspected||0)/r.totalRegistered)*100) : 100
+                      const hasNov = (r.totalNovedad||0)>0
+                      const hasOmit = (r.totalOmitidos||0)>0
+                      return (
+                        <div key={r.id} className="flex items-stretch bg-card border-b border-rule">
+                          <button onClick={()=>handleOpen(r)} className="flex-1 min-w-0 text-left px-4 py-3 min-h-[88px]">
+                            <span className="flex items-baseline gap-2 flex-wrap">
+                              <span className="num font-bold text-[20px]">{r.date}</span>
+                              <span className="num text-[15px] text-ink-2">{r.startTime||'--'} → {r.endTime||'--'}</span>
+                            </span>
+                            <span className="block text-[15px] text-ink-2 truncate">{r.inspectorName}</span>
+                            <span className="flex items-center gap-2 mt-1.5">
+                              <span className="flex-1 h-2.5 border border-ink bg-paper" aria-hidden="true">
+                                <span className={`block h-full ${cov===100 ? 'bg-green' : 'bg-ink'}`} style={{width:`${cov}%`}} />
+                              </span>
+                              <span className="num text-[14px] font-semibold">{cov}%</span>
+                            </span>
+                            <span className="flex flex-wrap items-center gap-x-4 gap-y-0.5 mt-1.5 text-[15px]">
+                              <span><span className="num font-bold">{r.totalInspected}</span> rev.</span>
+                              <span className="inline-flex items-center gap-1 font-bold"><PlatePicture status="ok" className="size-4" /><span className="num">{r.totalOk}</span></span>
+                              {hasNov && <span className="inline-flex items-center gap-1 font-bold"><PlatePicture status="nov" className="size-4" /><span className="num">{r.totalNovedad}</span></span>}
+                              {hasOmit && <span className="text-ink-2"><span className="num font-bold">{r.totalOmitidos}</span> omit.</span>}
+                            </span>
+                          </button>
+                          <button onClick={()=>handleOpen(r)} aria-label={`Descargar PDF del ${r.date}`}
+                            className="w-14 shrink-0 flex items-center justify-center border-l border-rule text-ink">
+                            <Icon name="download" />
+                          </button>
                         </div>
-                      </div>
-                    ))}
+                      )
+                    })}
                   </div>
-                )}
-              </div>
+                ))}
+              </section>
             )
           })}
         </div>
       )}
-      <AppFooter/>
+      <BottomNav />
     </div>
   )
 }
