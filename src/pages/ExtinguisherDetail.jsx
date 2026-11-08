@@ -10,6 +10,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { QRCodeCanvas as QRCode } from 'qrcode.react'
 import { encodeQRPayload } from '../utils/qrHelpers'
 import { TopBar, AppFooter } from '../components/AppShell'
+import { ActionButton, DateField, Icon, InspectionTag, Num, PlatePicture, Sheet, StatusPlate, TagField, TagFields, inputCls, labelCls } from '../components/ui'
 import { worstStatus, LEVEL_LABEL, hydroIntervalYears, hydroExpiryDate } from '../utils/expiry'
 import SiteSelect from '../components/SiteSelect'
 import { EXTINGUISHER_TYPES, defaultHydroYears } from '../utils/extinguisherTypes'
@@ -18,21 +19,20 @@ import jsPDF from 'jspdf'
 
 const TYPES = EXTINGUISHER_TYPES
 
-const inputCls = "w-full bg-[#0A0F1E] border border-white/8 text-white rounded-xl px-4 text-sm focus:outline-none focus:border-[#1D6FE8] transition-colors font-mono"
-
 function Field({ label, children }) {
   return (
     <div>
-      <label className="font-mono text-[10px] text-slate-500 uppercase tracking-widest block mb-2">{label}</label>
+      <label className={labelCls}>{label}</label>
       {children}
     </div>
   )
 }
 
-const LEVEL_COLOR = { vencido:'#EF4444', critico:'#F59E0B', advertencia:'#FBBF24', ok:'#22C55E', none:'#475569' }
+// La placa se muestra con los niveles que tienen fecha; sin fecha solo texto.
+const LEVEL_PLATE = { vencido:'exp', critico:'due', advertencia:'due', ok:'ok' }
 function statusBadge(ext) {
   const level = worstStatus(ext).level
-  return { label: LEVEL_LABEL[level], color: LEVEL_COLOR[level] }
+  return { label: LEVEL_LABEL[level], level, plate: LEVEL_PLATE[level] }
 }
 
 export default function ExtinguisherDetail() {
@@ -179,56 +179,83 @@ export default function ExtinguisherDetail() {
   }
 
   if (loading) return (
-    <div className="min-h-screen bg-[#0F172A] flex items-center justify-center">
-      <div className="w-8 h-8 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin"/>
+    <div className="min-h-dvh bg-paper flex items-center justify-center" role="status">
+      <p className="text-[17px] text-ink-2">Cargando...</p>
     </div>
   )
 
   if (!ext) return (
-    <div className="min-h-screen bg-[#0F172A] flex items-center justify-center">
-      <p className="font-mono text-slate-500">Extintor no encontrado</p>
+    <div className="min-h-dvh bg-paper flex items-center justify-center">
+      <p className="text-[17px] font-bold">Extintor no encontrado</p>
     </div>
   )
 
   const qrValue = encodeQRPayload(orgId, id)
   const badge = statusBadge(ext)
+  const TABS = [['info','Datos','file'],['qr','QR','qr'],['photos','Fotos','camera'],['history','Historial','history']]
+
+  const photoSlot = ({ type, field, title, help, emptyTitle, emptyHint, alt }) => (
+    <div>
+      <p className="font-cond font-bold text-[19px] mb-1">{title}</p>
+      <p className="text-[15px] text-ink-2 mb-3">{help}</p>
+      {ext[field] ? (
+        <div className="relative">
+          <img src={ext[field]} alt={alt} className="w-full rounded-md border-2 border-ink object-cover" style={{maxHeight:240}}/>
+          {!readOnly && (
+            <label className="absolute bottom-3 right-3 min-h-14 px-4 flex items-center bg-card border-2 border-ink rounded-md font-cond font-bold uppercase text-[17px] cursor-pointer">
+              Actualizar
+              <input type="file" accept="image/*" capture="environment"
+                onChange={e => handlePhotoUpload(e,type)} disabled={readOnly} className="hidden"/>
+            </label>
+          )}
+        </div>
+      ) : (
+        <label className="flex flex-col items-center justify-center gap-1 w-full min-h-36 bg-card border-2 border-dashed border-rule rounded-md cursor-pointer text-center px-4">
+          {uploadingPhoto === type ? (
+            <span role="status" className="font-bold">Guardando foto...</span>
+          ) : (
+            <>
+              <Icon name="camera" size={32} />
+              <span className="font-cond font-bold uppercase tracking-wide text-[18px]">{emptyTitle}</span>
+              <span className="text-[14px] text-ink-2">{emptyHint}</span>
+            </>
+          )}
+          <input type="file" accept="image/*" capture="environment"
+            onChange={e => handlePhotoUpload(e,type)} disabled={readOnly} className="hidden"/>
+        </label>
+      )}
+    </div>
+  )
 
   return (
-    <div className="min-h-screen bg-[#0F172A] pb-16">
-      <div className="h-0.5 w-full" style={{background:'linear-gradient(90deg,#2563EB,#16A34A)'}}/>
+    <div className="min-h-dvh bg-paper pb-16">
       <TopBar title="Detalle de Extintor" back/>
 
-      {/* Identity strip */}
+      {/* Tarjeta del extintor */}
       <div className="px-4 pt-4 pb-3">
-        <div className="card-highlight rounded-2xl border border-white/8 p-4"
-             style={{background:'#1E293B', borderLeftColor: badge.color, borderLeftWidth: 3}}>
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="font-mono text-3xl font-bold text-white tracking-tight">{ext.serial}</p>
-              <p className="text-slate-400 text-xs uppercase tracking-widest mt-1">{ext.zone}</p>
-              <p className="text-slate-500 text-xs mt-0.5">{ext.exactLocation}</p>
-              <p className="font-mono text-xs text-slate-600 mt-1">{ext.type} · {ext.capacity} {ext.capacityUnit}</p>
-            </div>
-            <span className="font-mono text-[10px] font-bold px-2 py-1 rounded mt-1"
-                  style={{color: badge.color, background: badge.color+'22'}}>
-              {badge.label}
-            </span>
-          </div>
-        </div>
+        <InspectionTag serial={ext.serial} subtitle={orgName} icon={<Icon name="ext" size={30} />}>
+          <TagFields>
+            <TagField label="Zona" left>{ext.zone}</TagField>
+            <TagField label="Estado">
+              {badge.plate
+                ? <StatusPlate status={badge.plate} size="md" label={badge.label} className="mt-0.5 !text-[17px]" />
+                : badge.label}
+            </TagField>
+            <TagField label="Ubicación" wide body>{ext.exactLocation}</TagField>
+            <TagField label="Tipo" left>{ext.type}</TagField>
+            <TagField label="Capacidad">{`${ext.capacity} ${ext.capacityUnit}`}</TagField>
+          </TagFields>
+        </InspectionTag>
       </div>
 
-      {/* Tabs */}
-      <div className="px-4 flex gap-2 mb-4">
-        {[['info','📋 Datos'],['qr','QR'],['photos','📷 Fotos'],['history','📅 Historial']].map(([v,l]) => (
-          <button key={v} onClick={() => { setTab(v); if(v==='history') loadHistory() }}
-            className="flex-1 font-mono text-xs rounded-xl border transition-colors"
-            style={{
-              minHeight: 40,
-              background: tab===v ? '#1D6FE8' : '#1E293B',
-              borderColor: tab===v ? '#1D6FE8' : 'rgba(255,255,255,0.10)',
-              color: tab===v ? 'white' : '#64748B'
-            }}>
+      {/* Pestañas */}
+      <div className="flex border-b-2 border-ink px-1 mb-4" role="tablist">
+        {TABS.map(([v,l,ic]) => (
+          <button key={v} role="tab" aria-selected={tab===v} onClick={() => { setTab(v); if(v==='history') loadHistory() }}
+            className={`relative flex-1 min-h-14 flex flex-col items-center justify-center gap-0.5 text-[14px] ${tab===v ? 'font-extrabold text-ink' : 'text-ink-2'}`}>
+            <Icon name={ic} size={20} />
             {l}
+            {tab===v && <span aria-hidden="true" className="absolute inset-x-2 -bottom-0.5 h-[5px] bg-ink" />}
           </button>
         ))}
       </div>
@@ -239,54 +266,50 @@ export default function ExtinguisherDetail() {
           {editing ? (
             <>
               <Field label="Serial / Código">
-                <input value={form.serial} onChange={e=>set('serial',e.target.value)}
-                  className={inputCls} style={{minHeight:48}}/>
+                <input value={form.serial} onChange={e=>set('serial',e.target.value)} className={inputCls}/>
               </Field>
               <SiteSelect sites={sites} value={form.siteId||''} onChange={v=>set('siteId',v)}/>
               {zm.freeOnly ? (
                 <Field label="Zona">
-                  <input value={form.zone||''} onChange={e=>set('zone',e.target.value)}
-                    className={inputCls} style={{minHeight:48}}/>
+                  <input value={form.zone||''} onChange={e=>set('zone',e.target.value)} className={inputCls}/>
                 </Field>
               ) : (
                 <Field label="Zona">
-                  <select value={zm.choice} onChange={e=>set('zone', zoneValue(zm,{choice:e.target.value}))}
-                    className={inputCls} style={{minHeight:48}}>
+                  <select value={zm.choice} onChange={e=>set('zone', zoneValue(zm,{choice:e.target.value}))} className={inputCls}>
                     <option value="">Selecciona zona</option>
                     {zm.options.map(z=><option key={z} value={z}>{z}</option>)}
                   </select>
                   {zm.choice===OTHER && (
                     <input value={zm.custom} onChange={e=>set('zone', zoneValue(zm,{custom:e.target.value}))}
-                      placeholder="Especifica la zona" className={inputCls} style={{minHeight:48, marginTop:8}}/>
+                      placeholder="Especifica la zona" className={`${inputCls} mt-2`}/>
                   )}
                 </Field>
               )}
               <Field label="Ubicación exacta">
-                <input value={form.exactLocation} onChange={e=>set('exactLocation',e.target.value)}
-                  className={inputCls} style={{minHeight:48}}/>
+                <input value={form.exactLocation} onChange={e=>set('exactLocation',e.target.value)} className={inputCls}/>
               </Field>
               <Field label="Tipo">
                 <select value={typeSel.choice}
                   onChange={e=>{ const next={...typeSel,choice:e.target.value}; setTypeSel(next)
                                  setForm(p=>({...p,hydroIntervalYears:defaultHydroYears(fromOptionState(next))})) }}
-                  className={inputCls} style={{minHeight:48}}>
+                  className={inputCls}>
                   <option value="">Selecciona tipo</option>
                   {TYPES.map(t=><option key={t} value={t}>{t}</option>)}
                 </select>
                 {typeSel.choice===OTHER && (
                   <input value={typeSel.custom} onChange={e=>setTypeSel(p=>({...p,custom:e.target.value}))}
-                    placeholder="Especifica el tipo" className={inputCls} style={{minHeight:48, marginTop:8}}/>
+                    placeholder="Especifica el tipo" className={`${inputCls} mt-2`}/>
                 )}
               </Field>
               <div className="flex gap-3">
-                <Field label="Capacidad">
-                  <input type="number" value={form.capacity} onChange={e=>set('capacity',e.target.value)}
-                    className={inputCls} style={{minHeight:48}}/>
-                </Field>
+                <div className="flex-1">
+                  <Field label="Capacidad">
+                    <input type="number" value={form.capacity} onChange={e=>set('capacity',e.target.value)} className={`${inputCls} num`}/>
+                  </Field>
+                </div>
                 <div className="w-28">
                   <Field label="Unidad">
-                    <select value={form.capacityUnit} onChange={e=>set('capacityUnit',e.target.value)}
-                      className={inputCls} style={{minHeight:48}}>
+                    <select value={form.capacityUnit} onChange={e=>set('capacityUnit',e.target.value)} className={inputCls}>
                       <option value="kg">kg</option>
                       <option value="lb">lb</option>
                       <option value="L">L</option>
@@ -294,39 +317,28 @@ export default function ExtinguisherDetail() {
                   </Field>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Vencimiento">
-                  <input type="date" value={form.expiryDate} onChange={e=>set('expiryDate',e.target.value)}
-                    className={inputCls} style={{minHeight:48}}/>
-                </Field>
-                <Field label="Última recarga">
-                  <input type="date" value={form.lastRecharge} onChange={e=>set('lastRecharge',e.target.value)}
-                    className={inputCls} style={{minHeight:48}}/>
-                </Field>
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
+                <DateField label="Vencimiento" value={form.expiryDate} onChange={e=>set('expiryDate',e.target.value)}/>
+                <DateField label="Última recarga" value={form.lastRecharge} onChange={e=>set('lastRecharge',e.target.value)}/>
               </div>
 
-              <div className="w-full h-px bg-white/5"/>
-              <p className="font-mono text-[10px] text-slate-600 uppercase tracking-widest">Datos institucionales</p>
+              <div className="w-full h-0.5 bg-ink"/>
+              <p className="font-cond font-bold text-[19px]">Datos institucionales</p>
 
               <Field label="# Placa de inventario">
                 <input value={form.placa||''} onChange={e=>set('placa',e.target.value)}
-                  placeholder="PLACA-2024-001" className={inputCls} style={{minHeight:48}}/>
+                  placeholder="PLACA-2024-001" className={`${inputCls} num`}/>
               </Field>
 
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Último test hidrostático">
-                  <input type="date" value={form.lastHydroTest||''} onChange={e=>set('lastHydroTest',e.target.value)}
-                    className={inputCls} style={{minHeight:48}}/>
-                </Field>
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
+                <DateField label="Último test hidrostático" value={form.lastHydroTest||''} onChange={e=>set('lastHydroTest',e.target.value)}/>
                 <Field label="Intervalo hidrostático (años)">
                   <input type="number" min="1" value={form.hydroIntervalYears ?? hydroIntervalYears(form)}
-                    onChange={e=>set('hydroIntervalYears',e.target.value)}
-                    className={inputCls} style={{minHeight:48}}/>
-                  <p className="font-mono text-[10px] text-slate-600 mt-1">5 años si es de cartucho o cilindro de acero inoxidable</p>
+                    onChange={e=>set('hydroIntervalYears',e.target.value)} className={`${inputCls} num`}/>
+                  <p className="text-[14px] text-ink-2 mt-1">5 años si es de cartucho o cilindro de acero inoxidable</p>
                 </Field>
                 <Field label="Homolograma">
-                  <select value={form.homolograma||''} onChange={e=>set('homolograma',e.target.value)}
-                    className={inputCls} style={{minHeight:48}}>
+                  <select value={form.homolograma||''} onChange={e=>set('homolograma',e.target.value)} className={inputCls}>
                     <option value="">Selecciona</option>
                     <option value="vigente">Vigente</option>
                     <option value="vencido">Vencido</option>
@@ -335,50 +347,49 @@ export default function ExtinguisherDetail() {
                 </Field>
               </div>
 
-              <div className="flex gap-3 pt-2">
-                <button onClick={() => { setEditing(false); setForm(ext); setTypeSel(toOptionState(ext.type, TYPES)) }}
-                  className="flex-1 border border-white/10 text-slate-500 font-mono rounded-xl text-sm"
-                  style={{minHeight:48}}>
+              <div className="grid grid-cols-2 gap-3 pt-2">
+                <ActionButton variant="secondary" onClick={() => { setEditing(false); setForm(ext); setTypeSel(toOptionState(ext.type, TYPES)) }}>
                   Cancelar
-                </button>
-                <button onClick={handleSave} disabled={saving}
-                  className="flex-1 bg-[#16A34A] hover:bg-[#15803D] disabled:opacity-50 text-white font-semibold rounded-xl text-sm"
-                  style={{minHeight:48}}>
+                </ActionButton>
+                <ActionButton variant="primary" onClick={handleSave} disabled={saving}>
                   {saving ? 'Guardando...' : 'Guardar cambios'}
-                </button>
+                </ActionButton>
               </div>
             </>
           ) : (
             <>
-              {[
-                { l:'Serial', v: ext.serial },
-                ...(sites.length>1 ? [{ l:'Sede', v: sites.find(s=>s.id===ext.siteId)?.name || '—' }] : []),
-                { l:'Zona', v: ext.zone },
-                { l:'Ubicación exacta', v: ext.exactLocation },
-                { l:'Tipo', v: ext.type },
-                { l:'Capacidad', v: `${ext.capacity} ${ext.capacityUnit}` },
-                { l:'Fecha vencimiento', v: ext.expiryDate || '—' },
-                { l:'Última recarga', v: ext.lastRecharge || '—' },
-                { l:'# Placa inventario', v: ext.placa || '—' },
-                { l:'Último test hidrostático', v: ext.lastHydroTest || '—' },
-                { l:'Intervalo hidrostático', v: `${hydroIntervalYears(ext)} años${hydroExpiryDate(ext) ? ' · vence ' + hydroExpiryDate(ext) : ''}` },
-                { l:'Homolograma', v: ext.homolograma ? ext.homolograma.replace('_',' ').toUpperCase() : '—' },
-                { l:'Registrado por', v: ext.createdBy || '—' },
-              ].map(row => (
-                <div key={row.l} className="flex items-center justify-between py-3 border-b border-white/5">
-                  <span className="font-mono text-[10px] text-slate-500 uppercase tracking-widest">{row.l}</span>
-                  <span className="font-mono text-sm text-white font-medium">{row.v}</span>
-                </div>
-              ))}
-              {!readOnly && <button onClick={() => setEditing(true)}
-                className="w-full text-white font-semibold rounded-xl text-sm mt-4"
-                style={{background:'#1D6FE8', minHeight:48}}>
-                ✏️ Editar datos
-              </button>}
-              {!readOnly && <button onClick={() => { setShowDeleteModal(true); setDeleteConfirm('') }}
-                style={{width:'100%',minHeight:48,borderRadius:10,border:'1px solid rgba(220,38,38,0.2)',background:'rgba(220,38,38,0.04)',color:'#F87171',fontWeight:500,fontSize:14,cursor:'pointer',marginTop:8,fontFamily:'Inter,sans-serif'}}>
-                Dar de baja / Eliminar extintor
-              </button>}
+              <div className="border-t border-rule">
+                {[
+                  { l:'Serial', v: ext.serial },
+                  ...(sites.length>1 ? [{ l:'Sede', v: sites.find(s=>s.id===ext.siteId)?.name || '—' }] : []),
+                  { l:'Zona', v: ext.zone },
+                  { l:'Ubicación exacta', v: ext.exactLocation },
+                  { l:'Tipo', v: ext.type },
+                  { l:'Capacidad', v: `${ext.capacity} ${ext.capacityUnit}` },
+                  { l:'Fecha vencimiento', v: ext.expiryDate || '—' },
+                  { l:'Última recarga', v: ext.lastRecharge || '—' },
+                  { l:'# Placa inventario', v: ext.placa || '—' },
+                  { l:'Último test hidrostático', v: ext.lastHydroTest || '—' },
+                  { l:'Intervalo hidrostático', v: `${hydroIntervalYears(ext)} años${hydroExpiryDate(ext) ? ' · vence ' + hydroExpiryDate(ext) : ''}` },
+                  { l:'Homolograma', v: ext.homolograma ? ext.homolograma.replace('_',' ').toUpperCase() : '—' },
+                  { l:'Registrado por', v: ext.createdBy || '—' },
+                ].map(row => (
+                  <div key={row.l} className="flex items-start justify-between gap-4 py-3 border-b border-rule">
+                    <span className="text-[15px] text-ink-2 shrink-0">{row.l}</span>
+                    <span className="text-[17px] font-bold text-right min-w-0 break-words"><Num>{String(row.v)}</Num></span>
+                  </div>
+                ))}
+              </div>
+              {!readOnly && (
+                <ActionButton variant="primary" icon="pen" onClick={() => setEditing(true)} className="mt-4">
+                  Editar datos
+                </ActionButton>
+              )}
+              {!readOnly && (
+                <ActionButton variant="danger" icon="trash" onClick={() => { setShowDeleteModal(true); setDeleteConfirm('') }} className="mt-2">
+                  Dar de baja / Eliminar extintor
+                </ActionButton>
+              )}
             </>
           )}
         </div>
@@ -387,197 +398,95 @@ export default function ExtinguisherDetail() {
       {/* ── TAB: QR ── */}
       {tab === 'qr' && (
         <div className="px-4 text-center space-y-4">
-          <div className="card-highlight rounded-2xl border border-white/8 p-6" style={{background:'#1E293B'}}>
-            <p className="font-mono text-[10px] text-slate-500 uppercase tracking-widest mb-4">
-              QR original · permanente
-            </p>
-            <div ref={qrRef} className="inline-block bg-white p-3 rounded-xl">
+          <div className="bg-card border-2 border-ink rounded-md p-5">
+            <p className="font-cond font-bold text-[19px] mb-4">QR original, permanente</p>
+            <div ref={qrRef} className="inline-block bg-white p-3 border-2 border-ink">
               <QRCode value={qrValue} size={200} level="H"/>
             </div>
-            <p className="font-mono text-xs text-slate-500 mt-3">{ext.serial} · {orgName}</p>
-            <p className="font-mono text-[10px] text-slate-700 mt-1">ID: {id.slice(0,12)}...</p>
+            <p className="mt-3 text-[16px] font-bold"><span className="num">{ext.serial}</span> · {orgName}</p>
+            <p className="text-[14px] text-ink-2 mt-1">ID: <span className="num">{id.slice(0,12)}</span>...</p>
           </div>
-          <div className="bg-[#0F172A] border border-white/5 rounded-xl px-4 py-3">
-            <p className="font-mono text-[10px] text-slate-600 text-left">
+          <div className="border-2 border-rule bg-card rounded-md px-4 py-3 text-left">
+            <p className="text-[15px] text-ink-2">
               Este QR es idéntico al original. El ID del extintor nunca cambia, por lo que puedes reimprimir este QR cuantas veces necesites sin perder el historial de inspecciones.
             </p>
           </div>
-          <button onClick={downloadQR}
-            style={{width:'100%',minHeight:52,borderRadius:10,border:'none',background:'#1D6FE8',color:'white',fontWeight:600,fontSize:14,cursor:'pointer',fontFamily:'Inter,sans-serif'}}>
+          <ActionButton variant="primary" icon="download" onClick={downloadQR}>
             Descargar QR (PDF) — Reimprimir
-          </button>
+          </ActionButton>
         </div>
       )}
 
       {/* ── TAB: FOTOS ── */}
       {tab === 'photos' && (
-        <div className="px-4 space-y-4">
-          {/* Photo 1 — Context */}
-          <div>
-            <p className="font-mono text-[10px] text-slate-500 uppercase tracking-widest mb-2">
-              Foto 1 — Entorno / Contexto
-            </p>
-            <p className="text-slate-600 text-xs mb-3">
-              Vista amplia del área. Muestra el pasillo, sala o zona donde está el extintor.
-            </p>
-            {ext.photoContext ? (
-              <div className="relative">
-                <img src={ext.photoContext} alt="contexto"
-                  className="w-full rounded-xl object-cover" style={{maxHeight:220}}/>
-                {!readOnly && <label className="absolute bottom-3 right-3 bg-[#2563EB] text-white font-mono text-xs px-3 py-2 rounded-lg cursor-pointer">
-                  Actualizar
-                  <input type="file" accept="image/*" capture="environment"
-                    onChange={e => handlePhotoUpload(e,'context')} disabled={readOnly} className="hidden"/>
-                </label>}
-              </div>
-            ) : (
-              <label className="flex flex-col items-center justify-center w-full border-2 border-dashed border-white/10 hover:border-[#2563EB] rounded-xl cursor-pointer transition-colors"
-                     style={{minHeight:140}}>
-                {uploadingPhoto === 'context' ? (
-                  <div className="w-6 h-6 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin"/>
-                ) : (
-                  <>
-                    <span className="text-3xl mb-2">📸</span>
-                    <span className="font-mono text-xs text-slate-500 uppercase tracking-widest">Foto de entorno</span>
-                    <span className="font-mono text-[10px] text-slate-700 mt-1">Vista desde 3-4 metros</span>
-                  </>
-                )}
-                <input type="file" accept="image/*" capture="environment"
-                  onChange={e => handlePhotoUpload(e,'context')} disabled={readOnly} className="hidden"/>
-              </label>
-            )}
-          </div>
-
-          {/* Photo 2 — Close up */}
-          <div>
-            <p className="font-mono text-[10px] text-slate-500 uppercase tracking-widest mb-2">
-              Foto 2 — Identificación directa
-            </p>
-            <p className="text-slate-600 text-xs mb-3">
-              Primer plano del extintor con el QR visible. Confirma que es el equipo correcto.
-            </p>
-            {ext.photoClose ? (
-              <div className="relative">
-                <img src={ext.photoClose} alt="primer plano"
-                  className="w-full rounded-xl object-cover" style={{maxHeight:220}}/>
-                {!readOnly && <label className="absolute bottom-3 right-3 bg-[#2563EB] text-white font-mono text-xs px-3 py-2 rounded-lg cursor-pointer">
-                  Actualizar
-                  <input type="file" accept="image/*" capture="environment"
-                    onChange={e => handlePhotoUpload(e,'close')} disabled={readOnly} className="hidden"/>
-                </label>}
-              </div>
-            ) : (
-              <label className="flex flex-col items-center justify-center w-full border-2 border-dashed border-white/10 hover:border-[#2563EB] rounded-xl cursor-pointer transition-colors"
-                     style={{minHeight:140}}>
-                {uploadingPhoto === 'close' ? (
-                  <div className="w-6 h-6 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin"/>
-                ) : (
-                  <>
-                    <span className="text-3xl mb-2">🔍</span>
-                    <span className="font-mono text-xs text-slate-500 uppercase tracking-widest">Foto de extintor</span>
-                    <span className="font-mono text-[10px] text-slate-700 mt-1">Primer plano con QR visible</span>
-                  </>
-                )}
-                <input type="file" accept="image/*" capture="environment"
-                  onChange={e => handlePhotoUpload(e,'close')} disabled={readOnly} className="hidden"/>
-              </label>
-            )}
-          </div>
+        <div className="px-4 space-y-6">
+          {photoSlot({ type: 'context', field: 'photoContext', alt: 'contexto', title: 'Foto 1 — Entorno / Contexto', help: 'Vista amplia del área. Muestra el pasillo, sala o zona donde está el extintor.', emptyTitle: 'Foto de entorno', emptyHint: 'Vista desde 3-4 metros' })}
+          {photoSlot({ type: 'close', field: 'photoClose', alt: 'primer plano', title: 'Foto 2 — Identificación directa', help: 'Primer plano del extintor con el QR visible. Confirma que es el equipo correcto.', emptyTitle: 'Foto de extintor', emptyHint: 'Primer plano con QR visible' })}
         </div>
       )}
 
       {/* HISTORY TAB */}
       {tab === 'history' && (
-        <div className="px-4 space-y-3 pb-4">
+        <div className="pb-4">
           {!historyLoaded ? (
-            <div className="flex justify-center py-10">
-              <div className="w-6 h-6 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin"/>
-            </div>
+            <p className="px-4 py-10 text-center text-[17px] text-ink-2" role="status">Cargando historial...</p>
           ) : history.length === 0 ? (
-            <div className="text-center py-12">
-              <p className="font-mono text-slate-600 text-sm uppercase tracking-widest">Sin historial</p>
-              <p className="font-mono text-slate-700 text-xs mt-1">Este extintor aún no ha sido inspeccionado</p>
+            <div className="text-center py-12 px-4">
+              <p className="font-cond font-bold text-[22px]">Sin historial</p>
+              <p className="text-[16px] text-ink-2 mt-1">Este extintor aún no ha sido inspeccionado</p>
             </div>
           ) : (
-            history.map((h, i) => {
-              const allOk = Object.values(h.item.checks||{}).every(v=>v===true)
-              const GREEN = '#16A34A', RED = '#DC2626', AMBER = '#D97706'
-              return (
-                <div key={i} className="card-highlight rounded-xl border border-white/8 p-4"
-                     style={{background:'#1E293B', borderLeftWidth:3, borderLeftColor: h.item.result==='ok' ? GREEN : RED}}>
-                  <div className="flex items-start justify-between mb-2">
-                    <div>
-                      <p className="font-mono text-sm font-bold text-white">{h.date}</p>
-                      <p className="font-mono text-[10px] text-slate-500 mt-0.5 uppercase tracking-widest">{h.inspectorName}</p>
-                    </div>
-                    <span className="font-mono text-xs font-bold px-2 py-1 rounded-lg"
-                          style={{background: h.item.result==='ok' ? GREEN+'22':RED+'22',
-                                  color: h.item.result==='ok' ? GREEN : RED}}>
-                      {h.item.result==='ok' ? '✓ OK' : '⚠ NOV'}
-                    </span>
+            history.map((h, i) => (
+              <div key={i} className="bg-card border-b border-rule px-4 py-3">
+                <div className="flex items-start justify-between gap-3 mb-2">
+                  <div>
+                    <p className="num font-bold text-[20px] leading-tight">{h.date}</p>
+                    <p className="text-[14px] text-ink-2">{h.inspectorName}</p>
                   </div>
-                  {/* Mini checklist summary */}
-                  <div className="flex gap-1 flex-wrap mb-2">
-                    {Object.entries(h.item.checks||{}).map(([k,v]) => (
-                      <span key={k} className="font-mono text-[9px] px-1.5 py-0.5 rounded"
-                            style={{background: v ? GREEN+'22':RED+'22', color: v ? GREEN:RED}}>
-                        {k.charAt(0).toUpperCase()+k.slice(1,4)}
-                      </span>
-                    ))}
-                  </div>
-                  {h.item.novedad && (
-                    <p className="font-mono text-xs mt-1" style={{color:AMBER}}>
-                      ⚠ {h.item.novedad}
-                    </p>
-                  )}
+                  <StatusPlate status={h.item.result==='ok' ? 'ok' : 'nov'} label={h.item.result==='ok' ? 'OK' : 'NOV'} />
                 </div>
-              )
-            })
+                {/* Resumen del checklist */}
+                <div className="flex gap-1.5 flex-wrap mb-2">
+                  {Object.entries(h.item.checks||{}).map(([k,v]) => (
+                    <span key={k} className={`inline-flex items-center gap-1 text-[13px] font-bold px-1.5 py-0.5 rounded-xs border-2 ${v ? 'bg-green border-green text-white' : 'border-red text-red bg-card'}`}>
+                      <Icon name={v ? 'check' : 'x'} size={12} strokeWidth={3} />
+                      {k.charAt(0).toUpperCase()+k.slice(1,4)}
+                    </span>
+                  ))}
+                </div>
+                {h.item.novedad && (
+                  <p className="flex items-start gap-1.5 text-[15px] font-bold">
+                    <PlatePicture status="nov" className="size-5 mt-0.5" />
+                    <span>{h.item.novedad}</span>
+                  </p>
+                )}
+              </div>
+            ))
           )}
         </div>
       )}
 
-      {/* Delete confirmation modal */}
+      {/* Confirmación de eliminación */}
       {showDeleteModal && (
-        <div className="fixed inset-0 flex items-end justify-center z-50 px-4 pb-6" style={{background:'rgba(0,0,0,0.85)'}}>
-          <div className="w-full max-w-md rounded-2xl border p-5 card-highlight" style={{background:'#1C0A0A', borderColor:'#EF444444'}}>
-            <p className="font-bold text-base mb-1" style={{color:'#EF4444'}}>⚠ Eliminar extintor</p>
-            <p className="text-slate-300 text-sm mb-1">Esta acción es <span className="font-bold text-white">permanente e irreversible.</span></p>
-            <p className="text-slate-400 text-xs mb-4">Se eliminará el extintor <span className="font-mono font-bold text-white">{ext?.serial}</span> y todo su registro. El historial de inspecciones pasadas que lo incluyen no se verá afectado.</p>
+        <Sheet onClose={() => { setShowDeleteModal(false); setDeleteConfirm('') }} title="Eliminar extintor">
+          <div className="px-4 pb-1">
+            <p className="text-[16px] mb-1">Esta acción es <b>permanente e irreversible.</b></p>
+            <p className="text-[15px] text-ink-2 mb-4">Se eliminará el extintor <b className="num text-ink">{ext?.serial}</b> y todo su registro. El historial de inspecciones pasadas que lo incluyen no se verá afectado.</p>
 
-            <p className="font-mono text-[10px] text-slate-500 uppercase tracking-widest mb-2">
-              Escribe el serial para confirmar
-            </p>
-            <input
-              value={deleteConfirm}
-              onChange={e => setDeleteConfirm(e.target.value)}
-              placeholder={ext?.serial}
-              className="w-full bg-[#0F172A] border text-white rounded-xl px-4 font-mono text-sm focus:outline-none mb-4"
-              style={{minHeight:48, borderColor: deleteConfirm === ext?.serial ? '#EF4444' : 'rgba(255,255,255,0.1)'}}
-            />
+            <label className={labelCls}>Escribe el serial para confirmar</label>
+            <input value={deleteConfirm} onChange={e => setDeleteConfirm(e.target.value)} placeholder={ext?.serial}
+              className={`${inputCls} num mb-4 ${deleteConfirm === ext?.serial ? '!border-red' : ''}`} />
 
             <div className="grid grid-cols-2 gap-3">
-              <button
-                onClick={() => { setShowDeleteModal(false); setDeleteConfirm('') }}
-                className="font-semibold rounded-xl text-sm border border-white/10 text-slate-400"
-                style={{minHeight:48}}>
+              <ActionButton variant="secondary" onClick={() => { setShowDeleteModal(false); setDeleteConfirm('') }}>
                 Cancelar
-              </button>
-              <button
-                onClick={handleDelete}
-                disabled={deleteConfirm !== ext?.serial || deleting}
-                className="font-bold rounded-xl text-sm"
-                style={{
-                  minHeight:48,
-                  background: deleteConfirm === ext?.serial ? '#EF4444' : '#333',
-                  color: deleteConfirm === ext?.serial ? 'white' : '#666',
-                  opacity: deleting ? 0.6 : 1
-                }}>
+              </ActionButton>
+              <ActionButton variant="primary" onClick={handleDelete} disabled={deleteConfirm !== ext?.serial || deleting} className="!text-[16px]">
                 {deleting ? 'Eliminando...' : 'Eliminar definitivamente'}
-              </button>
+              </ActionButton>
             </div>
           </div>
-        </div>
+        </Sheet>
       )}
 
       <AppFooter/>
