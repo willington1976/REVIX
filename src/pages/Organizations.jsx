@@ -3,6 +3,7 @@ import { getDocs, writeBatch, query, orderBy, serverTimestamp, doc } from 'fireb
 import { db } from '../firebase'
 import { orgsCol, siteDoc } from '../lib/paths'
 import { TopBar, AppFooter } from '../components/AppShell'
+import NewUserForm from '../components/NewUserForm'
 import OrgEditor from '../components/OrgEditor'
 import SitesManager from '../components/SitesManager'
 import { ActionButton, EmptyState, Field, Icon, Num, PlatePicture, inputCls } from '../components/ui'
@@ -18,6 +19,8 @@ export default function Organizations() {
   const [form, setForm] = useState(EMPTY)
   const [saving, setSaving] = useState(false)
   const [openId, setOpenId] = useState(null)
+  const [adminFor, setAdminFor] = useState(null) // organización a la que se crea el administrador
+  const [justCreated, setJustCreated] = useState(null) // organización recién creada
   const set = (k, v) => setForm(p => ({ ...p, [k]: v }))
 
   const load = async () => {
@@ -46,10 +49,16 @@ export default function Organizations() {
         name: form.siteName.trim(), address: form.siteAddress.trim(), active: true, zones: [],
       })
       await batch.commit()
+      setJustCreated({ id: ref.id, name: form.name.trim() })
       setForm(EMPTY); setShowForm(false)
       await load()
     } catch (err) { alert('Error al crear la organización: ' + err.message) } finally { setSaving(false) }
   }
+
+  if (adminFor) return (
+    <NewUserForm title="Nuevo administrador" isSuperAdmin orgs={orgs} lockedRole="admin" lockedOrgId={adminFor.id}
+      onCancel={()=>setAdminFor(null)} onCreated={()=>setAdminFor(null)}/>
+  )
 
   const h2 = 'font-cond font-bold text-[22px] leading-tight pb-1 mb-3.5 border-b-2 border-ink'
 
@@ -86,6 +95,14 @@ export default function Organizations() {
           </section>
         )}
 
+        {justCreated && (
+          <section className="bg-card border-2 border-ink rounded-md p-4 flex flex-col gap-3" role="status">
+            <p className="text-[17px]">Organización <b>{justCreated.name}</b> creada.</p>
+            <ActionButton variant="primary" onClick={()=>setAdminFor(justCreated)}>Crear administrador de esta organización</ActionButton>
+            <ActionButton variant="secondary" onClick={()=>setJustCreated(null)}>Ahora no</ActionButton>
+          </section>
+        )}
+
         {loading ? (
           <p className="text-[16px] text-ink-2" role="status">Cargando organizaciones...</p>
         ) : orgs.length === 0 ? (
@@ -106,6 +123,7 @@ export default function Organizations() {
 
             {openId === o.id && (
               <div className="px-4 pb-4 pt-3 border-t-2 border-ink flex flex-col gap-4">
+                <ActionButton variant="secondary" onClick={()=>setAdminFor(o)}>Crear administrador</ActionButton>
                 <SitesManager orgId={o.id}/>
                 <h3 className={h2}>Datos de la organización</h3>
                 <OrgEditor key={o.id} org={o} canEditStatus onSaved={load}/>
