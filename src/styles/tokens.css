@@ -39,6 +39,14 @@
 /* Cifras: siempre Archivo con numerales tabulares */
 @utility num { font-family: var(--font-display); font-stretch: 75%; font-variant-numeric: tabular-nums lining-nums; }
 
+/* Retícula de plano técnico (solo detrás de la tarjeta) */
+@utility grid-bg {
+  background-color: var(--color-paper);
+  background-image: linear-gradient(var(--color-grid) 1px, transparent 1px), linear-gradient(90deg, var(--color-grid) 1px, transparent 1px);
+  background-size: 16px 16px;
+  background-position: -1px -1px;
+}
+
 @layer base {
   html { -webkit-text-size-adjust: 100%; }
   body {
