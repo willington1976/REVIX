@@ -14,3 +14,17 @@ export function GaugeIllustration({ className = '' }) {
     </svg>
   )
 }
+
+// Manguera con grieta de ejemplo: apoyo visual junto al texto del ítem.
+export function HoseIllustration({ className = '' }) {
+  return (
+    <svg viewBox="0 0 300 114" role="img" aria-label="Manguera de extintor"
+      className={`block w-full h-auto fill-none stroke-ink ${className}`} strokeLinecap="round" strokeLinejoin="round">
+      <rect x="30" y="38" width="34" height="38" rx="4" fill="var(--color-ink)" stroke="none" />
+      <path d="M64 57C120 57 118 96 170 92S236 46 250 46" strokeWidth="14" />
+      <path d="M64 57C120 57 118 96 170 92S236 46 250 46" stroke="var(--color-card)" strokeWidth="7" />
+      <rect x="248" y="32" width="26" height="28" rx="4" fill="var(--color-ink)" stroke="none" />
+      <path d="M122 70l8-9-6-4 8-9" strokeWidth="3" />
+    </svg>
+  )
+}
