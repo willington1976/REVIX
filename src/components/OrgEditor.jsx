@@ -119,7 +119,7 @@ export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
         <Field label="Versión"><input value={form.formVersion} onChange={e=>set('formVersion',e.target.value)} placeholder="04" className={`${inputCls} num`}/></Field>
         <Field label="Aprobación"><input value={form.formApprovalDate} onChange={e=>set('formApprovalDate',e.target.value)} placeholder="29/11/2022" className={`${inputCls} num`}/></Field>
       </div>
-      <p className="text-[14px] text-ink-2">Si completas alguno de estos tres campos, el PDF muestra la franja institucional.</p>
+      <p className="text-[14px] text-ink-2">La fila de control documental aparece siempre en el PDF. Si dejas un campo vacío, sale en blanco para llenarlo a mano.</p>
 
       <Sub>Cargos que firman el formato</Sub>
       <p className="text-[14px] text-ink-2">Elige una sugerencia o escribe el cargo. Vacío usa el texto del formato.</p>
