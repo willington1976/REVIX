@@ -5,13 +5,11 @@ import { orgsCol, siteDoc } from '../lib/paths'
 import { TopBar, AppFooter } from '../components/AppShell'
 import OrgEditor from '../components/OrgEditor'
 import SitesManager from '../components/SitesManager'
-import { inp, lbl, card } from '../lib/formStyles'
+import { ActionButton, EmptyState, Field, Icon, Num, PlatePicture, inputCls } from '../components/ui'
 
 const SECTORS = ['Empresa','Aeropuerto','Colegio','Hospital','Conjunto residencial','Otro']
 
 const EMPTY = { name:'', nit:'', sector:'Empresa', city:'', siteName:'', siteAddress:'' }
-
-const Field = ({ label, children }) => <div><label style={lbl}>{label}</label>{children}</div>
 
 export default function Organizations() {
   const [orgs, setOrgs] = useState([])
@@ -53,60 +51,63 @@ export default function Organizations() {
     } catch (err) { alert('Error al crear la organización: ' + err.message) } finally { setSaving(false) }
   }
 
+  const h2 = 'font-cond font-bold text-[22px] leading-tight pb-1 mb-3.5 border-b-2 border-ink'
+
   return (
-    <div style={{minHeight:'100vh', background:'#111827', paddingBottom:80}}>
+    <div className="min-h-dvh bg-paper pb-20">
       <TopBar title="Organizaciones" back
         right={
-          <button onClick={()=>setShowForm(s=>!s)}
-            style={{width:36,height:36,borderRadius:8,border:'none',background:'#15803D',
-                    color:'white',fontSize:20,cursor:'pointer'}}>
-            {showForm ? '×' : '+'}
+          <button onClick={()=>setShowForm(s=>!s)} aria-label={showForm ? 'Cerrar formulario' : 'Nueva organización'}
+            className="size-14 shrink-0 flex items-center justify-center bg-red text-white rounded-md">
+            <Icon name={showForm ? 'x' : 'plus'} size={28} />
           </button>
         }/>
 
-      <div style={{padding:'16px', display:'flex', flexDirection:'column', gap:12}}>
+      <div className="p-4 flex flex-col gap-4">
         {showForm && (
-          <div style={{...card, display:'flex', flexDirection:'column', gap:14}}>
-            <p style={{...lbl, margin:0, color:'#94A3B8'}}>Nueva organización</p>
-            <Field label="Nombre *"><input value={form.name} onChange={e=>set('name',e.target.value)} style={inp}/></Field>
-            <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:12}}>
-              <Field label="NIT *"><input value={form.nit} onChange={e=>set('nit',e.target.value)} placeholder="900.123.456-7" style={inp}/></Field>
-              <Field label="Ciudad"><input value={form.city} onChange={e=>set('city',e.target.value)} style={inp}/></Field>
+          <section className="bg-card border-2 border-ink rounded-md p-4 flex flex-col gap-3.5">
+            <h2 className={h2}>Nueva organización</h2>
+            <Field label="Nombre *"><input value={form.name} onChange={e=>set('name',e.target.value)} className={inputCls}/></Field>
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5">
+              <Field label="NIT *"><input value={form.nit} onChange={e=>set('nit',e.target.value)} placeholder="900.123.456-7" className={`${inputCls} num`}/></Field>
+              <Field label="Ciudad"><input value={form.city} onChange={e=>set('city',e.target.value)} className={inputCls}/></Field>
             </div>
             <Field label="Sector">
-              <select value={form.sector} onChange={e=>set('sector',e.target.value)} style={{...inp,cursor:'pointer'}}>
+              <select value={form.sector} onChange={e=>set('sector',e.target.value)} className={inputCls}>
                 {SECTORS.map(s=><option key={s} value={s}>{s}</option>)}
               </select>
             </Field>
-            <p style={{...lbl, margin:'4px 0 0', color:'#94A3B8'}}>Primera sede</p>
-            <Field label="Nombre de la sede *"><input value={form.siteName} onChange={e=>set('siteName',e.target.value)} placeholder="Sede principal" style={inp}/></Field>
-            <Field label="Dirección"><input value={form.siteAddress} onChange={e=>set('siteAddress',e.target.value)} style={inp}/></Field>
-            <button onClick={handleCreate} disabled={saving}
-              style={{minHeight:52,borderRadius:10,border:'none',background:'#15803D',color:'white',
-                      fontWeight:600,fontSize:15,cursor:'pointer',opacity:saving?0.7:1}}>
+            <h3 className="font-cond font-bold text-[19px] leading-tight pt-2">Primera sede</h3>
+            <Field label="Nombre de la sede *"><input value={form.siteName} onChange={e=>set('siteName',e.target.value)} placeholder="Sede principal" className={inputCls}/></Field>
+            <Field label="Dirección"><input value={form.siteAddress} onChange={e=>set('siteAddress',e.target.value)} className={inputCls}/></Field>
+            <ActionButton variant="primary" size="lg" onClick={handleCreate} disabled={saving}>
               {saving ? 'Creando...' : 'Crear organización'}
-            </button>
-          </div>
+            </ActionButton>
+          </section>
         )}
 
         {loading ? (
-          [1,2,3].map(i=><div key={i} className="skeleton" style={{height:72,borderRadius:12}}/>)
+          <p className="text-[16px] text-ink-2" role="status">Cargando organizaciones...</p>
         ) : orgs.length === 0 ? (
-          <p style={{textAlign:'center', color:'#475569', fontSize:14, padding:'48px 0'}}>Aún no hay organizaciones</p>
+          <EmptyState title="Aún no hay organizaciones" />
         ) : orgs.map(o => (
-          <div key={o.id} style={{...card, opacity:o.active===false?0.55:1}}>
-            <button onClick={()=>toggleOrg(o.id)}
-              style={{width:'100%',background:'none',border:'none',padding:0,textAlign:'left',cursor:'pointer'}}>
-              <p style={{fontSize:15,fontWeight:600,color:'#F1F5F9',margin:0}}>{o.name}</p>
-              <p style={{fontSize:12,color:'#64748B',margin:'3px 0 0',fontFamily:'JetBrains Mono,monospace'}}>
-                NIT {o.nit} · {o.sector}{o.city ? ` · ${o.city}` : ''}{o.active===false ? ' · INACTIVA' : ''}
-              </p>
+          <div key={o.id} className={`bg-card border-2 border-ink rounded-md ${o.active===false ? 'opacity-70' : ''}`}>
+            <button onClick={()=>toggleOrg(o.id)} aria-expanded={openId === o.id}
+              className="w-full min-h-16 px-4 py-3 flex items-center gap-3 text-left">
+              <span className="flex-1 min-w-0">
+                <span className="block font-cond font-bold text-[22px] leading-tight">{o.name}</span>
+                <span className="block text-[15px] text-ink-2">
+                  <Num>{`NIT ${o.nit}`}</Num> · {o.sector}{o.city ? ` · ${o.city}` : ''}
+                </span>
+              </span>
+              {o.active===false && <span className="inline-flex items-center gap-1 text-[14px] font-bold"><PlatePicture status="exp" className="size-4" />INACTIVA</span>}
+              <Icon name="down" className={`transition-transform ${openId === o.id ? '' : '-rotate-90'}`} />
             </button>
 
             {openId === o.id && (
-              <div style={{marginTop:12, paddingTop:12, borderTop:'1px solid rgba(255,255,255,0.06)', display:'flex', flexDirection:'column', gap:8}}>
+              <div className="px-4 pb-4 pt-3 border-t-2 border-ink flex flex-col gap-4">
                 <SitesManager orgId={o.id}/>
-                <p style={{...lbl, margin:'12px 0 0'}}>Datos de la organización</p>
+                <h3 className={h2}>Datos de la organización</h3>
                 <OrgEditor key={o.id} org={o} canEditStatus onSaved={load}/>
               </div>
             )}

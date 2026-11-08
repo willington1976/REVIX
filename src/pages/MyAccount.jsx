@@ -1,36 +1,24 @@
 import { useState } from 'react'
 import { updatePassword, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth'
-import { auth } from '../firebase'
 import { useAuth } from '../contexts/AuthContext'
-import { useNavigate } from 'react-router-dom'
-import { TopBar, AppFooter } from '../components/AppShell'
+import { TopBar } from '../components/AppShell'
+import { ActionButton, BottomNav, Icon, Num, PlatePicture, inputCls, labelCls } from '../components/ui'
 
 const ROLE_CFG = {
-  superadmin:{label:'Super Admin',color:'#F59E0B',bg:'#451A03'},
-  admin:     {label:'Administrador',color:'#60A5FA',bg:'#1E3A5F'},
-  inspector: {label:'Inspector',color:'#4ADE80',bg:'#052E16'},
+  superadmin:{label:'Super Admin'},
+  admin:     {label:'Administrador'},
+  inspector: {label:'Inspector'},
 }
-const inp = {
-  width:'100%', background:'#111827', border:'1px solid rgba(255,255,255,0.12)',
-  color:'#F1F5F9', borderRadius:10, padding:'0 16px', fontSize:14,
-  minHeight:48, outline:'none', fontFamily:'Inter,sans-serif', boxSizing:'border-box'
-}
-const lbl = {fontSize:11,fontWeight:500,color:'#64748B',display:'block',marginBottom:8,textTransform:'uppercase',letterSpacing:'0.08em'}
 
 const EyeBtn = ({show,onToggle}) => (
-  <button type="button" onClick={onToggle}
-    style={{position:'absolute',right:12,top:'50%',transform:'translateY(-50%)',
-            background:'none',border:'none',cursor:'pointer',color:'#475569',padding:4}}>
-    {show
-      ? <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
-      : <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-    }
+  <button type="button" onClick={onToggle} aria-label={show ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+    className="absolute right-0 top-0 size-14 flex items-center justify-center text-ink">
+    <Icon name={show ? 'eyeoff' : 'eye'} />
   </button>
 )
 
 export default function MyAccount() {
   const { user, profile, orgName, isSuperAdmin } = useAuth()
-  const navigate = useNavigate()
   const cfg = ROLE_CFG[profile?.role] || ROLE_CFG.inspector
 
   const [cur, setCur] = useState('')
@@ -60,95 +48,76 @@ export default function MyAccount() {
   }
 
   return (
-    <div style={{minHeight:'100vh', background:'#111827', paddingBottom:80}}>
+    <div className="min-h-dvh bg-paper pb-24">
       <TopBar title="Mi cuenta" back/>
-      <div style={{padding:'20px 16px', display:'flex', flexDirection:'column', gap:12}}>
+      <div className="px-4 py-5 flex flex-col gap-6">
 
-        {/* Profile card */}
-        <div style={{background:'#1E293B', border:'1px solid rgba(255,255,255,0.10)',
-                     borderRadius:16, padding:20, display:'flex', alignItems:'center', gap:16}}>
-          <div style={{width:56, height:56, borderRadius:14, display:'flex', alignItems:'center',
-                       justifyContent:'center', background:cfg.bg, border:`1px solid ${cfg.color}33`,
-                       flexShrink:0}}>
-            <span style={{fontSize:22, fontWeight:700, color:cfg.color}}>
-              {profile?.name?.charAt(0)?.toUpperCase()||'?'}
-            </span>
+        {/* Perfil */}
+        <div className="flex items-center gap-4">
+          <div className="size-16 shrink-0 bg-ink text-paper flex items-center justify-center rounded-md" aria-hidden="true">
+            <span className="font-cond-x font-black text-[36px] leading-none">{profile?.name?.charAt(0)?.toUpperCase()||'?'}</span>
           </div>
-          <div style={{flex:1, minWidth:0}}>
-            <p style={{fontSize:17, fontWeight:700, color:'#F1F5F9', margin:0,
-                       letterSpacing:'-0.01em'}}>{profile?.name}</p>
-            <p style={{fontSize:12, color:'#64748B', margin:'3px 0 8px',
-                       overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap'}}>{user?.email}</p>
-            <div style={{display:'flex', gap:6, flexWrap:'wrap'}}>
-              <span style={{fontSize:11, fontWeight:600, padding:'3px 8px', borderRadius:6,
-                            background:cfg.bg, color:cfg.color}}>{cfg.label}</span>
-              <span style={{fontSize:11, fontWeight:600, padding:'3px 8px', borderRadius:6,
-                            background:'rgba(255,255,255,0.04)', color:'#64748B',
-                            fontFamily:'JetBrains Mono,monospace'}}>
-                {isSuperAdmin ? 'Plataforma' : orgName}
-              </span>
+          <div className="flex-1 min-w-0">
+            <p className="font-cond-x font-extrabold text-[30px] leading-none break-words">{profile?.name}</p>
+            <p className="text-[15px] text-ink-2 mt-1 truncate">{user?.email}</p>
+            <div className="flex gap-2 flex-wrap mt-2">
+              <span className="font-cond font-bold uppercase text-[14px] tracking-wide border-2 border-ink px-2 py-0.5">{cfg.label}</span>
+              <span className="font-bold text-[14px] border-2 border-rule px-2 py-0.5">{isSuperAdmin ? 'Plataforma' : orgName}</span>
             </div>
           </div>
         </div>
 
-        {/* Change password */}
-        <div style={{background:'#1E293B', border:'1px solid rgba(255,255,255,0.10)',
-                     borderRadius:16, padding:20, display:'flex', flexDirection:'column', gap:14}}>
-          <p style={{fontSize:13, fontWeight:600, color:'#94A3B8', margin:0}}>Cambiar contraseña</p>
-
-          {[
-            {label:'Contraseña actual', v:cur, set:setCur, show:showCur, toggle:()=>setShowCur(p=>!p)},
-            {label:'Nueva contraseña',  v:nw,  set:setNw,  show:showNw,  toggle:()=>setShowNw(p=>!p)},
-            {label:'Confirmar nueva',   v:conf, set:setConf, show:showConf, toggle:()=>setShowConf(p=>!p)},
-          ].map(f=>(
-            <div key={f.label}>
-              <label style={lbl}>{f.label}</label>
-              <div style={{position:'relative'}}>
-                <input type={f.show?'text':'password'} value={f.v}
-                  onChange={e=>f.set(e.target.value)} placeholder="••••••••"
-                  style={{...inp, paddingRight:44}}/>
-                <EyeBtn show={f.show} onToggle={f.toggle}/>
+        {/* Cambiar contraseña */}
+        <section>
+          <h2 className="font-cond font-bold text-[22px] leading-tight pb-1 mb-3.5 border-b-2 border-ink">Cambiar contraseña</h2>
+          <div className="flex flex-col gap-3.5">
+            {[
+              {label:'Contraseña actual', v:cur, set:setCur, show:showCur, toggle:()=>setShowCur(p=>!p)},
+              {label:'Nueva contraseña',  v:nw,  set:setNw,  show:showNw,  toggle:()=>setShowNw(p=>!p)},
+              {label:'Confirmar nueva',   v:conf, set:setConf, show:showConf, toggle:()=>setShowConf(p=>!p)},
+            ].map(f=>(
+              <div key={f.label}>
+                <label className={labelCls}>{f.label}</label>
+                <div className="relative">
+                  <input type={f.show?'text':'password'} value={f.v}
+                    onChange={e=>f.set(e.target.value)} placeholder="••••••••"
+                    className={`${inputCls} pr-14`}/>
+                  <EyeBtn show={f.show} onToggle={f.toggle}/>
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
 
-          {msg && (
-            <div style={{borderRadius:8, padding:'10px 14px',
-                         background:msg.t==='ok'?'rgba(21,128,61,0.08)':'rgba(220,38,38,0.08)',
-                         border:`1px solid ${msg.t==='ok'?'rgba(74,222,128,0.2)':'rgba(248,113,113,0.2)'}`}}>
-              <p style={{fontSize:13, color:msg.t==='ok'?'#4ADE80':'#F87171', margin:0}}>
-                {msg.t==='ok'?'✓ ':''}{msg.v}
-              </p>
-            </div>
-          )}
+            {msg && (
+              <div role={msg.t==='ok' ? 'status' : 'alert'}
+                className={`flex items-start gap-2.5 bg-card border-2 rounded-md px-3.5 py-2.5 text-[15px] font-bold ${msg.t==='ok' ? 'border-green' : 'border-red'}`}>
+                {msg.t==='ok' ? <PlatePicture status="ok" className="size-5 mt-0.5" /> : <Icon name="alert" className="text-red" />}
+                <p>{msg.v}</p>
+              </div>
+            )}
 
-          <button onClick={handleChange} disabled={saving}
-            style={{minHeight:48, borderRadius:10, border:'none', background:'#1D6FE8',
-                    color:'white', fontWeight:600, fontSize:14, cursor:'pointer',
-                    opacity:saving?0.7:1, fontFamily:'Inter,sans-serif'}}>
-            {saving?'Actualizando...':'Actualizar contraseña'}
-          </button>
-        </div>
+            <ActionButton variant="primary" size="lg" onClick={handleChange} disabled={saving}>
+              {saving?'Actualizando...':'Actualizar contraseña'}
+            </ActionButton>
+          </div>
+        </section>
 
-        {/* App info */}
-        <div style={{background:'#1E293B', border:'1px solid rgba(255,255,255,0.10)',
-                     borderRadius:16, padding:20}}>
-          <p style={{fontSize:13, fontWeight:600, color:'#94A3B8', margin:'0 0 14px'}}>Información del sistema</p>
+        {/* Información del sistema */}
+        <section>
+          <h2 className="font-cond font-bold text-[22px] leading-tight pb-1 border-b-2 border-ink">Información del sistema</h2>
           {[
             ['Aplicación','REVIX v1.0'],
             ['Sistema','Inspección de extintores'],
             ['Organización', isSuperAdmin ? 'Plataforma' : orgName],
             ['Rol',cfg.label],
           ].map(([k,v])=>(
-            <div key={k} style={{display:'flex',justifyContent:'space-between',alignItems:'center',
-                                  padding:'10px 0',borderBottom:'1px solid rgba(255,255,255,0.04)'}}>
-              <span style={{fontSize:13,color:'#475569'}}>{k}</span>
-              <span style={{fontSize:13,fontWeight:500,color:'#94A3B8',fontFamily:k==='Organización'?'JetBrains Mono,monospace':'Inter,sans-serif'}}>{v}</span>
+            <div key={k} className="flex justify-between items-center gap-4 py-3 border-b border-rule">
+              <span className="text-[15px] text-ink-2">{k}</span>
+              <span className="text-[16px] font-bold text-right"><Num>{v}</Num></span>
             </div>
           ))}
-        </div>
+        </section>
       </div>
-      <AppFooter/>
+      <BottomNav />
     </div>
   )
 }

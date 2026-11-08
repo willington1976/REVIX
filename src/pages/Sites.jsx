@@ -2,25 +2,24 @@ import { useAuth } from '../contexts/AuthContext'
 import { TopBar, AppFooter } from '../components/AppShell'
 import OrgEditor from '../components/OrgEditor'
 import SitesManager from '../components/SitesManager'
-import { lbl, card } from '../lib/formStyles'
 
 // Solo admin: datos de SU organización y sus sedes (con zonas).
 // El sector y el estado de la organización solo los cambia el superadmin.
 export default function Sites() {
   const { org, orgId, refreshOrg } = useAuth()
   return (
-    <div style={{minHeight:'100vh', background:'#111827', paddingBottom:80}}>
+    <div className="min-h-dvh bg-paper pb-20">
       <TopBar title="Organización y sedes" back/>
-      <div style={{padding:16, display:'flex', flexDirection:'column', gap:16}}>
-        <div style={card}>
-          <p style={{...lbl, color:'#94A3B8'}}>Mi organización</p>
+      <div className="p-4 flex flex-col gap-7">
+        <section>
+          <h2 className="font-cond font-bold text-[22px] leading-tight pb-1 mb-3.5 border-b-2 border-ink">Mi organización</h2>
           {org
             ? <OrgEditor key={org.id} org={org} onSaved={refreshOrg}/>
-            : <div className="skeleton" style={{height:120, borderRadius:12}}/>}
-        </div>
-        <div style={card}>
+            : <p className="text-[16px] text-ink-2" role="status">Cargando organización...</p>}
+        </section>
+        <section>
           <SitesManager orgId={orgId} onChanged={refreshOrg}/>
-        </div>
+        </section>
       </div>
       <AppFooter/>
     </div>

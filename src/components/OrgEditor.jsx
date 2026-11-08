@@ -2,14 +2,14 @@ import { useState } from 'react'
 import { updateDoc, serverTimestamp } from 'firebase/firestore'
 import { uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage'
 import { orgDoc, brandingLogoRef } from '../lib/paths'
-import { inp, lbl, btnPrimary } from '../lib/formStyles'
 import { DEFAULT_SIGNATURE_LABELS } from '../utils/signatureLabels'
+import { ActionButton, Field, inputCls, textareaCls } from './ui'
 
 const SECTORS = ['Empresa','Aeropuerto','Colegio','Hospital','Conjunto residencial','Otro']
 const MAX_LOGO_BYTES = 1024 * 1024
 const LOGO_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg' }
 
-const Field = ({ label, children }) => <div><label style={lbl}>{label}</label>{children}</div>
+const Sub = ({ children }) => <h3 className="font-cond font-bold text-[19px] leading-tight pt-2">{children}</h3>
 
 // Datos de la organización y su identidad para el PDF.
 // El sector y el estado activo solo los cambia el superadmin (canEditStatus).
@@ -69,61 +69,60 @@ export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
   }
 
   return (
-    <div style={{display:'flex',flexDirection:'column',gap:14}}>
-      <Field label="Nombre *"><input value={form.name} onChange={e=>set('name',e.target.value)} style={inp}/></Field>
-      <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12}}>
-        <Field label="NIT *"><input value={form.nit} onChange={e=>set('nit',e.target.value)} style={inp}/></Field>
-        <Field label="Ciudad"><input value={form.city} onChange={e=>set('city',e.target.value)} style={inp}/></Field>
+    <div className="flex flex-col gap-3.5">
+      <Field label="Nombre *"><input value={form.name} onChange={e=>set('name',e.target.value)} className={inputCls}/></Field>
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5">
+        <Field label="NIT *"><input value={form.nit} onChange={e=>set('nit',e.target.value)} className={`${inputCls} num`}/></Field>
+        <Field label="Ciudad"><input value={form.city} onChange={e=>set('city',e.target.value)} className={inputCls}/></Field>
       </div>
       {canEditStatus && (
-        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12}}>
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5">
           <Field label="Sector">
-            <select value={form.sector} onChange={e=>set('sector',e.target.value)} style={{...inp,cursor:'pointer'}}>
+            <select value={form.sector} onChange={e=>set('sector',e.target.value)} className={inputCls}>
               {SECTORS.map(s=><option key={s} value={s}>{s}</option>)}
             </select>
           </Field>
           <Field label="Estado">
-            <select value={form.active ? '1' : '0'} onChange={e=>set('active',e.target.value==='1')} style={{...inp,cursor:'pointer'}}>
+            <select value={form.active ? '1' : '0'} onChange={e=>set('active',e.target.value==='1')} className={inputCls}>
               <option value="1">Activa</option><option value="0">Inactiva</option>
             </select>
           </Field>
         </div>
       )}
 
-      <p style={{...lbl,margin:'6px 0 0',color:'#94A3B8'}}>Encabezado del informe PDF (opcional)</p>
-      <div style={{display:'flex',alignItems:'center',gap:12}}>
-        <div style={{width:64,height:64,borderRadius:10,background:'#fff',display:'flex',alignItems:'center',
-                     justifyContent:'center',overflow:'hidden',flexShrink:0}}>
-          {logoUrl ? <img src={logoUrl} alt="logo" style={{maxWidth:'100%',maxHeight:'100%'}}/>
-                   : <span style={{fontSize:10,color:'#64748B'}}>REVIX</span>}
+      <Sub>Encabezado del informe PDF (opcional)</Sub>
+      <div className="flex items-center gap-3.5">
+        <div className="size-16 shrink-0 bg-white border-2 border-ink flex items-center justify-center overflow-hidden">
+          {logoUrl ? <img src={logoUrl} alt="logo" className="max-w-full max-h-full"/>
+                   : <span className="font-cond-x font-black text-[18px]">REVIX</span>}
         </div>
-        <label style={{...btnPrimary,display:'inline-flex',alignItems:'center',padding:'0 16px',opacity:uploading?0.6:1}}>
+        <label className={`inline-flex items-center justify-center min-h-14 px-5 rounded-md bg-red text-white font-cond font-bold uppercase tracking-[.03em] text-[18px] cursor-pointer ${uploading ? 'opacity-60' : ''}`}>
           {uploading ? 'Subiendo...' : (logoUrl ? 'Cambiar logo' : 'Subir logo')}
-          <input type="file" accept="image/png,image/jpeg" onChange={handleLogo} disabled={uploading} style={{display:'none'}}/>
+          <input type="file" accept="image/png,image/jpeg" onChange={handleLogo} disabled={uploading} className="hidden"/>
         </label>
       </div>
-      <p style={{fontSize:11,color:'#475569',margin:0}}>PNG o JPG, máximo 1 MB. Sin logo se usa el de REVIX.</p>
-      <div style={{display:'grid',gridTemplateColumns:'1fr 1fr 1fr',gap:8}}>
-        <Field label="Código"><input value={form.formCode} onChange={e=>set('formCode',e.target.value)} placeholder="MSER 5.0-12-006" style={inp}/></Field>
-        <Field label="Versión"><input value={form.formVersion} onChange={e=>set('formVersion',e.target.value)} placeholder="04" style={inp}/></Field>
-        <Field label="Aprobación"><input value={form.formApprovalDate} onChange={e=>set('formApprovalDate',e.target.value)} placeholder="29/11/2022" style={inp}/></Field>
+      <p className="text-[14px] text-ink-2">PNG o JPG, máximo 1 MB. Sin logo se usa el de REVIX.</p>
+      <div className="grid grid-cols-1 min-[480px]:grid-cols-3 gap-3">
+        <Field label="Código"><input value={form.formCode} onChange={e=>set('formCode',e.target.value)} placeholder="MSER 5.0-12-006" className={`${inputCls} num`}/></Field>
+        <Field label="Versión"><input value={form.formVersion} onChange={e=>set('formVersion',e.target.value)} placeholder="04" className={`${inputCls} num`}/></Field>
+        <Field label="Aprobación"><input value={form.formApprovalDate} onChange={e=>set('formApprovalDate',e.target.value)} placeholder="29/11/2022" className={`${inputCls} num`}/></Field>
       </div>
-      <p style={{fontSize:11,color:'#475569',margin:0}}>Si completas alguno de estos tres campos, el PDF muestra la franja institucional.</p>
+      <p className="text-[14px] text-ink-2">Si completas alguno de estos tres campos, el PDF muestra la franja institucional.</p>
 
-      <p style={{...lbl,margin:'6px 0 0',color:'#94A3B8'}}>Etiquetas de firma del PDF (opcional)</p>
-      <div style={{display:'grid',gridTemplateColumns:'1fr 1fr 1fr',gap:8}}>
-        <Field label="Firma 1"><input value={form.sigInspector} onChange={e=>set('sigInspector',e.target.value)} placeholder={DEFAULT_SIGNATURE_LABELS.inspector} style={inp}/></Field>
-        <Field label="Firma 2"><input value={form.sigResponsable} onChange={e=>set('sigResponsable',e.target.value)} placeholder={DEFAULT_SIGNATURE_LABELS.responsable} style={inp}/></Field>
-        <Field label="Firma 3"><input value={form.sigSupervisor} onChange={e=>set('sigSupervisor',e.target.value)} placeholder={DEFAULT_SIGNATURE_LABELS.supervisor} style={inp}/></Field>
+      <Sub>Etiquetas de firma del PDF (opcional)</Sub>
+      <div className="grid grid-cols-1 min-[480px]:grid-cols-3 gap-3">
+        <Field label="Firma 1"><input value={form.sigInspector} onChange={e=>set('sigInspector',e.target.value)} placeholder={DEFAULT_SIGNATURE_LABELS.inspector} className={inputCls}/></Field>
+        <Field label="Firma 2"><input value={form.sigResponsable} onChange={e=>set('sigResponsable',e.target.value)} placeholder={DEFAULT_SIGNATURE_LABELS.responsable} className={inputCls}/></Field>
+        <Field label="Firma 3"><input value={form.sigSupervisor} onChange={e=>set('sigSupervisor',e.target.value)} placeholder={DEFAULT_SIGNATURE_LABELS.supervisor} className={inputCls}/></Field>
       </div>
       <Field label="Título de la columna de firma (una línea por renglón)">
         <textarea rows={3} value={form.sigColumn} onChange={e=>set('sigColumn',e.target.value)}
-          placeholder={DEFAULT_SIGNATURE_LABELS.column} style={{...inp,padding:'10px 16px',resize:'vertical'}}/>
+          placeholder={DEFAULT_SIGNATURE_LABELS.column} className={textareaCls}/>
       </Field>
 
-      <button onClick={handleSave} disabled={saving} style={{...btnPrimary,opacity:saving?0.7:1}}>
+      <ActionButton variant="primary" size="lg" onClick={handleSave} disabled={saving}>
         {saving ? 'Guardando...' : 'Guardar organización'}
-      </button>
+      </ActionButton>
     </div>
   )
 }
