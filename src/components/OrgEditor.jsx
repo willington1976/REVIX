@@ -2,12 +2,19 @@ import { useState } from 'react'
 import { updateDoc, serverTimestamp } from 'firebase/firestore'
 import { uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage'
 import { orgDoc, brandingLogoRef } from '../lib/paths'
-import { DEFAULT_SIGNATURE_LABELS } from '../utils/signatureLabels'
-import { ActionButton, Field, inputCls, textareaCls } from './ui'
+import { DEFAULT_SIGNATURE_LABELS, SIGNATURE_LIMITS, validateSignatureLabels } from '../utils/signatureLabels'
+import { ActionButton, Field, inputCls } from './ui'
 
 const SECTORS = ['Empresa','Aeropuerto','Colegio','Hospital','Conjunto residencial','Otro']
 const MAX_LOGO_BYTES = 1024 * 1024
 const LOGO_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg' }
+
+const SIG_FIELDS = [
+  { key: 'inspector', formKey: 'sigInspector', label: 'Inspector (firma 1)', options: ['Bombero Inspector', 'Brigadista', 'Inspector SST', 'Técnico HSE', 'Coordinador de brigada'] },
+  { key: 'responsable', formKey: 'sigResponsable', label: 'Responsable (firma 2)', options: ['Oficial de Servicio', 'Coordinador SST', 'Jefe de mantenimiento', 'Responsable de la sede'] },
+  { key: 'supervisor', formKey: 'sigSupervisor', label: 'Supervisor (firma 3)', options: ['Líder de Estación', 'Jefe de brigada', 'Supervisor HSE', 'Gerente de la sede'] },
+  { key: 'column', formKey: 'sigColumn', label: 'Encabezado de la columna de firma', options: ['FIRMA BOMBERO QUE EFECTUÓ LA REVISIÓN', 'FIRMA BRIGADISTA QUE EFECTUÓ LA REVISIÓN', 'FIRMA DE QUIEN EFECTUÓ LA REVISIÓN'] },
+]
 
 const Sub = ({ children }) => <h3 className="font-cond font-bold text-[19px] leading-tight pt-2">{children}</h3>
 
@@ -25,9 +32,14 @@ export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
   const set = (k, v) => setForm(p => ({ ...p, [k]: v }))
+  const sigErrors = validateSignatureLabels({
+    inspector: form.sigInspector, responsable: form.sigResponsable, supervisor: form.sigSupervisor, column: form.sigColumn,
+  })
+  const resetSignatures = () => setForm(p => ({ ...p, sigInspector: '', sigResponsable: '', sigSupervisor: '', sigColumn: '' }))
 
   const handleSave = async () => {
     if (!form.name.trim() || !form.nit.trim()) { alert('Nombre y NIT son obligatorios'); return }
+    if (Object.keys(sigErrors).length) { alert('Revisa los cargos que firman: ' + Object.values(sigErrors).join(' ')); return }
     setSaving(true)
     try {
       const data = {
@@ -109,16 +121,18 @@ export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
       </div>
       <p className="text-[14px] text-ink-2">Si completas alguno de estos tres campos, el PDF muestra la franja institucional.</p>
 
-      <Sub>Etiquetas de firma del PDF (opcional)</Sub>
-      <div className="grid grid-cols-1 min-[480px]:grid-cols-3 gap-3">
-        <Field label="Firma 1"><input value={form.sigInspector} onChange={e=>set('sigInspector',e.target.value)} placeholder={DEFAULT_SIGNATURE_LABELS.inspector} className={inputCls}/></Field>
-        <Field label="Firma 2"><input value={form.sigResponsable} onChange={e=>set('sigResponsable',e.target.value)} placeholder={DEFAULT_SIGNATURE_LABELS.responsable} className={inputCls}/></Field>
-        <Field label="Firma 3"><input value={form.sigSupervisor} onChange={e=>set('sigSupervisor',e.target.value)} placeholder={DEFAULT_SIGNATURE_LABELS.supervisor} className={inputCls}/></Field>
-      </div>
-      <Field label="Título de la columna de firma (una línea por renglón)">
-        <textarea rows={3} value={form.sigColumn} onChange={e=>set('sigColumn',e.target.value)}
-          placeholder={DEFAULT_SIGNATURE_LABELS.column} className={textareaCls}/>
-      </Field>
+      <Sub>Cargos que firman el formato</Sub>
+      <p className="text-[14px] text-ink-2">Elige una sugerencia o escribe el cargo. Vacío usa el texto del formato.</p>
+      {SIG_FIELDS.map(f => (
+        <Field key={f.key} label={f.label}>
+          <input list={`sig-${f.key}`} value={form[f.formKey]} onChange={e=>set(f.formKey,e.target.value)}
+            placeholder={DEFAULT_SIGNATURE_LABELS[f.key]} maxLength={SIGNATURE_LIMITS[f.key] + 20}
+            aria-invalid={!!sigErrors[f.key]} className={inputCls}/>
+          <datalist id={`sig-${f.key}`}>{f.options.map(o => <option key={o} value={o}/>)}</datalist>
+          {sigErrors[f.key] && <p role="alert" className="text-[14px] text-red mt-1">{sigErrors[f.key]}</p>}
+        </Field>
+      ))}
+      <ActionButton variant="secondary" size="md" onClick={resetSignatures}>Restablecer textos del formato</ActionButton>
 
       <ActionButton variant="primary" size="lg" onClick={handleSave} disabled={saving}>
         {saving ? 'Guardando...' : 'Guardar organización'}
