@@ -12,7 +12,6 @@ import { fromOptionState, zoneModel, zoneValue } from '../utils/otherOption'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
 import { ActionButton, DateField, Field, PlatePicture, Section, inputCls } from '../components/ui'
-import jsPDF from 'jspdf'
 
 const TYPES = EXTINGUISHER_TYPES
 
@@ -62,9 +61,10 @@ export default function ExtinguisherForm() {
     } catch(err) { alert('Error: '+err.message) } finally { setSaving(false) }
   }
 
-  const downloadQR = () => {
+  const downloadQR = async () => {
     const canvas = qrRef.current?.querySelector('canvas')
     if (!canvas) return
+    const { default: jsPDF } = await import('jspdf')
     const pdf = new jsPDF({format:[80,80],unit:'mm'})
     pdf.setFillColor(255,255,255); pdf.rect(0,0,80,80,'F')
     pdf.addImage(canvas.toDataURL('image/png'),'PNG',10,6,60,60)

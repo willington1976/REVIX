@@ -15,7 +15,6 @@ import { worstStatus, LEVEL_LABEL, hydroIntervalYears, hydroExpiryDate } from '.
 import SiteSelect from '../components/SiteSelect'
 import { EXTINGUISHER_TYPES, defaultHydroYears } from '../utils/extinguisherTypes'
 import { toOptionState, fromOptionState, zoneModel, zoneValue, OTHER } from '../utils/otherOption'
-import jsPDF from 'jspdf'
 import { formatDate } from '../utils/formatDate'
 
 const TYPES = EXTINGUISHER_TYPES
@@ -125,9 +124,10 @@ export default function ExtinguisherDetail() {
     }
   }
 
-  const downloadQR = () => {
+  const downloadQR = async () => {
     const canvas = qrRef.current?.querySelector('canvas')
     if (!canvas) return
+    const { default: jsPDF } = await import('jspdf')
     const pdf = new jsPDF({ format: [80, 80], unit: 'mm' })
     pdf.setFillColor(255, 255, 255)
     pdf.rect(0, 0, 80, 80, 'F')

@@ -10,7 +10,6 @@ import { useNavigate } from 'react-router-dom'
 import { Html5Qrcode } from 'html5-qrcode'
 import { TopBar, AppFooter } from '../components/AppShell'
 import { decodeQRPayload } from '../utils/qrHelpers'
-import { generateInspectionPDF } from '../utils/generatePDF'
 import { loadOrgBranding } from '../utils/branding'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
@@ -45,6 +44,7 @@ export default function InspectSession() {
 
   const [phase, setPhase] = useState('start')
   const [compactHead, setCompactHead] = useState(false)
+  const [genPdf, setGenPdf] = useState(false)
 
   // Encabezado del checklist: se compacta al bajar y se expande al volver arriba (histéresis para evitar saltos).
   useEffect(() => {
@@ -251,6 +251,9 @@ export default function InspectSession() {
 
       // 3) PDF (si falla, el informe ya está guardado y se puede regenerar desde Informes)
       try {
+        setGenPdf(true)
+        // jsPDF y las fuentes del PDF se descargan solo ahora
+        const { generateInspectionPDF } = await import('../utils/generatePDF')
         const pdfDoc = generateInspectionPDF(data,items,omitidos,await loadOrgBranding(org))
         const fileName = `REVIX_Inspeccion_${orgId}_${sessionDate}.pdf`
         const file = new File([pdfDoc.output('blob')], fileName, { type:'application/pdf' })
@@ -265,7 +268,7 @@ export default function InspectSession() {
       // 4) Borrador, si existía
       try { await commit(deleteDoc(draftDoc(orgId))) } catch { /* el borrador sobrante no es crítico */ }
       navigate('/reports')
-    } catch(err) { alert('Error: '+err.message) } finally { setSaving(false) }
+    } catch(err) { alert('Error: '+err.message) } finally { setSaving(false); setGenPdf(false) }
   }
 
   const itemResults = CHECKS.map(c => checks[c.key]===true ? 'ok' : checks[c.key]===false ? 'no' : null)
@@ -641,7 +644,7 @@ export default function InspectSession() {
       </div>
       <div className="fixed bottom-0 inset-x-0 z-20 bg-paper border-t-2 border-ink px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <ActionButton variant="primary" size="lg" icon="download" onClick={handleFinish} disabled={saving}>
-          {saving ? 'Guardando...' : 'Finalizar y generar PDF'}
+          {genPdf ? 'Generando PDF…' : saving ? 'Guardando...' : 'Finalizar y generar PDF'}
         </ActionButton>
       </div>
     </div>

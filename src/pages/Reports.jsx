@@ -5,7 +5,6 @@ import { reportOrgId } from '../utils/reportMeta'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
 import { useAuth } from '../contexts/AuthContext'
-import { generateInspectionPDF } from '../utils/generatePDF'
 import { loadOrgBranding } from '../utils/branding'
 import { TopBar } from '../components/AppShell'
 import { BottomNav, EmptyState, Icon, Num, PlatePicture } from '../components/ui'
@@ -19,6 +18,7 @@ export default function Reports() {
   const [reports, setReports] = useState([])
   const [loading, setLoading] = useState(true)
   const [collapsedYears, setCollapsedYears] = useState({})
+  const [generatingId, setGeneratingId] = useState(null)
 
   useEffect(() => {
     getDocs(query(reportsCol(orgId),orderBy('createdAt','desc')))
@@ -36,6 +36,8 @@ export default function Reports() {
   }, [orgId])
 
   const handleOpen = async (r) => {
+    if (generatingId) return
+    setGeneratingId(r.id)
     try {
       const items = (r.items||[]).map(item=>({
         ...item,
@@ -47,6 +49,8 @@ export default function Reports() {
           signage:item.checks.signage===true,
         } : {}
       }))
+      // jsPDF y las fuentes del PDF se descargan solo ahora, al generar el informe
+      const { generateInspectionPDF } = await import('../utils/generatePDF')
       const pdf = generateInspectionPDF(r, items, r.omitidos||[], await loadOrgBranding(org))
       const fileName = `REVIX_Inspeccion_${reportOrgId(r)}_${r.date}.pdf`
       const blob = pdf.output('blob')
@@ -54,7 +58,7 @@ export default function Reports() {
       if (navigator.canShare && navigator.canShare({files:[file]})) {
         await navigator.share({files:[file], title:`Inspección REVIX ${reportOrgId(r)} ${r.date}`})
       } else { pdf.save(fileName) }
-    } catch(err) { alert('Error: '+err.message) }
+    } catch(err) { alert('Error: '+err.message) } finally { setGeneratingId(null) }
   }
 
   const toggleYear = (y) => setCollapsedYears(p=>({...p,[y]:!p[y]}))
@@ -132,7 +136,7 @@ export default function Reports() {
                       const hasOmit = (r.totalOmitidos||0)>0
                       return (
                         <div key={r.id} className="flex items-stretch bg-card border-b border-rule">
-                          <button onClick={()=>handleOpen(r)} className="flex-1 min-w-0 text-left px-4 py-3 min-h-[88px]">
+                          <button onClick={()=>handleOpen(r)} disabled={!!generatingId} className="flex-1 min-w-0 text-left px-4 py-3 min-h-[88px]">
                             <span className="flex items-baseline gap-2 flex-wrap">
                               <span className="num font-bold text-[20px]">{formatDate(r.date)}</span>
                               <span className="num text-[15px] text-ink-2">{r.startTime||'--'} → {r.endTime||'--'}</span>
@@ -151,9 +155,11 @@ export default function Reports() {
                               {hasOmit && <span className="text-ink-2"><span className="num font-bold">{r.totalOmitidos}</span> {r.totalOmitidos===1?'omitido':'omitidos'}</span>}
                             </span>
                           </button>
-                          <button onClick={()=>handleOpen(r)} aria-label={`Descargar PDF del ${formatDate(r.date)}`}
-                            className="w-14 shrink-0 flex items-center justify-center border-l border-rule text-ink">
-                            <Icon name="download" />
+                          <button onClick={()=>handleOpen(r)} disabled={!!generatingId} aria-label={`Descargar PDF del ${formatDate(r.date)}`}
+                            className={`${generatingId===r.id ? 'w-24' : 'w-14'} shrink-0 flex flex-col items-center justify-center gap-0.5 border-l border-rule text-ink disabled:text-ink-2`}>
+                            {generatingId===r.id
+                              ? <span role="status" className="px-1 text-center text-[13px] font-bold leading-tight">Generando PDF…</span>
+                              : <Icon name="download" />}
                           </button>
                         </div>
                       )
