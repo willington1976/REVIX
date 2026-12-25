@@ -8,8 +8,8 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
-      injectRegister: 'auto',
+      registerType: 'prompt',      // el usuario decide cuándo actualizar (ver UpdatePrompt)
+      injectRegister: false,      // el registro se hace en main.jsx
       includeAssets: ['favicon.ico', 'favicon-16x16.png', 'favicon-32x32.png', 'apple-touch-icon.png'],
       manifest: {
         name: 'REVIX - Inspección de Extintores',
@@ -26,7 +26,6 @@ export default defineConfig({
         ]
       },
       workbox: {
-        skipWaiting: true,
         clientsClaim: true,
         navigateFallback: '/index.html',
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],   // incluye /fonts/*.woff2

@@ -14,6 +14,7 @@ import NotFound from './pages/NotFound'
 import Organizations from './pages/Organizations'
 import Sites from './pages/Sites'
 import SyncStatus from './components/SyncStatus'
+import UpdatePrompt from './components/UpdatePrompt'
 
 // roles: roles permitidos · needsOrg: requiere una organización activa (el superadmin
 // solo la tiene en modo soporte) · writes: pantalla de escritura, bloqueada en modo soporte.
@@ -46,6 +47,7 @@ function AppRoutes() {
       <Route path="*" element={<NotFound/>} />
     </Routes>
     <SyncStatus />
+    <UpdatePrompt />
     </div>
   )
 }
