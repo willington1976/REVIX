@@ -4,6 +4,7 @@ import { extinguishersCol, extinguisherDoc, reportsCol, draftDoc, inspectionPhot
 import { commit } from '../lib/offlineWrite'
 import { compressImage, enqueuePhoto } from '../lib/photoQueue'
 import { syncPhotos } from '../lib/photoSync'
+import { saveInspection, loadInspection, clearInspection } from '../lib/inspectionStore'
 import { toast } from '../lib/toast'
 import { useAuth } from '../contexts/AuthContext'
 import { useNavigate } from 'react-router-dom'
@@ -55,7 +56,7 @@ export default function InspectSession() {
     return () => { window.removeEventListener('scroll', onScroll); setCompactHead(false) }
   }, [phase])
   const [sessionDate, setSessionDate] = useState(new Date().toISOString().split('T')[0])
-  const [startTime] = useState(new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'}))
+  const [startTime, setStartTime] = useState(new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'}))
   const [rawExt, setRawExt] = useState([])
   const [currentExt, setCurrentExt] = useState(null)
   const [checks, setChecks] = useState(defaultChecks())
@@ -71,6 +72,31 @@ export default function InspectSession() {
   const [draftExists, setDraftExists] = useState(false)
   const [savingDraft, setSavingDraft] = useState(false)
   const [showDraftModal, setShowDraftModal] = useState(false)
+  // Inspección en curso guardada en el dispositivo: null = aún no se revisó · false = no hay · objeto = hay
+  const [localDraft, setLocalDraft] = useState(null)
+
+  useEffect(() => {
+    let alive = true
+    loadInspection(orgId, user.uid)
+      .then(d => { if (alive) setLocalDraft(d?.inspected?.length ? d : false) })
+      .catch(() => { if (alive) setLocalDraft(false) })
+    return () => { alive = false }
+  }, [orgId, user.uid])
+
+  // Autoguardado en cada cambio (solo cuando ya se decidió retomar/descartar)
+  useEffect(() => {
+    if (localDraft !== false || inspected.length === 0) return
+    saveInspection(orgId, user.uid, { sessionDate, startTime, siteId: sel.siteId, inspected }).catch(console.error)
+  }, [inspected, sessionDate, startTime, sel.siteId, localDraft, orgId, user.uid])
+
+  const resumeLocal = () => {
+    setSessionDate(localDraft.sessionDate || sessionDate)
+    if (localDraft.startTime) setStartTime(localDraft.startTime)
+    if (localDraft.siteId) sel.setSiteId(localDraft.siteId)
+    setInspected(localDraft.inspected)
+    setLocalDraft(false)
+  }
+  const discardLocal = () => { clearInspection(orgId, user.uid).catch(console.error); setLocalDraft(false) }
 
   useEffect(() => {
     const init = async () => {
@@ -188,6 +214,7 @@ export default function InspectSession() {
         savedAt: serverTimestamp(),
       }))
       setDraftExists(true)
+      await clearInspection(orgId, user.uid)
       alert(`Sesión guardada. Llevas ${inspected.length} extintor${inspected.length!==1?'es':''} inspeccionado${inspected.length!==1?'s':''}. Puedes retomar mañana.`)
       navigate('/')
     } catch(err) { alert('Error al guardar: '+err.message) }
@@ -265,7 +292,8 @@ export default function InspectSession() {
       } catch(err) {
         if (err?.name !== 'AbortError') toast('Informe guardado. No se pudo generar el PDF: '+err.message+' (puedes generarlo desde Informes)', { ms:8000 })
       }
-      // 4) Borrador, si existía
+      // 4) Borrador, si existía (y la copia local)
+      await clearInspection(orgId, user.uid).catch(console.error)
       try { await commit(deleteDoc(draftDoc(orgId))) } catch { /* el borrador sobrante no es crítico */ }
       navigate('/reports')
     } catch(err) { alert('Error: '+err.message) } finally { setSaving(false); setGenPdf(false) }
@@ -321,6 +349,16 @@ export default function InspectSession() {
           Iniciar nueva inspección
         </ActionButton>
       </div>
+
+      {localDraft && (
+        <Sheet onClose={()=>{}} title="Inspección sin terminar"
+          subtitle={`${localDraft.inspected.length} extintor${localDraft.inspected.length!==1?'es':''} ya revisado${localDraft.inspected.length!==1?'s':''} en este dispositivo.`}>
+          <div className="grid grid-cols-2 gap-3 px-4">
+            <ActionButton variant="secondary" onClick={discardLocal} className="!text-[16px]">Descartar</ActionButton>
+            <ActionButton variant="primary" onClick={resumeLocal} className="!text-[16px]">Retomar inspección</ActionButton>
+          </div>
+        </Sheet>
+      )}
 
       {showDraftModal && (
         <Sheet onClose={()=>setShowDraftModal(false)} title="Sesión guardada encontrada">
