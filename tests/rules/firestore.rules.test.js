@@ -167,18 +167,35 @@ describe('superadmin', () => {
   })
 })
 
-describe('airports/ (modelo anterior) es de solo lectura', () => {
-  it('un usuario sin migrar lee su aeropuerto pero no escribe', async () => {
-    const db = as(U.legacy)
-    await assertSucceeds(getDoc(doc(db, 'airports/EYP/extinguishers/x1')))
-    await assertFails(setDoc(doc(db, 'airports/EYP/extinguishers/x2'), { serial: 'X2' }))
-    await assertFails(updateDoc(doc(db, 'airports/EYP/extinguishers/x1'), { serial: 'hack' }))
-    await assertFails(deleteDoc(doc(db, 'airports/EYP/extinguishers/x1')))
+describe('airports/ (modelo anterior) está cerrado', () => {
+  it('nadie lee ni escribe: ni legado, ni admin, ni superadmin', async () => {
+    for (const uid of [U.legacy, U.inspA, U.adminA, U.sa]) {
+      const db = as(uid)
+      await assertFails(getDoc(doc(db, 'airports/EYP/extinguishers/x1')))
+      await assertFails(getDocs(collection(db, 'airports/EYP/extinguishers')))
+      await assertFails(setDoc(doc(db, 'airports/EYP/extinguishers/x2'), { serial: 'X2' }))
+      await assertFails(deleteDoc(doc(db, 'airports/EYP/extinguishers/x1')))
+    }
   })
-  it('nadie escribe, ni siquiera el superadmin; otras orgs no leen', async () => {
-    await assertFails(setDoc(doc(as(U.sa), 'airports/EYP/extinguishers/x2'), { serial: 'X2' }))
-    await assertFails(setDoc(doc(as(U.adminA), 'airports/EYP/extinguishers/x2'), { serial: 'X2' }))
-    await assertFails(getDoc(doc(as(U.inspA), 'airports/EYP/extinguishers/x1')))
+})
+
+describe('cuenta desactivada', () => {
+  it('un inspector o admin desactivado no lee nada de su empresa ni escribe', async () => {
+    const db = as(U.inspBlocked)
+    await assertFails(getDoc(doc(db, 'organizations/orgA')))
+    await assertFails(getDocs(collection(db, 'organizations/orgA/extinguishers')))
+    await assertFails(getDocs(collection(db, 'organizations/orgA/reports')))
+    await assertFails(addDoc(collection(db, 'organizations/orgA/reports'), { date: 'x', inspectorUid: U.inspBlocked }))
+    await assertFails(setDoc(doc(db, 'organizations/orgA/drafts/' + U.inspBlocked), { inspected: [] }))
+  })
+  it('un superadmin desactivado tampoco lee ni escribe nada', async () => {
+    const db = as(U.saOff)
+    await assertFails(getDoc(doc(db, 'organizations/orgA')))
+    await assertFails(getDocs(collection(db, 'organizations')))
+    await assertFails(getDoc(doc(db, 'organizations/orgB/extinguishers/e1')))
+    await assertFails(getDoc(doc(db, 'users/inspA')))
+    await assertFails(setDoc(doc(db, 'organizations/nueva'), { name: 'N', nit: '9', sector: 'Hospital', active: true }))
+    await assertFails(deleteDoc(doc(db, 'organizations/orgB/reports/r1')))
   })
 })
 

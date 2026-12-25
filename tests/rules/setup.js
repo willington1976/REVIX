@@ -23,6 +23,7 @@ export const U = {
   adminB: 'adminB', inspB: 'inspB',
   adminOff: 'adminOff', inspOff: 'inspOff',   // organización inactiva
   inspBlocked: 'inspBlocked',                 // usuario desactivado en orgA
+  saOff: 'saOff',                             // superadmin desactivado
   legacy: 'legacy',                           // aún sin migrar: solo airportCode
 }
 
@@ -40,6 +41,7 @@ export async function seed(env) {
       put(`users/${U.adminOff}`, { name: 'Admin Off', role: 'admin', orgId: 'orgOff' }),
       put(`users/${U.inspOff}`, { name: 'Insp Off', role: 'inspector', orgId: 'orgOff' }),
       put(`users/${U.inspBlocked}`, { name: 'Bloqueado', role: 'inspector', orgId: 'orgA', active: false }),
+      put(`users/${U.saOff}`, { name: 'SA Off', role: 'superadmin', active: false }),
       put(`users/${U.legacy}`, { name: 'Legado', role: 'inspector', airportCode: 'EYP' }),
       put('organizations/orgA', { name: 'Org A', nit: '1', sector: 'Empresa', active: true }),
       put('organizations/orgB', { name: 'Org B', nit: '2', sector: 'Colegio', active: true }),

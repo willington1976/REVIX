@@ -8,7 +8,8 @@ service firebase.storage {
     function userProfile() {
       return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
     }
-    function isSuperAdmin() { return isAuth() && userProfile().role == 'superadmin'; }
+    // Un usuario desactivado (active == false) no puede actuar: ni siquiera el superadmin.
+    function isSuperAdmin() { return isAuth() && userProfile().get('active', true) != false && userProfile().role == 'superadmin'; }
     function isMember(orgId) {
       return isAuth() && userProfile().role in ['admin', 'inspector']
         && userProfile().get('active', true) != false
@@ -44,14 +45,7 @@ service firebase.storage {
       allow delete: if isSuperAdmin() || (isOrgAdmin(orgId) && orgIsActive(orgId));
     }
 
-    // ── Rutas antiguas (previas a organizations/): solo lectura para autenticados ──
-    match /inspections/{allPaths=**} {
-      allow read: if isAuth();
-      allow write: if false;
-    }
-    match /extinguishers/{allPaths=**} {
-      allow read: if isAuth();
-      allow write: if false;
-    }
+    // Rutas antiguas (inspections/**, extinguishers/**): CERRADAS. Las fotos migradas se muestran con
+    // download URL (con token), que no depende de estas reglas; ningún código las lee por ruta.
   }
 }

@@ -10,3 +10,7 @@ Las pruebas de ataque a las reglas están en `tests/rules/auditoria-ataques.test
 
 ## Comandos
 `npm run build` · `npm run lint` · `npm test` (unitarias) · `npm run test:rules` (emuladores, requiere Java 21) · `npm run dev:emu`.
+
+## ⚠ Reglas de Firestore/Storage: orden de despliegue
+Las reglas de `sena-ui` **cierran** `airports/` y las rutas antiguas de Storage (`inspections/**`, `extinguishers/**`), obligan `inspectorUid` en los informes y prohíben crear/eliminar usuarios desde el navegador. El `main` actual **todavía usa** esas rutas y crea usuarios desde el cliente.
+**Despliega las reglas (`firebase deploy --only firestore:rules,storage`) SOLO después del merge a `main`** y de desplegar las functions; antes, rompen la producción actual.

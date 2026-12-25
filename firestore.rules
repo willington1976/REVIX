@@ -7,10 +7,10 @@ service cloud.firestore {
     function userProfile() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
-    function isSuperAdmin() { return isAuth() && userProfile().role == 'superadmin'; }
-    function isAdmin() { return isAuth() && userProfile().role in ['admin', 'superadmin']; }
-    // Un usuario desactivado (active == false) no puede actuar.
+    // Un usuario desactivado (active == false) no puede actuar: ni siquiera el superadmin.
     function isActiveUser() { return userProfile().get('active', true) != false; }
+    function isSuperAdmin() { return isAuth() && isActiveUser() && userProfile().role == 'superadmin'; }
+    function isAdmin() { return isAuth() && isActiveUser() && userProfile().role in ['admin', 'superadmin']; }
     // Pertenece a la organización (rol admin o inspector, usuario activo)
     function sameOrg(orgId) {
       return isAuth() && isActiveUser()
@@ -107,12 +107,6 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // ── Modelo anterior: SOLO LECTURA (temporal, para migrar y versiones viejas) ──
-    match /airports/{airportCode}/{document=**} {
-      allow read: if isAuth() && (isSuperAdmin()
-        || userProfile().get('airportCode', null) == airportCode
-        || userProfile().get('orgId', null) == airportCode);
-      allow write: if false;
-    }
+    // Modelo anterior (airports/): CERRADO. Sin regla = acceso denegado para todos.
   }
 }

@@ -83,14 +83,21 @@ describe('fotos de extintores e inspecciones', () => {
   })
 })
 
-describe('rutas antiguas (inspections/**, extinguishers/**)', () => {
-  it('autenticados leen; nadie escribe', async () => {
-    await assertSucceeds(getBytes(ref(store(U.inspA), 'inspections/EYP/old.jpg')))
-    await assertSucceeds(getBytes(ref(store(U.legacy), 'extinguishers/EYP/old_context')))
-    await assertFails(up(U.adminA, 'inspections/EYP/nuevo.jpg', 100, 'image/jpeg'))
-    await assertFails(up(U.sa, 'extinguishers/EYP/nuevo', 100, 'image/jpeg'))
+describe('rutas antiguas (inspections/**, extinguishers/**): cerradas', () => {
+  it('nadie las lee ni escribe, tampoco los autenticados ni el superadmin', async () => {
+    for (const uid of [U.inspA, U.legacy, U.adminA, U.sa]) {
+      await assertFails(getBytes(ref(store(uid), 'inspections/EYP/old.jpg')))
+      await assertFails(getBytes(ref(store(uid), 'extinguishers/EYP/old_context')))
+      await assertFails(up(uid, 'inspections/EYP/nuevo.jpg', 100, 'image/jpeg'))
+    }
   })
   it('sin sesión no lee', async () => {
     await assertFails(getBytes(ref(env.unauthenticatedContext().storage(), 'inspections/EYP/old.jpg')))
+  })
+  it('una cuenta desactivada (incluido un superadmin) no lee fotos de la organización', async () => {
+    await assertFails(getBytes(ref(store(U.inspBlocked), 'organizations/orgA/extinguishers/e1_close')))
+    await assertFails(getBytes(ref(store(U.saOff), 'organizations/orgA/extinguishers/e1_close')))
+    await assertFails(getBytes(ref(store(U.saOff), 'organizations/orgA/branding/logo.png')))
+    await assertSucceeds(getBytes(ref(store(U.inspA), 'organizations/orgA/extinguishers/e1_close')))
   })
 })
