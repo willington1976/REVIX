@@ -205,17 +205,16 @@ export default function InspectSession() {
     if (inspected.length === 0) return
     setSavingDraft(true)
     try {
-      await commit(setDoc(draftDoc(orgId, user.uid), {
+      const out = await commit(setDoc(draftDoc(orgId, user.uid), {
         sessionDate,
         startTime,
         inspectorName: profile.name,
         inspectorUid: user.uid,
         inspected: inspected.map(({photo:_,...rest})=>rest), // exclude File objects
         savedAt: serverTimestamp(),
-      }))
+      }), { ref: draftDoc(orgId, user.uid), onSynced: () => clearInspection(orgId, user.uid).catch(console.error) })
       setDraftExists(true)
-      await clearInspection(orgId, user.uid)
-      alert(`Sesión guardada. Llevas ${inspected.length} extintor${inspected.length!==1?'es':''} inspeccionado${inspected.length!==1?'s':''}. Puedes retomar mañana.`)
+      alert(`Sesión ${out==='queued'?'pendiente de sincronizar':'guardada'}. Llevas ${inspected.length} extintor${inspected.length!==1?'es':''} inspeccionado${inspected.length!==1?'s':''}. Puedes retomar mañana.`)
       navigate('/')
     } catch(err) { alert('Error al guardar: '+err.message) }
     finally { setSavingDraft(false) }
@@ -234,7 +233,7 @@ export default function InspectSession() {
   }
 
   const handleDiscardDraft = async () => {
-    await commit(deleteDoc(draftDoc(orgId, user.uid)))
+    await commit(deleteDoc(draftDoc(orgId, user.uid)), { ref: draftDoc(orgId, user.uid) })
     setDraftExists(false)
     setShowDraftModal(false)
   }
@@ -265,7 +264,7 @@ export default function InspectSession() {
         totalOmitidos:omitidos.length, createdAt:serverTimestamp(),
       }
       // 1) El informe primero: nunca se pierde por una foto pendiente
-      await commit(setDoc(reportRef, data))
+      await commit(setDoc(reportRef, data), { ref: reportRef, onSynced: () => clearInspection(orgId, user.uid).catch(console.error) })
       // 2) Fotos a la cola persistente (si una no se puede guardar, se avisa pero el informe ya existe)
       let lostPhotos = 0
       for (const p of photos) {
@@ -292,9 +291,8 @@ export default function InspectSession() {
       } catch(err) {
         if (err?.name !== 'AbortError') toast('Informe guardado. No se pudo generar el PDF: '+err.message+' (puedes generarlo desde Informes)', { ms:8000 })
       }
-      // 4) Borrador, si existía (y la copia local)
-      await clearInspection(orgId, user.uid).catch(console.error)
-      try { await commit(deleteDoc(draftDoc(orgId, user.uid))) } catch { /* el borrador sobrante no es crítico */ }
+      // 4) Borrador, si existía (la copia local se borra al confirmar el servidor el informe)
+      try { await commit(deleteDoc(draftDoc(orgId, user.uid)), { ref: draftDoc(orgId, user.uid) }) } catch { /* el borrador sobrante no es crítico */ }
       navigate('/reports')
     } catch(err) { alert('Error: '+err.message) } finally { setSaving(false); setGenPdf(false) }
   }

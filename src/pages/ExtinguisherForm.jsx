@@ -56,7 +56,7 @@ export default function ExtinguisherForm() {
         hydroIntervalYears: Number(form.hydroIntervalYears) || defaultHydroYears(finalType),
         serial: form.serial.trim(),
         createdAt:serverTimestamp(), createdBy:profile.name||'admin', active:true,
-      }))
+      }), { ref })
       setSavedId(ref.id)
     } catch(err) { alert('Error: '+err.message) } finally { setSaving(false) }
   }

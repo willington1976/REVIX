@@ -115,7 +115,7 @@ export default function ExtinguisherDetail() {
         hydroIntervalYears: Number(form.hydroIntervalYears) || defaultHydroYears(finalType),
         homolograma: form.homolograma || '',
         updatedAt: serverTimestamp(),
-      }))
+      }), { ref: extinguisherDoc(orgId, id) })
       setExt(f => ({ ...f, ...form, type: finalType, hydroIntervalYears: Number(form.hydroIntervalYears) || defaultHydroYears(finalType) }))
       setEditing(false)
     } catch (err) {
@@ -146,7 +146,7 @@ export default function ExtinguisherDetail() {
     if (deleteConfirm !== ext.serial) { alert('El serial no coincide'); return }
     setDeleting(true)
     try {
-      await commit(deleteDoc(extinguisherDoc(orgId, id)))
+      await commit(deleteDoc(extinguisherDoc(orgId, id)), { ref: extinguisherDoc(orgId, id) })
       navigate('/extinguishers')
     } catch(err) {
       alert('Error al eliminar: ' + err.message)
