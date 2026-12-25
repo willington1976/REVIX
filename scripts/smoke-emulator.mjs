@@ -63,7 +63,7 @@ console.log('\ninspector@eyp.test')
   ok(!(await allowed(deleteDoc(doc(db, 'organizations/EYP/extinguishers/ext-pqs')))), 'NO borra un extintor')
   ok(!(await allowed(setDoc(doc(db, 'organizations/EYP/sites/nueva'), { name: 'N' }))), 'NO crea sedes')
   ok(!(await allowed(updateDoc(doc(db, 'users', uid), { role: 'admin' }))), 'NO se sube el rol a sí mismo')
-  ok(await allowed(setDoc(doc(db, 'organizations/EYP/drafts/current'), { inspected: [] })), 'guarda el borrador')
+  ok(await allowed(setDoc(doc(db, 'organizations/EYP/drafts/' + uid), { inspected: [] })), 'guarda el borrador')
 }
 
 console.log('\nsuperadmin@revix.test')

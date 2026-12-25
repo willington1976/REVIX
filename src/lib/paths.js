@@ -17,8 +17,9 @@ export const extinguisherDoc = (orgId, extId) => doc(extinguishersCol(orgId), ex
 export const reportsCol = (orgId) => collection(orgDoc(orgId), 'reports')
 export const reportDoc = (orgId, reportId) => doc(reportsCol(orgId), reportId)
 
-// Borrador de la inspección en curso
-export const draftDoc = (orgId) => doc(collection(orgDoc(orgId), 'drafts'), 'current')
+// Borrador de la inspección en curso: uno por usuario (organizations/{orgId}/drafts/{uid}).
+// La ruta antigua drafts/current (uno por empresa) ya no se lee.
+export const draftDoc = (orgId, uid) => doc(collection(orgDoc(orgId), 'drafts'), uid)
 
 export const usersCol = () => collection(db, 'users')
 export const userDoc = (uid) => doc(db, 'users', uid)

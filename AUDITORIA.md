@@ -250,3 +250,10 @@ git log --all -G'(private_key|BEGIN .*PRIVATE|AIza...)' --name-only   # 1e
 curl -sD - https://revix-sooty.vercel.app/{,sw.js,manifest.webmanifest,assets/x.js}   # 1g, 4b, transversal
 firebase firestore:databases:list|backups:schedules:list --project revix-bc8c4 --json # 6 (solo lectura)
 ```
+
+
+---
+
+## Notas de corrección
+
+- **Borradores (tarea 3):** el borrador pasó de `organizations/{orgId}/drafts/current` (uno por empresa) a `organizations/{orgId}/drafts/{uid}`. Los borradores que existan en la ruta antigua son datos de prueba: el código dejó de leerlos y no se migran.

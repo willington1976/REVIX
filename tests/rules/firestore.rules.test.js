@@ -42,7 +42,7 @@ describe('inspector', () => {
     const db = as(U.inspA)
     await assertSucceeds(getDoc(doc(db, 'organizations/orgA/extinguishers/e1')))
     await assertSucceeds(addDoc(collection(db, 'organizations/orgA/reports'), { date: '2026-02-02' }))
-    await assertSucceeds(setDoc(doc(db, 'organizations/orgA/drafts/current'), { inspected: [] }))
+    await assertSucceeds(setDoc(doc(db, 'organizations/orgA/drafts/inspA'), { inspected: [] }))
     await assertSucceeds(getDoc(doc(db, 'organizations/orgA/sites/principal')))
   })
   it('NO registra ni edita extintores (la interfaz solo lo permite al admin)', async () => {
@@ -190,7 +190,7 @@ describe('organización inactiva', () => {
       await assertFails(setDoc(doc(db, 'organizations/orgOff/extinguishers/nuevo'), { serial: 'N' }))
       await assertFails(updateDoc(doc(db, 'organizations/orgOff/extinguishers/e1'), { zone: 'x' }))
       await assertFails(addDoc(collection(db, 'organizations/orgOff/reports'), { date: 'x' }))
-      await assertFails(setDoc(doc(db, 'organizations/orgOff/drafts/current'), { inspected: [] }))
+      await assertFails(setDoc(doc(db, 'organizations/orgOff/drafts/' + uid), { inspected: [] }))
     }
   })
   it('su admin no edita sedes, organización ni usuarios', async () => {
@@ -204,5 +204,37 @@ describe('organización inactiva', () => {
     const db = as(U.sa)
     await assertSucceeds(setDoc(doc(db, 'organizations/orgOff/extinguishers/nuevo'), { serial: 'N' }))
     await assertSucceeds(updateDoc(doc(db, 'organizations/orgOff'), { active: true }))
+  })
+})
+
+describe('borrador por usuario (drafts/{uid})', () => {
+  const draft = (org, uid) => `organizations/${org}/drafts/${uid}`
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), draft('orgA', 'inspB2')), { inspected: [1] }))
+    await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), draft('orgA', U.inspA)), { inspected: [1] }))
+  })
+  it('el dueño lee, escribe y borra el suyo', async () => {
+    const db = as(U.inspA)
+    await assertSucceeds(getDoc(doc(db, draft('orgA', U.inspA))))
+    await assertSucceeds(setDoc(doc(db, draft('orgA', U.inspA)), { inspected: [1, 2] }))
+    await assertSucceeds(deleteDoc(doc(db, draft('orgA', U.inspA))))
+  })
+  it('el inspector A no lee, sobrescribe ni borra el borrador de otro inspector', async () => {
+    const db = as(U.inspA)
+    await assertFails(getDoc(doc(db, draft('orgA', 'inspB2'))))
+    await assertFails(setDoc(doc(db, draft('orgA', 'inspB2')), { inspected: [] }))
+    await assertFails(deleteDoc(doc(db, draft('orgA', 'inspB2'))))
+  })
+  it('un admin de la misma empresa puede borrarlo, pero no leerlo ni escribirlo', async () => {
+    const db = as(U.adminA)
+    await assertFails(getDoc(doc(db, draft('orgA', U.inspA))))
+    await assertFails(setDoc(doc(db, draft('orgA', U.inspA)), { inspected: [] }))
+    await assertSucceeds(deleteDoc(doc(db, draft('orgA', U.inspA))))
+  })
+  it('un admin de otra empresa no lo borra', async () => {
+    await assertFails(deleteDoc(doc(as(U.adminB), draft('orgA', U.inspA))))
+  })
+  it('la ruta antigua drafts/current ya no sirve a un inspector', async () => {
+    await assertFails(setDoc(doc(as(U.inspA), draft('orgA', 'current')), { inspected: [] }))
   })
 })

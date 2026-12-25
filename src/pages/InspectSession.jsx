@@ -102,7 +102,7 @@ export default function InspectSession() {
     const init = async () => {
       const [extSnap, draftSnap] = await Promise.all([
         getDocs(extinguishersCol(orgId)),
-        getDoc(draftDoc(orgId))
+        getDoc(draftDoc(orgId, user.uid))
       ])
       setRawExt(extSnap.docs.map(d=>({id:d.id,...d.data()})))
       if (draftSnap.exists()) setDraftExists(true)
@@ -205,11 +205,11 @@ export default function InspectSession() {
     if (inspected.length === 0) return
     setSavingDraft(true)
     try {
-      await commit(setDoc(draftDoc(orgId), {
+      await commit(setDoc(draftDoc(orgId, user.uid), {
         sessionDate,
         startTime,
         inspectorName: profile.name,
-        inspectorUid: profile.uid || '',
+        inspectorUid: user.uid,
         inspected: inspected.map(({photo:_,...rest})=>rest), // exclude File objects
         savedAt: serverTimestamp(),
       }))
@@ -223,7 +223,7 @@ export default function InspectSession() {
 
   const handleResumeDraft = async () => {
     try {
-      const snap = await getDoc(draftDoc(orgId))
+      const snap = await getDoc(draftDoc(orgId, user.uid))
       if (!snap.exists()) return
       const draft = snap.data()
       setSessionDate(draft.sessionDate || sessionDate)
@@ -234,7 +234,7 @@ export default function InspectSession() {
   }
 
   const handleDiscardDraft = async () => {
-    await commit(deleteDoc(draftDoc(orgId)))
+    await commit(deleteDoc(draftDoc(orgId, user.uid)))
     setDraftExists(false)
     setShowDraftModal(false)
   }
@@ -294,7 +294,7 @@ export default function InspectSession() {
       }
       // 4) Borrador, si existía (y la copia local)
       await clearInspection(orgId, user.uid).catch(console.error)
-      try { await commit(deleteDoc(draftDoc(orgId))) } catch { /* el borrador sobrante no es crítico */ }
+      try { await commit(deleteDoc(draftDoc(orgId, user.uid))) } catch { /* el borrador sobrante no es crítico */ }
       navigate('/reports')
     } catch(err) { alert('Error: '+err.message) } finally { setSaving(false); setGenPdf(false) }
   }

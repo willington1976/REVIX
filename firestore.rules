@@ -61,10 +61,13 @@ service cloud.firestore {
         allow update, delete: if canAdminWrite(orgId);
       }
 
-      // Borrador de la inspección en curso
+      // Borrador de la inspección en curso: uno por usuario (drafts/{uid}).
+      // Solo su dueño lo lee y escribe; un admin de la misma empresa puede borrarlo.
       match /drafts/{draftId} {
-        allow read: if canRead(orgId);
-        allow create, update, delete: if canWrite(orgId);
+        allow read: if sameOrg(orgId) && draftId == request.auth.uid;
+        allow create, update: if sameOrg(orgId) && orgIsActive(orgId) && draftId == request.auth.uid;
+        allow delete: if (sameOrg(orgId) && orgIsActive(orgId) && draftId == request.auth.uid)
+          || isOrgAdmin(orgId);
       }
     }
 
