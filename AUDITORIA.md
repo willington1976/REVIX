@@ -210,21 +210,21 @@ Evidencia (CLI de Firebase, solo lectura, proyecto de producción):
 
 ## Fallas ordenadas por gravedad
 
-| # | Gravedad | Falla | Referencia |
-|---|---|---|---|
-| 1 | **Crítica** | Sin respaldos: PITR apagado, 0 copias programadas, retención 1 h, sin protección de borrado | §6 |
-| 2 | **Alta** | La inspección en curso vive solo en memoria y la app se recarga sola al actualizarse | §3g, §4a |
-| 3 | **Alta** | Borrador único por organización: los inspectores se pisan; se retoma/borra el de otro | §3f |
-| 4 | **Alta** | Sin monitoreo de errores (cliente ni función); función sin aislamiento por org | §7 |
-| 5 | **Alta** | Producción corre `main`, no la rama auditada; reglas desplegadas desconocidas | transversal, §1h |
-| 6 | Media | Informes forjables/alterables/borrables; `inspectorUid` siempre vacío | §1b |
-| 7 | Media | Rutas legadas de Storage y `airports/` abiertas (también a usuarios desactivados) | §1c |
-| 8 | Media | Alta de usuarios desde el cliente: registro abierto, contraseña de 6, Auth huérfano | §1d |
-| 9 | Media | Éxito falso offline, pantalla en blanco al arrancar si falla el perfil | §3a |
-| 10 | Media | Sin paginación (Informes sin límite); informe en un solo documento (≈2,000 ítems) | §5, §3e |
-| 11 | Media | Dependencias con 3+1 críticas y 11 altas; sin CI; flujos críticos sin pruebas | §1f, §2b |
-| 12 | Media | Push no funciona en iOS (permiso sin gesto); un token por usuario | §4d |
-| 13 | Baja | Sin CSP/X-Frame-Options; asset inexistente devuelve 200; spinner infinito; serial duplicable; bundle de 427 kB; 15 avisos de lint | §1g, §4b, §3a, §3c, §3b, §2a |
+| # | Gravedad | Falla | Referencia | Estado tras corrección |
+|---|---|---|---|---|
+| 1 | **Crítica** | Sin respaldos: PITR apagado, 0 copias programadas, retención 1 h, sin protección de borrado | §6 | **PENDIENTE EN CONSOLA** — activar PITR y copias programadas (no es código) |
+| 2 | **Alta** | La inspección en curso vive solo en memoria y la app se recarga sola al actualizarse | §3g, §4a | **CORREGIDO** (`20a31bd` IndexedDB, `4ff234a` aviso de versión) |
+| 3 | **Alta** | Borrador único por organización: los inspectores se pisan; se retoma/borra el de otro | §3f | **CORREGIDO** (`0db29f7`) — `drafts/{uid}` |
+| 4 | **Alta** | Sin monitoreo de errores (cliente ni función); función sin aislamiento por org | §7 | **PARCIAL** — `runAlerts` aísla por organización (`aa89c79`). **NO APLICADO**: monitoreo externo de errores (requiere elegir un servicio) |
+| 5 | **Alta** | Producción corre `main`, no la rama auditada; reglas desplegadas desconocidas | transversal, §1h | **PENDIENTE EN CONSOLA** — hacer merge a `main` y desplegar (ver orden en CLAUDE.md) |
+| 6 | Media | Informes forjables/alterables/borrables; `inspectorUid` siempre vacío | §1b | **CORREGIDO** (`42b24d3`). **NO APLICADO**: B6 (el inspector puede cambiar su `name`); la identidad del informe la fija `inspectorUid` |
+| 7 | Media | Rutas legadas de Storage y `airports/` abiertas (también a usuarios desactivados) | §1c | **CORREGIDO en el repo** (`0a67b02`); las reglas se despliegan **después** del merge a `main` |
+| 8 | Media | Alta de usuarios desde el cliente: registro abierto, contraseña de 6, Auth huérfano | §1d | **CORREGIDO en el repo** (`1f85050`); **PENDIENTE EN CONSOLA**: desplegar functions y desactivar el registro público |
+| 9 | Media | Éxito falso offline, pantalla en blanco al arrancar si falla el perfil | §3a | **CORREGIDO** (`4beee80` estado honesto, `aa89c79` error de perfil) |
+| 10 | Media | Sin paginación (Informes sin límite); informe en un solo documento (≈2,000 ítems) | §5, §3e | **NO APLICADO** — paginación y partición del informe: fuera del alcance de esta ronda |
+| 11 | Media | Dependencias con 3+1 críticas y 11 altas; sin CI; flujos críticos sin pruebas | §1f, §2b | **CORREGIDO** — dependencias (`614dfce`, `edd8e0c`, `7abf4f4`, `fbfd072`), CI (`1354720`), pruebas nuevas en cada commit. Quedan 4 moderadas en producción (build-time, `vite-plugin-pwa`/`workbox-build`) |
+| 12 | Media | Push no funciona en iOS (permiso sin gesto); un token por usuario | §4d | **NO APLICADO** — push en iOS no estaba en el alcance |
+| 13 | Baja | Sin CSP/X-Frame-Options; asset inexistente devuelve 200; spinner infinito; serial duplicable; bundle de 427 kB; 15 avisos de lint | §1g, §4b, §3a, §3c, §3b, §2a | **PARCIAL** — cabeceras y CSP en reporte (`1354720`), spinner con límite de 15 s (`aa89c79`). **NO APLICADO**: assets 404, serial duplicable, bundle, lint |
 
 ## Lo que debes probar tú manualmente
 
@@ -257,3 +257,8 @@ firebase firestore:databases:list|backups:schedules:list --project revix-bc8c4 -
 ## Notas de corrección
 
 - **Borradores (tarea 3):** el borrador pasó de `organizations/{orgId}/drafts/current` (uno por empresa) a `organizations/{orgId}/drafts/{uid}`. Los borradores que existan en la ruta antigua son datos de prueba: el código dejó de leerlos y no se migran.
+
+- **Informes (tarea 4):** la app nunca actualiza un informe después de crearlo (las fotos usan ruta determinista y no tocan el informe), así que `update` quedó denegado para todos. `create` exige `inspectorUid == auth.uid` y miembro activo de esa empresa; `delete` solo admin de la empresa o superadmin. Los informes anteriores sin `inspectorUid` siguen legibles.
+- **Usuarios (tarea 5):** crear/desactivar/eliminar solo por Cloud Functions (`createOrgUser`, `setOrgUserDisabled`, `deleteOrgUser`); las reglas de `users` ya no permiten create ni delete desde el navegador. Contraseña mínima: 10.
+- **Storage legado (tarea 8):** ningún código lee fotos por ruta; las fotos migradas se muestran con download URL (con token), que no depende de las reglas. Por eso `airports/`, `inspections/**` y `extinguishers/**` se cerraron del todo.
+- **Dependencias (tarea 9)** — antes → después: producción 20 (1 baja, 7 moderadas, 9 altas, 3 críticas) → **4 moderadas**; todo el repo 44 (3/26/12/3) → **17** (16 moderadas, 1 alta, en herramientas de desarrollo); `functions/` 15 (12 moderadas, 2 altas, 1 crítica) → **0**. Sin `--force`. Pendiente por riesgo: `firebase-tools` 16 exige Java 25 (se mantiene 15); `vite-plugin-pwa` solo ofrece "arreglo" bajando de versión.
