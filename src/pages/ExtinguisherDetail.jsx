@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import LoadingNote from '../components/LoadingNote'
 import { getDoc, updateDoc, deleteDoc, serverTimestamp, query, orderBy, limit, getDocs } from 'firebase/firestore'
 import { extinguisherDoc, reportsCol, extinguisherPhotoPath } from '../lib/paths'
 import { commit } from '../lib/offlineWrite'
@@ -181,7 +182,7 @@ export default function ExtinguisherDetail() {
 
   if (loading) return (
     <div className="min-h-dvh bg-paper flex items-center justify-center" role="status">
-      <p className="text-[17px] text-ink-2">Cargando...</p>
+      <LoadingNote className="text-[17px] text-ink-2" label="Cargando..." />
     </div>
   )
 
@@ -425,7 +426,7 @@ export default function ExtinguisherDetail() {
       {tab === 'history' && (
         <div className="pb-4">
           {!historyLoaded ? (
-            <p className="px-4 py-10 text-center text-[17px] text-ink-2" role="status">Cargando historial...</p>
+            <LoadingNote className="px-4 py-10 text-center text-[17px] text-ink-2" label="Cargando historial..." />
           ) : history.length === 0 ? (
             <div className="text-center py-12 px-4">
               <p className="font-cond font-bold text-[22px]">Sin historial</p>

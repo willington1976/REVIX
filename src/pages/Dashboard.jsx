@@ -8,6 +8,7 @@ import AlertsBanner from '../components/AlertsBanner'
 import { useNotifications } from '../hooks/useNotifications'
 import { ActionButton, BottomNav, Icon, Num, PlatePicture, SiteSelector, labelCls } from '../components/ui'
 import { formatDate } from '../utils/formatDate'
+import LoadingNote from '../components/LoadingNote'
 
 const ROLE_LABEL = { superadmin:'Super Admin', admin:'Administrador', inspector:'Inspector' }
 
@@ -124,7 +125,7 @@ export default function Dashboard() {
           </div>
 
           {(loadingStats || !stats) ? (
-            <p className="mt-3 text-[16px] text-ink-2" role="status">Cargando estado del mes...</p>
+            <LoadingNote className="mt-3 text-[16px] text-ink-2" label="Cargando estado del mes..." />
           ) : stats?.sinInspeccion ? (
             <div className="mt-3">
               <div className="flex items-center gap-2.5 border-2 border-ink bg-yellow rounded-md px-3 py-2.5 font-bold">

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import LoadingNote from '../components/LoadingNote'
 import { getDocs, query, orderBy } from 'firebase/firestore'
 import { extinguishersCol } from '../lib/paths'
 import { worstStatus, LEVEL_LABEL } from '../utils/expiry'
@@ -114,7 +115,7 @@ export default function ExtinguisherList() {
 
       {/* Lista */}
       {loading ? (
-        <p className="px-4 py-6 text-[16px] text-ink-2" role="status">Cargando inventario...</p>
+        <LoadingNote className="px-4 py-6 text-[16px] text-ink-2" label="Cargando inventario..." />
       ) : (
         <div>
           {filtered.map(ext => {

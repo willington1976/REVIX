@@ -7,9 +7,11 @@ export async function runExpiryAlerts({ db, messaging, now = new Date(), log = c
   const usersSnap = await db.collection('users').get()
   const users = usersSnap.docs.map(d => ({ id: d.id, ...d.data() }))
 
-  const summary = { orgsProcessed: 0, orgsSkipped: [], alerts: 0, sent: 0, orgs: [] }
+  const summary = { orgsProcessed: 0, orgsSkipped: [], orgsFailed: [], alerts: 0, sent: 0, orgs: [] }
 
   for (const orgDoc of orgsSnap.docs) {
+    // Una organización con error no detiene a las demás
+    try {
     const org = orgDoc.data()
     if (!isOrgActive(org)) { summary.orgsSkipped.push(orgDoc.id); continue }
     summary.orgsProcessed++
@@ -47,8 +49,12 @@ export async function runExpiryAlerts({ db, messaging, now = new Date(), log = c
         logError(`Error enviando a ${user.id} (${orgDoc.id}):`, err.message)
       }
     }
+    } catch (err) {
+      summary.orgsFailed.push(orgDoc.id)
+      logError(`Error procesando la organización ${orgDoc.id}:`, err)
+    }
   }
 
-  log(`Listo. ${summary.orgsProcessed} organizaciones activas, ${summary.alerts} alertas, ${summary.sent} notificaciones enviadas.`)
+  log(`Listo. ${summary.orgsProcessed} organizaciones activas, ${summary.orgsFailed.length} con error (${summary.orgsFailed.join(', ') || 'ninguna'}), ${summary.alerts} alertas, ${summary.sent} notificaciones enviadas.`)
   return summary
 }

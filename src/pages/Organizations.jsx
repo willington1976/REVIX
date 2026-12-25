@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import LoadingNote from '../components/LoadingNote'
 import { getDocs, writeBatch, query, orderBy, serverTimestamp, doc } from 'firebase/firestore'
 import { db } from '../firebase'
 import { orgsCol, siteDoc } from '../lib/paths'
@@ -104,7 +105,7 @@ export default function Organizations() {
         )}
 
         {loading ? (
-          <p className="text-[16px] text-ink-2" role="status">Cargando organizaciones...</p>
+          <LoadingNote className="text-[16px] text-ink-2" label="Cargando organizaciones..." />
         ) : orgs.length === 0 ? (
           <EmptyState title="Aún no hay organizaciones" />
         ) : orgs.map(o => (

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import LoadingNote from '../components/LoadingNote'
 import { getDocs, query, where, updateDoc } from 'firebase/firestore'
 import { setOrgUserDisabled, deleteOrgUser } from '../lib/userAdmin'
 import { usersCol, userDoc, orgsCol } from '../lib/paths'
@@ -102,7 +103,7 @@ export default function UserManagement() {
 
       {/* Lista de usuarios */}
       {loading ? (
-        <p className="px-4 py-6 text-[16px] text-ink-2" role="status">Cargando usuarios...</p>
+        <LoadingNote className="px-4 py-6 text-[16px] text-ink-2" label="Cargando usuarios..." onRetry={loadUsers} />
       ) : (
         <div>
           {Object.entries(grouped).map(([code, orgUsers]) => (

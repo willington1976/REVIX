@@ -4,6 +4,8 @@ import { getDoc, getDocs } from 'firebase/firestore'
 import { auth } from '../firebase'
 import { userDoc, orgDoc, sitesCol } from '../lib/paths'
 import Splash from '../pages/Splash'
+import ErrorScreen from '../components/ErrorScreen'
+import { withTimeout } from '../lib/withTimeout'
 import { startPhotoSync } from '../lib/photoSync'
 const AuthContext = createContext()
 export const useAuth = () => useContext(AuthContext)
@@ -11,6 +13,8 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [profileError, setProfileError] = useState(null)
+  const [attempt, setAttempt] = useState(0) // "Reintentar" vuelve a suscribirse y recarga el perfil
   const [org, setOrg] = useState(null)
   const [sites, setSites] = useState([])
   const [orgVersion, setOrgVersion] = useState(0) // fuerza recarga tras editar la organización/sedes
@@ -18,12 +22,18 @@ export function AuthProvider({ children }) {
   const [supportOrgId, setSupportOrgId] = useState(null)
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (fu) => {
-      if (fu) { const s = await getDoc(userDoc(fu.uid)); setUser(fu); setProfile(s.exists()?s.data():{}) }
-      else { setUser(null); setProfile(null); setSupportOrgId(null) }
+      if (fu) {
+        setProfileError(null)
+        try {
+          const s = await withTimeout(getDoc(userDoc(fu.uid)), 15000, 'No se pudo cargar tu perfil a tiempo')
+          setUser(fu); setProfile(s.exists()?s.data():{})
+        } catch (err) { console.error('Error cargando el perfil:', err); setProfileError(err) }
+      }
+      else { setUser(null); setProfile(null); setSupportOrgId(null); setProfileError(null) }
       setLoading(false)
     })
     return unsub
-  }, [])
+  }, [attempt])
   const isSuperAdmin = profile?.role === 'superadmin'
   // orgId efectivo. El superadmin no tiene org propia: usa la del modo soporte.
   // TRANSICIÓN: mientras no se ejecute la migración, los usuarios viejos solo
@@ -55,5 +65,8 @@ export function AuthProvider({ children }) {
 
   const login = (e,p) => signInWithEmailAndPassword(auth,e,p)
   const logout = () => { setSupportOrgId(null); return signOut(auth) }
-  return <AuthContext.Provider value={{user,profile,orgId,org,orgName,sites,refreshOrg,isSuperAdmin,isSupport,readOnly,supportOrgId,setSupportOrgId,loading,login,logout}}>{!loading&&children}</AuthContext.Provider>
+  return <AuthContext.Provider value={{user,profile,orgId,org,orgName,sites,refreshOrg,isSuperAdmin,isSupport,readOnly,supportOrgId,setSupportOrgId,loading,login,logout}}>{loading ? <Splash/> : profileError
+    ? <ErrorScreen title="No se pudo cargar tu perfil" message="Revisa tu conexión e inténtalo de nuevo." actionLabel="Reintentar"
+        onAction={()=>{ setLoading(true); setAttempt(a=>a+1) }}/>
+    : children}</AuthContext.Provider>
 }

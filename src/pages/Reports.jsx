@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import LoadingNote from '../components/LoadingNote'
 import { getDocs, query, orderBy } from 'firebase/firestore'
 import { reportsCol } from '../lib/paths'
 import { reportOrgId } from '../utils/reportMeta'
@@ -95,7 +96,7 @@ export default function Reports() {
       )}
 
       {loading ? (
-        <p className="px-4 py-6 text-[16px] text-ink-2" role="status">Cargando informes...</p>
+        <LoadingNote className="px-4 py-6 text-[16px] text-ink-2" label="Cargando informes..." />
       ) : reports.length===0 ? (
         <EmptyState className="pt-16" title="Sin informes aún" text="Los informes aparecen aquí al finalizar una inspección" />
       ) : (

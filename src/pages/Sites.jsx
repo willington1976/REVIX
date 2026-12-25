@@ -1,4 +1,5 @@
 import { useAuth } from '../contexts/AuthContext'
+import LoadingNote from '../components/LoadingNote'
 import { TopBar, AppFooter } from '../components/AppShell'
 import OrgEditor from '../components/OrgEditor'
 import SitesManager from '../components/SitesManager'
@@ -15,7 +16,7 @@ export default function Sites() {
           <h2 className="font-cond font-bold text-[22px] leading-tight pb-1 mb-3.5 border-b-2 border-ink">Mi organización</h2>
           {org
             ? <OrgEditor key={org.id} org={org} onSaved={refreshOrg}/>
-            : <p className="text-[16px] text-ink-2" role="status">Cargando organización...</p>}
+            : <LoadingNote className="text-[16px] text-ink-2" label="Cargando organización..." />}
         </section>
         <section>
           <SitesManager orgId={orgId} onChanged={refreshOrg}/>
