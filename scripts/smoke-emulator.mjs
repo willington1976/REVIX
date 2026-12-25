@@ -57,7 +57,7 @@ console.log('\ninspector@eyp.test')
 {
   const { db, uid } = await session('inspector@eyp.test', 'insp')
   ok((await getDocs(collection(db, 'organizations/EYP/extinguishers'))).size === 6, 'lee 6 extintores')
-  ok(await allowed(setDoc(doc(db, `organizations/EYP/reports/rep-smoke-${RUN}`), { date: '2026-01-01', siteId: 'principal' })), 'crea un informe')
+  ok(await allowed(setDoc(doc(db, `organizations/EYP/reports/rep-smoke-${RUN}`), { date: '2026-01-01', siteId: 'principal', inspectorUid: uid })), 'crea un informe')
   ok(!(await allowed(updateDoc(doc(db, `organizations/EYP/reports/rep-smoke-${RUN}`), { totalOk: 9 }))), 'NO edita un informe')
   ok(!(await allowed(deleteDoc(doc(db, `organizations/EYP/reports/rep-smoke-${RUN}`)))), 'NO borra un informe')
   ok(!(await allowed(deleteDoc(doc(db, 'organizations/EYP/extinguishers/ext-pqs')))), 'NO borra un extintor')

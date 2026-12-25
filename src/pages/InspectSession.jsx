@@ -258,7 +258,7 @@ export default function InspectSession() {
       const data = {
         orgId, orgName:orgName||orgId, orgNit:org?.nit||'',
         siteId:sel.siteId||'', siteName:sel.site?.name||'',
-        date:sessionDate, startTime, endTime, inspectorName:profile.name, inspectorUid:profile.uid||'',
+        date:sessionDate, startTime, endTime, inspectorName:profile.name, inspectorUid:user.uid,
         items, omitidos, totalRegistered:allExt.length, totalInspected:items.length,
         totalOk:items.filter(e=>e.result==='ok').length,
         totalNovedad:items.filter(e=>e.result==='novedad').length,

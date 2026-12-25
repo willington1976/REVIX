@@ -41,7 +41,7 @@ describe('inspector', () => {
   it('puede leer extintores, crear informes y usar el borrador', async () => {
     const db = as(U.inspA)
     await assertSucceeds(getDoc(doc(db, 'organizations/orgA/extinguishers/e1')))
-    await assertSucceeds(addDoc(collection(db, 'organizations/orgA/reports'), { date: '2026-02-02' }))
+    await assertSucceeds(addDoc(collection(db, 'organizations/orgA/reports'), { date: '2026-02-02', inspectorUid: U.inspA }))
     await assertSucceeds(setDoc(doc(db, 'organizations/orgA/drafts/inspA'), { inspected: [] }))
     await assertSucceeds(getDoc(doc(db, 'organizations/orgA/sites/principal')))
   })
@@ -95,7 +95,7 @@ describe('admin de la organización', () => {
     await assertSucceeds(setDoc(doc(db, 'organizations/orgA/extinguishers/nuevo'), { serial: 'N', siteId: 'principal' }))
     await assertSucceeds(updateDoc(doc(db, 'organizations/orgA/extinguishers/e1'), { zone: 'Bodega' }))
     await assertSucceeds(deleteDoc(doc(db, 'organizations/orgA/extinguishers/e1')))
-    await assertSucceeds(updateDoc(doc(db, 'organizations/orgA/reports/r1'), { totalOk: 1 }))
+    await assertFails(updateDoc(doc(db, 'organizations/orgA/reports/r1'), { totalOk: 1 })) // informes inmutables
     await assertSucceeds(deleteDoc(doc(db, 'organizations/orgA/reports/r1')))
     await assertSucceeds(setDoc(doc(db, 'organizations/orgA/sites/nueva'), { name: 'N', active: true, zones: [] }))
     await assertSucceeds(updateDoc(doc(db, 'organizations/orgA/sites/principal'), { zones: ['Bodega'] }))
@@ -236,5 +236,43 @@ describe('borrador por usuario (drafts/{uid})', () => {
   })
   it('la ruta antigua drafts/current ya no sirve a un inspector', async () => {
     await assertFails(setDoc(doc(as(U.inspA), draft('orgA', 'current')), { inspected: [] }))
+  })
+})
+
+describe('informes íntegros', () => {
+  const mk = (db, org, data) => setDoc(doc(db, `organizations/${org}/reports/nuevo`), { date: '2026-03-03', items: [], ...data })
+  it('flujo normal: el inspector crea su informe con su propio uid', async () => {
+    await assertSucceeds(mk(as(U.inspA), 'orgA', { inspectorUid: U.inspA, inspectorName: 'Insp A', orgId: 'orgA' }))
+  })
+  it('un admin también puede crear el suyo', async () => {
+    await assertSucceeds(mk(as(U.adminA), 'orgA', { inspectorUid: U.adminA }))
+  })
+  it('falsificar inspectorUid se deniega', async () => {
+    await assertFails(mk(as(U.inspA), 'orgA', { inspectorUid: U.adminA }))
+    await assertFails(mk(as(U.inspA), 'orgA', { inspectorUid: '' }))
+    await assertFails(mk(as(U.inspA), 'orgA', {}))
+  })
+  it('orgId falso en el cuerpo se deniega', async () => {
+    await assertFails(mk(as(U.inspA), 'orgA', { inspectorUid: U.inspA, orgId: 'orgB' }))
+  })
+  it('crear con una cuenta desactivada se deniega', async () => {
+    await assertFails(mk(as(U.inspBlocked), 'orgA', { inspectorUid: U.inspBlocked }))
+  })
+  it('crear en otra empresa o sin ser inspector/admin se deniega', async () => {
+    await assertFails(mk(as(U.inspA), 'orgB', { inspectorUid: U.inspA }))
+    await assertFails(mk(as(U.sa), 'orgA', { inspectorUid: U.sa }))
+  })
+  it('editar el informe de otro (o el propio) se deniega, también al admin y al superadmin', async () => {
+    await assertSucceeds(mk(as(U.inspA), 'orgA', { inspectorUid: U.inspA }))
+    for (const uid of [U.inspA, U.adminA, U.sa]) {
+      await assertFails(updateDoc(doc(as(uid), 'organizations/orgA/reports/nuevo'), { totalOk: 99 }))
+      await assertFails(updateDoc(doc(as(uid), 'organizations/orgA/reports/nuevo'), { inspectorUid: 'otro' }))
+    }
+  })
+  it('borrar: el inspector no; el admin de la empresa y el superadmin sí; el admin de otra empresa no', async () => {
+    await assertFails(deleteDoc(doc(as(U.inspA), 'organizations/orgA/reports/r1')))
+    await assertFails(deleteDoc(doc(as(U.adminB), 'organizations/orgA/reports/r1')))
+    await assertSucceeds(deleteDoc(doc(as(U.adminA), 'organizations/orgA/reports/r1')))
+    await assertSucceeds(deleteDoc(doc(as(U.sa), 'organizations/orgB/reports/r1')))
   })
 })

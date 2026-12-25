@@ -56,9 +56,15 @@ service cloud.firestore {
 
       match /reports/{reportId} {
         allow read: if canRead(orgId);
-        allow create: if canWrite(orgId);
-        // Un informe firmado no lo edita ni borra un inspector.
-        allow update, delete: if canAdminWrite(orgId);
+        // Crear: miembro activo (inspector o admin) de esa empresa, y el informe lleva SU uid.
+        allow create: if sameOrg(orgId) && orgIsActive(orgId)
+          && request.resource.data.get('inspectorUid', null) == request.auth.uid
+          && request.resource.data.get('orgId', orgId) == orgId;
+        // Un informe emitido es un registro íntegro: no se edita (la app no lo actualiza jamás;
+        // las fotos se guardan por ruta determinista, sin tocar el informe).
+        allow update: if false;
+        // Borrar: solo admin de la empresa o superadmin.
+        allow delete: if canAdminWrite(orgId);
       }
 
       // Borrador de la inspección en curso: uno por usuario (drafts/{uid}).
