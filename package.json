@@ -8,7 +8,7 @@
     "build": "vite build",
     "lint": "oxlint",
     "test": "vitest run --exclude tests/rules/**",
-    "test:rules": "firebase emulators:exec --only firestore,storage --project demo-revix-rules \"vitest run tests/rules --no-file-parallelism\"",
+    "test:rules": "firebase emulators:exec --only firestore,storage,auth --project demo-revix-rules \"vitest run tests/rules --no-file-parallelism\"",
     "preview": "vite preview",
     "sync:functions": "node scripts/sync-functions-shared.mjs",
     "emu": "node scripts/emu.mjs",

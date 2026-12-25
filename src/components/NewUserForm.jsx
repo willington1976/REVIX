@@ -1,18 +1,8 @@
 import { useState } from 'react'
-import { setDoc } from 'firebase/firestore'
-import { initializeApp } from 'firebase/app'
-import { getAuth, createUserWithEmailAndPassword, connectAuthEmulator } from 'firebase/auth'
-import { userDoc } from '../lib/paths'
-import { firebaseConfig, USE_EMULATORS } from '../firebase'
+import { createOrgUser } from '../lib/userAdmin'
 import { TopBar, AppFooter } from './AppShell'
 import { ROLE_CFG } from '../utils/roles'
 import { ActionButton, inputCls, labelCls } from './ui'
-
-// App secundaria solo para crear cuentas sin cerrar la sesión del admin. Misma configuración que la
-// principal; en modo emuladores también apunta al emulador de Auth (nunca a producción).
-const secondaryApp = initializeApp(firebaseConfig, 'secondary')
-const secondaryAuth = getAuth(secondaryApp)
-if (USE_EMULATORS) connectAuthEmulator(secondaryAuth, 'http://127.0.0.1:9099', { disableWarnings: true })
 
 // Pantalla de creación de usuario, compartida por Gestión de usuarios y Organizaciones.
 // lockedRole / lockedOrgId (opcionales) fijan el rol y la organización y los muestran bloqueados.
@@ -27,19 +17,14 @@ export default function NewUserForm({ title = 'Nuevo usuario', isSuperAdmin, own
     const targetRole = (!isSuperAdmin && form.role==='superadmin') ? 'inspector' : form.role
     const targetOrg = targetRole==='superadmin' ? null : (isSuperAdmin ? form.orgId : ownOrgId)
     if (!form.name||!form.email||!form.password||(targetRole!=='superadmin'&&!targetOrg)) { alert('Completa todos los campos'); return }
+    if (form.password.length < 10) { alert('La contraseña debe tener mínimo 10 caracteres'); return }
     setCreating(true)
     try {
-      const cred = await createUserWithEmailAndPassword(secondaryAuth, form.email, form.password)
-      await setDoc(userDoc(cred.user.uid), {
-        name:form.name, email:form.email, role:targetRole,
-        ...(targetOrg ? { orgId:targetOrg } : {}),
-        active:true,
-        createdAt:new Date().toISOString(),
-      })
-      await secondaryAuth.signOut()
+      // La cuenta y el perfil se crean en el servidor (Cloud Function createOrgUser)
+      await createOrgUser({ name:form.name, email:form.email, password:form.password, role:targetRole, orgId:targetOrg })
       onCreated?.()
     } catch(err) {
-      alert(err.code==='auth/email-already-in-use' ? 'Correo ya registrado' : 'Error: '+err.message)
+      alert(err.code==='functions/already-exists' ? 'Correo ya registrado' : 'Error: '+err.message)
     } finally { setCreating(false) }
   }
 
@@ -72,7 +57,7 @@ export default function NewUserForm({ title = 'Nuevo usuario', isSuperAdmin, own
         {[
           {label:'Nombre completo', key:'name', placeholder:'Pedro García', type:'text'},
           {label:'Correo electrónico', key:'email', placeholder:'inspector@empresa.com', type:'email'},
-          {label:'Contraseña temporal', key:'password', placeholder:'Mínimo 6 caracteres', type:'password'},
+          {label:'Contraseña temporal', key:'password', placeholder:'Mínimo 10 caracteres', type:'password'},
         ].map(f => (
           <div key={f.key}>
             <label className={labelCls}>{f.label}</label>

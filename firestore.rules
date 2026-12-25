@@ -86,12 +86,9 @@ service cloud.firestore {
             && resource.data.get('orgId', null) == userProfile().get('orgId', null))
       );
 
-      // Superadmin crea cualquiera. Admin: solo inspector/admin de SU organización activa.
-      allow create: if isSuperAdmin()
-        || (isAuth() && userProfile().role == 'admin' && isActiveUser()
-            && orgIsActive(userProfile().orgId)
-            && request.resource.data.role in ['inspector', 'admin']
-            && request.resource.data.get('orgId', null) == userProfile().orgId);
+      // Los usuarios se crean y eliminan SOLO desde el servidor (Cloud Functions con Admin SDK,
+      // que no pasa por estas reglas): createOrgUser / deleteOrgUser. Desde el navegador, nunca.
+      allow create: if false;
 
       allow update: if
         // Cada usuario edita su perfil, pero no sus campos privilegiados
@@ -107,7 +104,7 @@ service cloud.firestore {
             && request.resource.data.role in ['inspector', 'admin']
             && request.resource.data.get('orgId', null) == userProfile().orgId);
 
-      allow delete: if isSuperAdmin();
+      allow delete: if false;
     }
 
     // ── Modelo anterior: SOLO LECTURA (temporal, para migrar y versiones viejas) ──

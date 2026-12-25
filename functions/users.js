@@ -1,0 +1,98 @@
+// Gestión de usuarios en el servidor (Admin SDK). Las Cloud Functions de index.js son envoltorios
+// finos: toda la lógica y las validaciones viven aquí, y reciben `db` y `auth` por parámetro
+// para poder probarlas contra los emuladores.
+import { HttpsError } from 'firebase-functions/v2/https'
+
+export const MIN_PASSWORD = 10
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const ROLES = ['inspector', 'admin', 'superadmin']
+const denied = (msg = 'No tienes permiso para gestionar usuarios') => new HttpsError('permission-denied', msg)
+const str = (v) => (typeof v === 'string' ? v.trim() : '')
+
+// Quién llama: debe estar autenticado, activo y ser admin o superadmin.
+async function getCaller({ db, caller }) {
+  if (!caller?.uid) throw new HttpsError('unauthenticated', 'Inicia sesión para continuar')
+  const snap = await db.collection('users').doc(caller.uid).get()
+  const p = snap.exists ? snap.data() : null
+  if (!p || p.active === false || !['admin', 'superadmin'].includes(p.role)) throw denied()
+  return { uid: caller.uid, role: p.role, orgId: p.orgId ?? null }
+}
+
+// El superadmin opera en cualquier empresa; el admin solo en la suya, y solo si está activa.
+async function assertOrgAccess({ db }, who, orgId) {
+  if (who.role === 'superadmin') return
+  if (!orgId || who.orgId !== orgId) throw denied('Solo puedes gestionar usuarios de tu organización')
+  const org = await db.collection('organizations').doc(orgId).get()
+  if (!org.exists || org.data().active === false) throw denied('La organización está inactiva')
+}
+
+export async function createUserCore({ db, auth, caller, data }) {
+  const who = await getCaller({ db, caller })
+  const name = str(data?.name), email = str(data?.email).toLowerCase()
+  const password = typeof data?.password === 'string' ? data.password : ''
+  const role = data?.role
+  if (!name || name.length > 120) throw new HttpsError('invalid-argument', 'Escribe el nombre completo')
+  if (!EMAIL_RE.test(email)) throw new HttpsError('invalid-argument', 'El correo no es válido')
+  if (password.length < MIN_PASSWORD) throw new HttpsError('invalid-argument', `La contraseña debe tener mínimo ${MIN_PASSWORD} caracteres`)
+  if (!ROLES.includes(role)) throw new HttpsError('invalid-argument', 'Rol no válido')
+
+  let orgId = null
+  if (role === 'superadmin') {
+    if (who.role !== 'superadmin') throw denied('Solo un superadmin puede crear otro superadmin')
+  } else {
+    orgId = str(data?.orgId)
+    if (!orgId) throw new HttpsError('invalid-argument', 'Selecciona la organización')
+    await assertOrgAccess({ db }, who, orgId)
+    const org = await db.collection('organizations').doc(orgId).get()
+    if (!org.exists) throw new HttpsError('not-found', 'La organización no existe')
+  }
+
+  let rec
+  try {
+    rec = await auth.createUser({ email, password, displayName: name })
+  } catch (err) {
+    if (err.code === 'auth/email-already-exists') throw new HttpsError('already-exists', 'Correo ya registrado')
+    throw new HttpsError('invalid-argument', 'No se pudo crear la cuenta: ' + err.message)
+  }
+  try {
+    await db.collection('users').doc(rec.uid).set({
+      name, email, role, ...(orgId ? { orgId } : {}), active: true, createdAt: new Date().toISOString(),
+    })
+  } catch (err) {
+    await auth.deleteUser(rec.uid).catch(() => {}) // sin perfil no debe quedar una cuenta huérfana
+    throw err
+  }
+  return { uid: rec.uid }
+}
+
+// Comprueba que quien llama puede actuar sobre el usuario `uid` (desactivar o eliminar).
+async function loadManageable({ db, caller, data }) {
+  const who = await getCaller({ db, caller })
+  const uid = str(data?.uid)
+  if (!uid) throw new HttpsError('invalid-argument', 'Falta el usuario')
+  if (uid === who.uid) throw new HttpsError('failed-precondition', 'No puedes hacerlo sobre tu propia cuenta')
+  const snap = await db.collection('users').doc(uid).get()
+  if (!snap.exists) throw new HttpsError('not-found', 'El usuario no existe')
+  const target = snap.data()
+  if (who.role !== 'superadmin') {
+    if (target.role === 'superadmin') throw denied('No puedes modificar a un superadmin')
+    await assertOrgAccess({ db }, who, target.orgId ?? null)
+  }
+  return uid
+}
+
+export async function setUserDisabledCore({ db, auth, caller, data }) {
+  const uid = await loadManageable({ db, caller, data })
+  if (typeof data.disabled !== 'boolean') throw new HttpsError('invalid-argument', 'Falta indicar si se desactiva o se activa')
+  await auth.updateUser(uid, { disabled: data.disabled })
+  if (data.disabled) await auth.revokeRefreshTokens(uid)
+  await db.collection('users').doc(uid).update({ active: !data.disabled })
+  return { uid, disabled: data.disabled }
+}
+
+export async function deleteUserCore({ db, auth, caller, data }) {
+  const uid = await loadManageable({ db, caller, data })
+  try { await auth.deleteUser(uid) } catch (err) { if (err.code !== 'auth/user-not-found') throw err }
+  await db.collection('users').doc(uid).delete()
+  return { uid }
+}

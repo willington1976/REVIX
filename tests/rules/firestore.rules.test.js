@@ -118,10 +118,10 @@ describe('admin de la organización', () => {
     await assertFails(setDoc(doc(db, 'organizations/nueva'), { name: 'N' }))
     await assertFails(deleteDoc(doc(db, 'organizations/orgA')))
   })
-  it('crea usuarios inspector/admin de SU organización', async () => {
+  it('NO crea usuarios desde el navegador (solo createOrgUser, en el servidor)', async () => {
     const db = as(U.adminA)
-    await assertSucceeds(setDoc(doc(db, 'users/nuevo1'), { name: 'N', role: 'inspector', orgId: 'orgA' }))
-    await assertSucceeds(setDoc(doc(db, 'users/nuevo2'), { name: 'N', role: 'admin', orgId: 'orgA' }))
+    await assertFails(setDoc(doc(db, 'users/nuevo1'), { name: 'N', role: 'inspector', orgId: 'orgA' }))
+    await assertFails(setDoc(doc(db, 'users/nuevo2'), { name: 'N', role: 'admin', orgId: 'orgA' }))
   })
   it('NO crea superadmins ni usuarios de otra org ni sin org', async () => {
     const db = as(U.adminA)
@@ -160,10 +160,10 @@ describe('superadmin', () => {
     await assertSucceeds(setDoc(doc(db, 'organizations/nueva'), { name: 'N', nit: '5', sector: 'Hospital', active: true }))
     await assertSucceeds(updateDoc(doc(db, 'organizations/orgA'), { sector: 'Hospital', active: false }))
   })
-  it('crea superadmins y elimina usuarios', async () => {
+  it('NO crea ni elimina usuarios desde el navegador (lo hace el servidor)', async () => {
     const db = as(U.sa)
-    await assertSucceeds(setDoc(doc(db, 'users/otroSA'), { name: 'SA2', role: 'superadmin' }))
-    await assertSucceeds(deleteDoc(doc(db, 'users/inspB')))
+    await assertFails(setDoc(doc(db, 'users/otroSA'), { name: 'SA2', role: 'superadmin' }))
+    await assertFails(deleteDoc(doc(db, 'users/inspB')))
   })
 })
 

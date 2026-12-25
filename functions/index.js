@@ -1,9 +1,12 @@
 import { onSchedule } from 'firebase-functions/v2/scheduler'
+import { onCall } from 'firebase-functions/v2/https'
 import { setGlobalOptions } from 'firebase-functions/v2'
 import { initializeApp } from 'firebase-admin/app'
+import { getAuth } from 'firebase-admin/auth'
 import { getFirestore } from 'firebase-admin/firestore'
 import { getMessaging } from 'firebase-admin/messaging'
 import { runExpiryAlerts } from './runAlerts.js'
+import { createUserCore, setUserDisabledCore, deleteUserCore } from './users.js'
 
 initializeApp()
 
@@ -14,3 +17,9 @@ setGlobalOptions({ region: 'us-central1' })
 export const checkExtinguisherExpiry = onSchedule('0 11 * * *', async () => {
   await runExpiryAlerts({ db: getFirestore(), messaging: getMessaging() })
 })
+
+// Gestión de usuarios: solo desde el servidor. Ver users.js para las validaciones.
+const run = (core) => (req) => core({ db: getFirestore(), auth: getAuth(), caller: req.auth, data: req.data })
+export const createOrgUser = onCall(run(createUserCore))
+export const setOrgUserDisabled = onCall(run(setUserDisabledCore))
+export const deleteOrgUser = onCall(run(deleteUserCore))

@@ -29,11 +29,12 @@ export const db = initializeFirestore(app, {
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
 })
 export const storage = getStorage(app)
+export const functions = getFunctions(app, 'us-central1')
 
 if (USE_EMULATORS) {
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
   connectFirestoreEmulator(db, '127.0.0.1', 8080)
   connectStorageEmulator(storage, '127.0.0.1', 9199)
-  connectFunctionsEmulator(getFunctions(app), '127.0.0.1', 5001)
+  connectFunctionsEmulator(functions, '127.0.0.1', 5001)
   console.info('[REVIX] Modo emuladores: Auth 9099 · Firestore 8080 · Storage 9199 · Functions 5001')
 }

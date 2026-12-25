@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
-import { getDocs, query, where, updateDoc, deleteDoc } from 'firebase/firestore'
+import { getDocs, query, where, updateDoc } from 'firebase/firestore'
+import { setOrgUserDisabled, deleteOrgUser } from '../lib/userAdmin'
 import { usersCol, userDoc, orgsCol } from '../lib/paths'
 import { useAuth } from '../contexts/AuthContext'
 import { TopBar, AppFooter } from '../components/AppShell'
@@ -51,12 +52,14 @@ export default function UserManagement() {
   }
 
   const handleToggleActive = async (u) => {
-    await updateDoc(userDoc(u.id), { active:!(u.active!==false) })
+    try { await setOrgUserDisabled({ uid:u.id, disabled: u.active!==false }) }
+    catch (err) { alert('Error: '+err.message) }
     setSheet(null); loadUsers()
   }
 
   const handleDeleteUser = async (u) => {
-    await deleteDoc(userDoc(u.id))
+    try { await deleteOrgUser({ uid:u.id }) }   // también borra la cuenta de Auth
+    catch (err) { alert('Error: '+err.message) }
     setConfirmDelete(null); setSheet(null); loadUsers()
   }
 
