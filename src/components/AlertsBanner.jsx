@@ -1,64 +1,79 @@
 import { useState, useEffect } from 'react'
-import { collection, getDocs, doc, getDoc } from 'firebase/firestore'
-import { db } from '../firebase'
+import { Link } from 'react-router-dom'
+import { getDocs } from 'firebase/firestore'
+import { extinguishersCol } from '../lib/paths'
+import { alertChecks, LEVEL_LABEL } from '../utils/expiry'
 import { useAuth } from '../contexts/AuthContext'
+import { ActionButton, Icon, Num, PlatePicture, StatusPlate } from './ui'
+import { formatDate } from '../utils/formatDate'
+import { plural } from '../utils/plural'
+
+const LEVEL_PLATE = { vencido:'exp', critico:'due', advertencia:'due' }
+const MAX_ROWS = 5 // con más extintores en un estado se muestra el resumen
+const CAUSE = { agent: ['recarga', 'recargas'], hydro: ['prueba hidrostática', 'pruebas hidrostáticas'] }
+
+// Agrupa las alertas (una por vencimiento) por extintor, conservando el orden por urgencia.
+function byExtinguisher(alerts) {
+  const map = new Map()
+  alerts.forEach(a => map.set(a.id, [...(map.get(a.id) || []), a]))
+  return [...map.values()] // cada grupo empieza por su vencimiento más crítico
+}
+
+function causeSummary(checks, level) {
+  return Object.entries(CAUSE).map(([kind, [one, many]]) => {
+    const n = checks.filter(c => c.kind === kind).length
+    const state = level === 'vencido' ? plural(n, 'vencida', 'vencidas') : 'por vencer'
+    return n ? `${n} ${plural(n, one, many)} ${state}` : ''
+  }).filter(Boolean).join(' · ')
+}
+
+function AlertRow({ a, types = a.type }) {
+  return (
+    <div data-row className="flex items-center justify-between gap-3 px-3.5 py-2.5 border-b border-rule">
+      <div className="min-w-0">
+        <p className="font-cond font-bold text-[20px] leading-tight tabular-nums">{a.name}</p>
+        <p className="text-[14px] text-ink-2">{a.zone} · {types}</p>
+        <p className="text-[14px] text-ink-2">Vence: <Num>{formatDate(a.date)}</Num></p>
+      </div>
+      <div className="shrink-0 flex flex-col items-end gap-1">
+        <StatusPlate status={LEVEL_PLATE[a.level]} label={LEVEL_LABEL[a.level]} />
+        <p className="text-[14px] font-bold">
+          <Num>{a.daysLeft < 0 ? `${Math.abs(a.daysLeft)} ${plural(Math.abs(a.daysLeft), 'día', 'días')} vencido` : `${a.daysLeft} ${plural(a.daysLeft, 'día', 'días')}`}</Num>
+        </p>
+      </div>
+    </div>
+  )
+}
 
 export default function AlertsBanner() {
-  const { profile } = useAuth()
+  const { orgId, orgName } = useAuth()
   const [alerts, setAlerts] = useState([])
   const [expanded, setExpanded] = useState(false)
   const [dismissed, setDismissed] = useState(false)
 
   useEffect(() => {
-    if (!profile?.airportCode || dismissed) return
+    if (!orgId || dismissed) return
     loadAlerts()
-  }, [profile])
+  }, [orgId])
 
   const loadAlerts = async () => {
     try {
       const now = new Date()
-      const in60 = new Date(now); in60.setDate(in60.getDate() + 60)
-
-      // Load extinguishers for this airport
-      const extSnap = await getDocs(
-        collection(db, 'airports', profile.airportCode, 'extinguishers')
-      )
+      const extSnap = await getDocs(extinguishersCol(orgId))
 
       const found = []
       extSnap.docs.forEach(d => {
         const ext = d.data()
-
-        // Check agent expiry
-        if (ext.expiryDate) {
-          const diff = Math.ceil((new Date(ext.expiryDate) - now) / (1000*60*60*24))
-          if (diff <= 60) {
-            found.push({
-              serial: ext.serial,
-              zone: ext.zone,
-              type: 'Agente extintor',
-              date: ext.expiryDate,
-              daysLeft: diff,
-              level: diff < 0 ? 'vencido' : diff <= 30 ? 'critico' : 'advertencia'
-            })
-          }
-        }
-
-        // Check hydrostatic test (5 years)
-        if (ext.lastHydroTest) {
-          const hydroExp = new Date(ext.lastHydroTest)
-          hydroExp.setFullYear(hydroExp.getFullYear() + 5)
-          const diff = Math.ceil((hydroExp - now) / (1000*60*60*24))
-          if (diff <= 60) {
-            found.push({
-              serial: ext.serial,
-              zone: ext.zone,
-              type: 'Prueba hidrostática',
-              date: hydroExp.toISOString().split('T')[0],
-              daysLeft: diff,
-              level: diff < 0 ? 'vencido' : diff <= 30 ? 'critico' : 'advertencia'
-            })
-          }
-        }
+        alertChecks(ext, now).forEach(c => found.push({
+          id: d.id,
+          kind: c.kind,
+          name: ext.placa || ext.serial,
+          zone: ext.zone,
+          type: c.label,
+          date: c.date,
+          daysLeft: c.days,
+          level: c.level,
+        }))
       })
 
       // Sort: vencidos first, then criticos, then advertencias
@@ -67,13 +82,14 @@ export default function AlertsBanner() {
 
       // Show browser notification if permission granted
       if (found.length > 0 && Notification.permission === 'granted') {
-        const vencidos = found.filter(a => a.level === 'vencido').length
-        const criticos = found.filter(a => a.level === 'critico').length
+        const worst = byExtinguisher(found).map(g => g[0])
+        const vencidos = worst.filter(a => a.level === 'vencido').length
+        const criticos = worst.filter(a => a.level === 'critico').length
         if (vencidos > 0 || criticos > 0) {
           new Notification('REVIX — Alerta de vencimiento', {
             body: vencidos > 0
-              ? `${vencidos} extintor(es) VENCIDO(S) en ${profile.airportCode}`
-              : `${criticos} extintor(es) por vencer en ${profile.airportCode}`,
+              ? `${vencidos} ${plural(vencidos, 'extintor VENCIDO', 'extintores VENCIDOS')} en ${orgName || 'tu organización'}`
+              : `${criticos} ${plural(criticos, 'extintor', 'extintores')} por vencer en ${orgName || 'tu organización'}`,
             icon: '/pwa-192x192.png',
             tag: 'revix-expiry'
           })
@@ -86,81 +102,59 @@ export default function AlertsBanner() {
 
   if (alerts.length === 0 || dismissed) return null
 
-  const vencidos     = alerts.filter(a => a.level === 'vencido').length
-  const criticos     = alerts.filter(a => a.level === 'critico').length
-  const advertencias = alerts.filter(a => a.level === 'advertencia').length
-
-  const bannerColor = vencidos > 0 ? '#DC2626' : criticos > 0 ? '#D97706' : '#2563EB'
-  const bannerBg    = vencidos > 0 ? '#450A0A' : criticos > 0 ? '#1C1A07' : '#0F1E3D'
-
-  const levelLabel = (level) => {
-    if (level === 'vencido')     return { text:'VENCIDO', color:'#DC2626' }
-    if (level === 'critico')     return { text:'< 30 DÍAS', color:'#D97706' }
-    return                              { text:'< 60 DÍAS', color:'#2563EB' }
-  }
+  // Cada extintor cuenta una sola vez, en el estado de su peor vencimiento
+  const groups = byExtinguisher(alerts)
+  const inState = (level) => groups.filter(g => g[0].level === level)
+  const vencidos     = inState('vencido').length
+  const criticos     = inState('critico').length
+  const advertencias = inState('advertencia').length
+  const headStatus = vencidos > 0 ? 'exp' : 'due'
 
   return (
-    <div className="mx-4 mb-3 rounded-xl overflow-hidden border"
-         style={{background:bannerBg, borderColor:bannerColor+'44'}}>
+    <div className={`mb-3 bg-card border-2 rounded-md overflow-hidden ${vencidos > 0 ? 'border-red' : 'border-ink'}`}>
 
-      {/* Header */}
-      <button onClick={() => setExpanded(p=>!p)}
-        className="w-full px-4 py-3 flex items-center justify-between text-left">
-        <div className="flex items-center gap-2">
-          <span className="text-lg">
-            {vencidos > 0 ? '🔴' : criticos > 0 ? '🟠' : '🟡'}
-          </span>
-          <div>
-            <p className="font-mono text-xs font-bold" style={{color:bannerColor}}>
+      {/* Encabezado */}
+      <button onClick={() => setExpanded(p=>!p)} aria-expanded={expanded}
+        className="w-full min-h-16 px-3.5 py-2.5 flex items-center justify-between gap-3 text-left">
+        <div className="flex items-center gap-3 min-w-0">
+          <PlatePicture status={headStatus} className="size-9" />
+          <div className="min-w-0">
+            <p className="font-cond font-bold text-[17px] leading-tight uppercase tracking-wide">
               {vencidos > 0
-                ? `${vencidos} EXTINTOR${vencidos>1?'ES':''} VENCIDO${vencidos>1?'S':''}`
+                ? `${vencidos} ${plural(vencidos, 'EXTINTOR VENCIDO', 'EXTINTORES VENCIDOS')}`
                 : criticos > 0
-                ? `${criticos} EXTINTOR${criticos>1?'ES':''} POR VENCER (< 30 días)`
-                : `${advertencias} EXTINTOR${advertencias>1?'ES':''} PRÓXIMOS A VENCER`
+                ? `${criticos} ${plural(criticos, 'EXTINTOR', 'EXTINTORES')} POR VENCER (< 30 días)`
+                : `${advertencias} ${plural(advertencias, 'EXTINTOR PRÓXIMO', 'EXTINTORES PRÓXIMOS')} A VENCER`
               }
             </p>
-            <p className="font-mono text-[10px] text-slate-500 mt-0.5">
-              {profile.airportCode} · Toca para ver detalles
-            </p>
+            <p className="text-[14px] text-ink-2">{orgName ? `${orgName} · ` : ''}Toca para ver detalles</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="font-mono text-lg font-bold" style={{color:bannerColor}}>
-            {alerts.length}
-          </span>
-          <svg width="16" height="16" fill="none" stroke={bannerColor} strokeWidth="2" viewBox="0 0 24 24"
-               style={{transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)', transition:'0.2s'}}>
-            <path d="M6 9l6 6 6-6"/>
-          </svg>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="font-cond-x font-extrabold text-[32px] leading-none tabular-nums">{groups.length}</span>
+          <Icon name="down" className={`transition-transform ${expanded ? 'rotate-180' : ''}`} />
         </div>
       </button>
 
-      {/* Detail list */}
+      {/* Detalle */}
       {expanded && (
-        <div className="px-4 pb-3 space-y-2 border-t border-white/5">
-          {alerts.map((a, i) => {
-            const lbl = levelLabel(a.level)
+        <div className="border-t-2 border-ink">
+          {['vencido', 'critico', 'advertencia'].map(level => {
+            const state = inState(level)
+            if (state.length <= MAX_ROWS) return state.flat().map(a => <AlertRow key={`${a.id}-${a.kind}`} a={a} />)
+            const atLevel = (g) => g.filter(c => c.level === level)
             return (
-              <div key={i} className="flex items-center justify-between py-2 border-b border-white/5 last:border-0">
-                <div>
-                  <p className="font-mono text-xs font-bold text-white">{a.serial}</p>
-                  <p className="font-mono text-[10px] text-slate-500">{a.zone} · {a.type}</p>
-                  <p className="font-mono text-[10px] text-slate-600">Vence: {a.date}</p>
-                </div>
-                <div className="text-right">
-                  <span className="font-mono text-[10px] font-bold px-2 py-1 rounded"
-                        style={{background:lbl.color+'22', color:lbl.color}}>
-                    {lbl.text}
-                  </span>
-                  <p className="font-mono text-[10px] text-slate-600 mt-1">
-                    {a.daysLeft < 0 ? `${Math.abs(a.daysLeft)} días vencido` : `${a.daysLeft} días`}
-                  </p>
-                </div>
+              <div key={level}>
+                <p className="px-3.5 py-2.5 border-b border-rule font-bold text-[15px]">{causeSummary(state.flatMap(atLevel), level)}</p>
+                {state.slice(0, MAX_ROWS).map(g => <AlertRow key={g[0].id} a={g[0]} types={atLevel(g).map(c => c.type).join(' y ')} />)}
+                <ActionButton as={Link} variant="text" className="!text-[16px] border-b border-rule"
+                  to={`/extinguishers?filter=${level === 'vencido' ? 'expired' : 'warning'}`}>
+                  Ver todos
+                </ActionButton>
               </div>
             )
           })}
-          <button onClick={() => setDismissed(true)}
-            className="w-full font-mono text-[10px] text-slate-600 hover:text-slate-400 pt-1">
+          <button onClick={() => setDismissed(true)} className="w-full min-h-14 font-bold text-[16px] underline underline-offset-4">
             Descartar por hoy
           </button>
         </div>

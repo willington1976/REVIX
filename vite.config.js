@@ -8,15 +8,15 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
-      injectRegister: 'auto',
+      registerType: 'prompt',      // el usuario decide cuándo actualizar (ver UpdatePrompt)
+      injectRegister: false,      // el registro se hace en main.jsx
       includeAssets: ['favicon.ico', 'favicon-16x16.png', 'favicon-32x32.png', 'apple-touch-icon.png'],
       manifest: {
-        name: 'REVIX - Inspección ARFF',
+        name: 'REVIX - Inspección de Extintores',
         short_name: 'REVIX',
-        description: 'Sistema de inspección de extintores aeroportuarios',
-        theme_color: '#0F172A',
-        background_color: '#0F172A',
+        description: 'Sistema de inspección y control de extintores para organizaciones y sedes',
+        theme_color: '#EEE9DD',
+        background_color: '#EEE9DD',
         display: 'standalone',
         orientation: 'portrait',
         icons: [
@@ -26,22 +26,9 @@ export default defineConfig({
         ]
       },
       workbox: {
-        skipWaiting: true,
         clientsClaim: true,
         navigateFallback: '/index.html',
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-        runtimeCaching: [
-          {
-            urlPattern: /^https:\/\/fonts\.googleapis\.com/,
-            handler: 'StaleWhileRevalidate',
-            options: { cacheName: 'google-fonts' }
-          },
-          {
-            urlPattern: /^https:\/\/firestore\.googleapis\.com/,
-            handler: 'NetworkFirst',
-            options: { cacheName: 'firestore', networkTimeoutSeconds: 4 }
-          }
-        ]
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],   // incluye /fonts/*.woff2
       }
     })
   ],

@@ -2,44 +2,111 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // ── Perfil y roles ───────────────────────────────────────────
     function isAuth() { return request.auth != null; }
-<<<<<<< HEAD
     function userProfile() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
-    function isSuperAdmin() { return userProfile().role == 'superadmin'; }
-    function isAdmin() { return userProfile().role in ['admin','superadmin']; }
-    function sameAirport(airportCode) { return userProfile().airportCode == airportCode; }
+    // Un usuario desactivado (active == false) no puede actuar: ni siquiera el superadmin.
+    function isActiveUser() { return userProfile().get('active', true) != false; }
+    function isSuperAdmin() { return isAuth() && isActiveUser() && userProfile().role == 'superadmin'; }
+    function isAdmin() { return isAuth() && isActiveUser() && userProfile().role in ['admin', 'superadmin']; }
+    // Pertenece a la organización (rol admin o inspector, usuario activo)
+    function sameOrg(orgId) {
+      return isAuth() && isActiveUser()
+        && userProfile().role in ['admin', 'inspector']
+        && userProfile().get('orgId', null) == orgId;
+    }
+    function isOrgAdmin(orgId) { return sameOrg(orgId) && userProfile().role == 'admin'; }
 
+    // ── Estado de la organización ────────────────────────────────
+    function orgIsActive(orgId) {
+      return get(/databases/$(database)/documents/organizations/$(orgId)).data.get('active', true) != false;
+    }
+
+    // Lectura: miembros de la org o superadmin
+    function canRead(orgId) { return isSuperAdmin() || sameOrg(orgId); }
+    // Escritura de miembros: org activa (el superadmin siempre puede)
+    function canWrite(orgId) { return isSuperAdmin() || (sameOrg(orgId) && orgIsActive(orgId)); }
+    // Escritura reservada al admin de la org: org activa (el superadmin siempre puede)
+    function canAdminWrite(orgId) { return isSuperAdmin() || (isOrgAdmin(orgId) && orgIsActive(orgId)); }
+
+    // ── organizations/{orgId} ────────────────────────────────────
+    match /organizations/{orgId} {
+      allow read: if canRead(orgId);
+      allow create, delete: if isSuperAdmin();
+      // El admin solo edita datos de identidad; sector y active son del superadmin.
+      allow update: if isSuperAdmin()
+        || (canAdminWrite(orgId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                 'name', 'nit', 'city', 'logoUrl', 'formCode', 'formVersion',
+                 'formApprovalDate', 'signatureLabels', 'updatedAt']));
+
+      match /sites/{siteId} {
+        allow read: if canRead(orgId);
+        allow create, update, delete: if canAdminWrite(orgId);
+      }
+
+      match /extinguishers/{extId} {
+        allow read: if canRead(orgId);
+        // La interfaz solo deja registrar/editar extintores al admin; la inspección
+        // (InspectSession) únicamente lee extintores y escribe informes y borradores.
+        allow create, update, delete: if canAdminWrite(orgId);
+      }
+
+      match /reports/{reportId} {
+        allow read: if canRead(orgId);
+        // Crear: miembro activo (inspector o admin) de esa empresa, y el informe lleva SU uid.
+        allow create: if sameOrg(orgId) && orgIsActive(orgId)
+          && request.resource.data.get('inspectorUid', null) == request.auth.uid
+          && request.resource.data.get('orgId', orgId) == orgId;
+        // Un informe emitido es un registro íntegro: no se edita (la app no lo actualiza jamás;
+        // las fotos se guardan por ruta determinista, sin tocar el informe).
+        allow update: if false;
+        // Borrar: solo admin de la empresa o superadmin.
+        allow delete: if canAdminWrite(orgId);
+      }
+
+      // Borrador de la inspección en curso: uno por usuario (drafts/{uid}).
+      // Solo su dueño lo lee y escribe; un admin de la misma empresa puede borrarlo.
+      match /drafts/{draftId} {
+        allow read: if sameOrg(orgId) && draftId == request.auth.uid;
+        allow create, update: if sameOrg(orgId) && orgIsActive(orgId) && draftId == request.auth.uid;
+        allow delete: if (sameOrg(orgId) && orgIsActive(orgId) && draftId == request.auth.uid)
+          || isOrgAdmin(orgId);
+      }
+    }
+
+    // ── users/{uid} ──────────────────────────────────────────────
     match /users/{uid} {
-      allow read: if isAuth() && (request.auth.uid == uid || isAdmin());
-      // Admin can only create inspector/admin roles — only superadmin can create superadmin
-      allow create: if isAuth() && isAdmin() &&
-        (isSuperAdmin() || request.resource.data.role != 'superadmin');
-      allow update: if isAuth() && (request.auth.uid == uid || isAdmin());
-      allow delete: if isAuth() && isSuperAdmin();
+      allow read: if isAuth() && (
+        request.auth.uid == uid
+        || isSuperAdmin()
+        || (userProfile().role == 'admin' && isActiveUser()
+            && resource.data.get('orgId', null) == userProfile().get('orgId', null))
+      );
+
+      // Los usuarios se crean y eliminan SOLO desde el servidor (Cloud Functions con Admin SDK,
+      // que no pasa por estas reglas): createOrgUser / deleteOrgUser. Desde el navegador, nunca.
+      allow create: if false;
+
+      allow update: if
+        // Cada usuario edita su perfil, pero no sus campos privilegiados
+        (isAuth() && request.auth.uid == uid && isActiveUser()
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'orgId', 'active', 'airportCode']))
+        || isSuperAdmin()
+        // Admin: usuarios de su org (no a sí mismo), nunca superadmin, sin sacarlos de la org
+        || (isAuth() && request.auth.uid != uid
+            && userProfile().role == 'admin' && isActiveUser()
+            && orgIsActive(userProfile().orgId)
+            && resource.data.get('orgId', null) == userProfile().orgId
+            && resource.data.role != 'superadmin'
+            && request.resource.data.role in ['inspector', 'admin']
+            && request.resource.data.get('orgId', null) == userProfile().orgId);
+
+      allow delete: if false;
     }
 
-    match /airports/{airportCode}/{document=**} {
-      allow read:  if isAuth() && (isSuperAdmin() || sameAirport(airportCode));
-=======
-    function userProfile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
-    function isSuperAdmin() { return userProfile().role == 'superadmin'; }
-    function isAdmin() { return userProfile().role in ['admin', 'superadmin']; }
-    function sameAirport(airportCode) { return userProfile().airportCode == airportCode; }
-
-    // Users collection
-    match /users/{uid} {
-      allow read: if isAuth() && (request.auth.uid == uid || isAdmin());
-      allow create: if isAuth() && isAdmin();
-      allow update: if isAuth() && (request.auth.uid == uid || isAdmin());
-    }
-
-    // Airport data — extinguishers and reports
-    match /airports/{airportCode}/{document=**} {
-      allow read: if isAuth() && (isSuperAdmin() || sameAirport(airportCode));
->>>>>>> 02758a80922fdc97457d00193eb8b845dd67ee89
-      allow write: if isAuth() && (isSuperAdmin() || sameAirport(airportCode));
-    }
+    // Modelo anterior (airports/): CERRADO. Sin regla = acceso denegado para todos.
   }
 }

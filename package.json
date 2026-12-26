@@ -7,12 +7,23 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "test": "vitest run --exclude tests/rules/**",
+    "test:rules": "firebase emulators:exec --only firestore,storage,auth,functions --project demo-revix-rules \"vitest run tests/rules --no-file-parallelism\"",
+    "preview": "vite preview",
+    "sync:functions": "node scripts/sync-functions-shared.mjs",
+    "emu": "node scripts/emu.mjs",
+    "emu:seed": "cross-env FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 GCLOUD_PROJECT=demo-revix node scripts/seed-emulator.mjs",
+    "emu:migrate": "cross-env FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 GCLOUD_PROJECT=demo-revix node scripts/migrate-airports-to-orgs.mjs",
+    "emu:verify": "cross-env FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 GCLOUD_PROJECT=demo-revix node scripts/verify-emulator.mjs",
+    "emu:alerts": "cross-env FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 GCLOUD_PROJECT=demo-revix node scripts/run-alerts-emulator.mjs",
+    "dev:emu": "cross-env VITE_USE_EMULATORS=true vite",
+    "emu:smoke": "cross-env FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 GCLOUD_PROJECT=demo-revix node scripts/smoke-emulator.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
-    "firebase": "^12.19.0",
+    "firebase": "^13.5.1",
     "html5-qrcode": "^2.3.8",
+    "idb-keyval": "^6.3.0",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.8",
     "qrcode.react": "^4.2.0",
@@ -24,10 +35,17 @@
     "workbox-window": "^7.4.1"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
     "@vitejs/plugin-react": "^6.1.1",
+    "cross-env": "^10.1.0",
+    "fake-indexeddb": "^6.2.7",
+    "firebase-admin": "^14.7.0",
+    "firebase-tools": "^15.40.0",
+    "jsdom": "^29.1.1",
     "oxlint": "^1.81.0",
-    "vite": "^8.3.0"
+    "vite": "^8.3.0",
+    "vitest": "^5.1.0"
   }
 }
