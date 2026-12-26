@@ -15,6 +15,24 @@ Pasos de consola del usuario, en orden y con casillas: [`docs/SEGURIDAD.md`](doc
 - **Auth** usa `initializeAuth` sin `popupRedirectResolver`: si algún día hay login con Google u otro popup, hay que pasarlo y abrir la CSP (`apis.google.com`, iframe de `authDomain`).
 - `tests/rules/compilador.test.js` falla si `firestore.rules` compila con avisos.
 
+## Permisos por rol
+| Acción | superadmin | admin (su empresa) | inspector (su empresa) |
+|---|---|---|---|
+| Ver empresas | todas | la suya | la suya |
+| Crear empresas, cambiar sector o activarlas | sí | no | no |
+| Editar datos y logo de la empresa | sí | sí | no |
+| Ver sedes, extintores e informes | todas (soporte: solo lectura en pantalla) | sí | sí |
+| Gestionar sedes y extintores | según reglas (la pantalla no, en soporte) | sí | no |
+| Inspeccionar y emitir informes | no | sí | sí |
+| Editar informes | no | no | no |
+| Borrar informes | según reglas | sí | no |
+| Ver usuarios | todos | los de su empresa | solo su perfil |
+| Crear usuarios | cualquiera | admin e inspector | no |
+| Cambiar rol o trasladar usuarios | sí | no | no |
+| Desactivar / eliminar usuarios | todos menos él mismo | solo inspectores, nunca él mismo | no |
+
+Desactivar y eliminar se validan en `functions/users.js` (la fuente de verdad); las reglas impiden que el admin cambie desde el navegador el perfil de otro admin. Con la empresa inactiva sus usuarios no escriben nada. Este cambio (rama `admin-eliminar`) requiere desplegar `functions` y `firestore:rules`.
+
 ## Convenciones de interfaz (correcciones de pruebas reales, 2026-12-26)
 - Sin `alert()` ni `confirm()` (lo vigila `src/test/no-dialogs.test.js`): error de campo con `FieldError` / `Field error=`, error de una acción con `ErrorNote` junto al botón, éxito con `toast()`.
 - Nunca mostrar ids internos (extintor ni organización): usar placa (o serial), zona y `orgName` (queda `''` mientras carga, nunca el id). Nombres de PDF con `reportTitle()`.

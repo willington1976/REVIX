@@ -133,7 +133,7 @@ describe('admin de la organización', () => {
   it('edita usuarios de su org pero no los eleva a superadmin ni los saca de la org', async () => {
     const ref = doc(as(U.adminA), 'users/inspA')
     await assertSucceeds(updateDoc(ref, { active: false }))
-    await assertSucceeds(updateDoc(ref, { role: 'admin' }))
+    await assertFails(updateDoc(ref, { role: 'admin' }))
     await assertFails(updateDoc(ref, { role: 'superadmin' }))
     await assertFails(updateDoc(ref, { orgId: 'orgB' }))
   })
@@ -142,6 +142,21 @@ describe('admin de la organización', () => {
     await assertFails(updateDoc(doc(db, 'users/inspB'), { active: false }))
     await assertFails(getDoc(doc(db, 'users/inspB')))
     await assertFails(deleteDoc(doc(db, 'users/inspA')))
+  })
+  it('NO degrada ni desactiva a otro admin de su org (no puede saltarse deleteOrgUser)', async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'users/adminA2'), { name: 'A2', role: 'admin', orgId: 'orgA' }))
+    const ref = doc(as(U.adminA), 'users/adminA2')
+    await assertFails(updateDoc(ref, { role: 'inspector' }))
+    await assertFails(updateDoc(ref, { active: false }))
+  })
+  it('NO lee usuarios, extintores, informes ni sedes de otra org', async () => {
+    const db = as(U.adminA)
+    await assertFails(getDoc(doc(db, 'users/inspB')))
+    await assertFails(getDocs(query(collection(db, 'users'), where('orgId', '==', 'orgB'))))
+    for (const col of ['extinguishers', 'reports', 'sites']) {
+      await assertFails(getDocs(collection(db, `organizations/orgB/${col}`)))
+    }
+    await assertFails(getDoc(doc(db, 'organizations/orgB')))
   })
   it('lista usuarios solo de su org', async () => {
     const db = as(U.adminA)

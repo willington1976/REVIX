@@ -87,7 +87,7 @@ async function loadManageable({ db, caller, data }) {
   if (!snap.exists) throw new HttpsError('not-found', 'El usuario no existe')
   const target = snap.data()
   if (who.role !== 'superadmin') {
-    if (target.role === 'superadmin') throw denied('No puedes modificar a un superadmin')
+    if (target.role !== 'inspector') throw denied('Solo puedes desactivar o eliminar inspectores de tu organización')
     await assertOrgAccess({ db }, who, target.orgId ?? null)
   }
   return uid

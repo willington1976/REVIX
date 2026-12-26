@@ -21,7 +21,8 @@ afterAll(async () => { await env.cleanup(); await deleteApp(app) })
 beforeEach(async () => {
   await env.clearFirestore(); await seed(env)
   for (const u of (await auth.listUsers()).users) await auth.deleteUser(u.uid)
-  for (const uid of [U.inspA, U.inspB, U.adminB, U.sa]) await auth.createUser({ uid, email: `${uid}@x.com`, password: 'clave-larga-123' })
+  await db.collection('users').doc('adminA2').set({ name: 'Admin A2', role: 'admin', orgId: 'orgA' })
+  for (const uid of [U.adminA, 'adminA2', U.inspA, U.inspB, U.adminB, U.sa]) await auth.createUser({ uid, email: `${uid}@x.com`, password: 'clave-larga-123' })
 })
 
 describe('createOrgUser', () => {
@@ -112,9 +113,25 @@ describe('setOrgUserDisabled / deleteOrgUser', () => {
     await expect(auth.getUser(U.inspA)).rejects.toMatchObject({ code: 'auth/user-not-found' })
     expect((await db.collection('users').doc(U.inspA).get()).exists).toBe(false)
   })
-  it('el superadmin opera en cualquier empresa', async () => {
-    await call(deleteUserCore, U.sa, { uid: U.inspB })
-    expect((await db.collection('users').doc(U.inspB).get()).exists).toBe(false)
+  it('el admin NO desactiva ni elimina a otro admin, y la cuenta queda intacta', async () => {
+    const error = { code: 'permission-denied', message: 'Solo puedes desactivar o eliminar inspectores de tu organización' }
+    await expect(call(setUserDisabledCore, U.adminA, { uid: 'adminA2', disabled: true })).rejects.toMatchObject(error)
+    await expect(call(deleteUserCore, U.adminA, { uid: 'adminA2' })).rejects.toMatchObject(error)
+    expect((await auth.getUser('adminA2')).disabled).toBe(false)
+    expect((await db.collection('users').doc('adminA2').get()).exists).toBe(true)
+  })
+  it('nadie se desactiva a sí mismo; el inspector no elimina a nadie', async () => {
+    for (const uid of [U.adminA, U.sa]) {
+      await rejects(call(setUserDisabledCore, uid, { uid, disabled: true }), 'failed-precondition')
+      await rejects(call(deleteUserCore, uid, { uid }), 'failed-precondition')
+    }
+    await rejects(call(deleteUserCore, U.inspA, { uid: U.inspBlocked }), 'permission-denied')
+  })
+  it('el superadmin elimina a cualquiera (inspector o admin, de cualquier empresa)', async () => {
+    for (const uid of [U.inspB, U.adminB, 'adminA2']) {
+      await call(deleteUserCore, U.sa, { uid })
+      expect((await db.collection('users').doc(uid).get()).exists).toBe(false)
+    }
   })
 })
 
