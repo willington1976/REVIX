@@ -169,4 +169,6 @@ La vista previa usa los **mismos datos de producción**: prueba con datos que pu
 
 Es normal ver bloqueado `vercel.live` (la barra de comentarios de Vercel en las vistas previas). Cualquier otro bloqueo: anota la línea completa de la consola antes del merge.
 
+**Si aparece `vercel.com/sso-api`** (o *Failed to fetch dynamically imported module*) en una vista previa: la app abrió desde su caché pero la sesión de Vercel ya no vale para ese despliegue. Recargar no basta, porque el service worker responde sin pasar por Vercel: F12 → Application → Service workers → marcar **Bypass for network**, recargar, iniciar sesión en Vercel y desmarcar. En producción no ocurre (no tiene esa protección).
+
 **Si hay que corregir la CSP después:** las apps instaladas guardan `index.html` con sus cabeceras. Un cambio solo en `vercel.json` no lo renueva; hace falta que el mismo despliegue cambie algo del código.

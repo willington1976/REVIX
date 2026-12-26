@@ -37,6 +37,21 @@ const SDK = {
   '@sentry/react': { 'connect-src': ['https://o1.ingest.us.sentry.io/api/1/envelope/', 'https://o1.ingest.de.sentry.io/api/1/envelope/'] },
 }
 
+const captcha = ['www.google.com/recaptcha/x', 'www.recaptcha.net/recaptcha/x']
+const fotos = ['firebasestorage.googleapis.com/x', 'storage.googleapis.com/x']
+const PRODUCTION = {
+  'img-src': fotos,
+  'connect-src': [
+    ...fotos, ...captcha,
+    'firestore.googleapis.com/x', 'identitytoolkit.googleapis.com/x', 'securetoken.googleapis.com/x',
+    'firebaseinstallations.googleapis.com/x', 'fcmregistrations.googleapis.com/x',
+    'content-firebaseappcheck.googleapis.com/x', 'firebaseappcheck.googleapis.com/x',
+    `us-central1-${projectId}.cloudfunctions.net/x`, 'o1.ingest.us.sentry.io/x', 'o1.ingest.de.sentry.io/x',
+  ],
+  'script-src': [...captcha, 'www.gstatic.com/recaptcha/x'],
+  'frame-src': [...captcha, 'recaptcha.google.com/recaptcha/x'],
+}
+
 // URLs escritas en el código que no se cargan como recurso
 const NOT_LOADED = [
   'http://127.0.0.1:9099',            // emulador de Auth (solo desarrollo)
@@ -75,6 +90,15 @@ describe('CSP (vercel.json)', () => {
     const unknown = urls.filter(u => !u.startsWith('http://www.w3.org/') && !NOT_LOADED.includes(u)
       && !Object.keys(directives).some(d => allows(d, u)))
     expect(unknown).toEqual([])
+  })
+
+  // Lista fija de producción: el emulador usa 127.0.0.1 y no delata un dominio que falte.
+  it.each(Object.entries(PRODUCTION))('%s permite los dominios de producción', (directive, hosts) => {
+    for (const host of hosts) expect(allows(directive, `https://${host}`), `${directive} bloquea ${host}`).toBe(true)
+  })
+
+  it('permite el service worker y workers blob:', () => {
+    expect(directives['worker-src']).toEqual(["'self'", 'blob:'])
   })
 
   it('permite fotos y QR locales y no afloja los scripts', () => {
