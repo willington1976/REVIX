@@ -42,11 +42,11 @@ describe('el código compartido es el mismo que usa la aplicación', () => {
 
   it('aplica los umbrales unificados e intervalos por tipo', () => {
     const bySerial = Object.fromEntries(fn.collectAlerts(fixtures, NOW).map(a => [a.serial + ':' + a.type, a.level]))
-    expect(bySerial['A:Agente extintor']).toBe('vencido')
-    expect(bySerial['B:Agente extintor']).toBe('critico')
-    expect(bySerial['C:Agente extintor']).toBe('advertencia')
-    expect(bySerial['D:Agente extintor']).toBe('advertencia')
-    expect(bySerial['E:Agente extintor']).toBeUndefined()
+    expect(bySerial['A:Recarga']).toBe('vencido')
+    expect(bySerial['B:Recarga']).toBe('critico')
+    expect(bySerial['C:Recarga']).toBe('advertencia')
+    expect(bySerial['D:Recarga']).toBe('advertencia')
+    expect(bySerial['E:Recarga']).toBeUndefined()
     expect(bySerial['F:Prueba hidrostática']).toBe('critico')
     expect(bySerial['G:Prueba hidrostática']).toBe('critico')
     expect(bySerial['H:Prueba hidrostática']).toBeUndefined()

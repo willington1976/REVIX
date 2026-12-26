@@ -128,7 +128,7 @@ export default function ExtinguisherList() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-baseline gap-2">
                     <span className="font-cond font-bold text-[22px] leading-tight tabular-nums">{ext.serial}</span>
-                    {ext.placa && <span className="num text-[14px] text-ink-2">#{ext.placa}</span>}
+                    {ext.placa && ext.placa !== ext.serial && <span className="num text-[14px] text-ink-2">#{ext.placa}</span>}
                   </div>
                   <p className="text-[15px] font-bold leading-tight">{ext.zone}</p>
                   <p className="text-[14px] text-ink-2 truncate">{ext.exactLocation}</p>

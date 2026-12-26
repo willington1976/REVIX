@@ -56,7 +56,7 @@ export function expiryChecks(ext, now = new Date()) {
   const checks = []
   if (ext?.expiryDate) {
     const days = daysUntil(ext.expiryDate, now)
-    checks.push({ kind: 'agent', label: 'Agente extintor', short: 'Agente', date: ext.expiryDate, days, level: levelFor(days) })
+    checks.push({ kind: 'agent', label: 'Recarga', short: 'Recarga', date: ext.expiryDate, days, level: levelFor(days) })
   }
   const hydroDate = hydroExpiryDate(ext)
   if (hydroDate) {

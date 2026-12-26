@@ -36,3 +36,18 @@ describe('Inventario: singular y plural', () => {
     expect((await render()).textContent).toContain('2 registrados')
   })
 })
+
+describe('Inventario: placa y recarga', () => {
+  it('#placa solo si es distinta del serial', async () => {
+    docs = [ext('a', { serial: 'Y-1', placa: 'Y-1' }), ext('b', { serial: 'S-2', placa: 'Y-2' })]
+    const text = (await render()).textContent
+    expect(text).toContain('#Y-2')
+    expect(text).not.toContain('#Y-1')
+  })
+  it('el vencimiento expiryDate se llama Recarga, no Agente', async () => {
+    docs = [ext('a', { expiryDate: '2020-01-01' })]
+    const text = (await render()).textContent
+    expect(text).toContain('Recarga')
+    expect(text).not.toContain('Agente')
+  })
+})

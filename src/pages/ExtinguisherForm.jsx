@@ -189,7 +189,7 @@ export default function ExtinguisherForm() {
         {/* Sección: Fechas */}
         <Section title="Fechas y certificaciones">
           <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5">
-            <DateField label="Vencimiento agente" value={form.expiryDate} onChange={e=>set('expiryDate',e.target.value)}/>
+            <DateField label="Recarga" value={form.expiryDate} onChange={e=>set('expiryDate',e.target.value)}/>
             <DateField label="Última recarga" value={form.lastRecharge} onChange={e=>set('lastRecharge',e.target.value)}/>
             <DateField label="Último test hidrostático" value={form.lastHydroTest} onChange={e=>set('lastHydroTest',e.target.value)}/>
             <Field label="Intervalo hidrostático (años)">

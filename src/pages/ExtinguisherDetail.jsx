@@ -325,7 +325,7 @@ export default function ExtinguisherDetail() {
                 </div>
               </div>
               <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
-                <DateField label="Vencimiento" value={form.expiryDate} onChange={e=>set('expiryDate',e.target.value)}/>
+                <DateField label="Recarga" value={form.expiryDate} onChange={e=>set('expiryDate',e.target.value)}/>
                 <DateField label="Última recarga" value={form.lastRecharge} onChange={e=>set('lastRecharge',e.target.value)}/>
               </div>
 
@@ -369,7 +369,7 @@ export default function ExtinguisherDetail() {
               <div className="border-t border-rule">
                 {[
                   ...(sites.length>1 ? [{ l:'Sede', v: sites.find(s=>s.id===ext.siteId)?.name || '—' }] : []),
-                  { l:'Fecha vencimiento', v: formatDate(ext.expiryDate) || '—' },
+                  { l:'Recarga', v: formatDate(ext.expiryDate) || '—' },
                   { l:'Última recarga', v: formatDate(ext.lastRecharge) || '—' },
                   { l:'# Placa inventario', v: ext.placa || '—' },
                   { l:'Último test hidrostático', v: formatDate(ext.lastHydroTest) || '—' },

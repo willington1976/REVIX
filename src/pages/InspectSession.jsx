@@ -556,7 +556,7 @@ export default function InspectSession() {
           <div className="bg-card border-2 border-ink rounded-md px-4 py-3 grid grid-cols-3 gap-2 text-center">
             <div><p className="text-[14px] text-ink-2">Tipo</p><p className="font-cond font-bold text-[18px] leading-tight">{currentExt?.type?.split(' ')[0]}</p></div>
             <div><p className="text-[14px] text-ink-2">Capacidad</p><p className="font-cond font-bold text-[18px] leading-tight tabular-nums">{currentExt?.capacity} {currentExt?.capacityUnit}</p></div>
-            <div><p className="text-[14px] text-ink-2">Vence</p><p className={`font-cond font-bold text-[18px] leading-tight tabular-nums ${currentExt?.expiryDate&&(new Date(currentExt.expiryDate)-new Date())<0?'text-red':''}`}>{currentExt?.expiryDate?formatDate(currentExt.expiryDate):'--'}</p></div>
+            <div><p className="text-[14px] text-ink-2">Recarga</p><p className={`font-cond font-bold text-[18px] leading-tight tabular-nums ${currentExt?.expiryDate&&(new Date(currentExt.expiryDate)-new Date())<0?'text-red':''}`}>{currentExt?.expiryDate?formatDate(currentExt.expiryDate):'--'}</p></div>
           </div>
         </div>
 
