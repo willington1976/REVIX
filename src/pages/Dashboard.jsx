@@ -86,14 +86,14 @@ export default function Dashboard() {
   const mes = new Date().toLocaleDateString('es-CO',{month:'long',year:'numeric'})
 
   return (
-    <div className="min-h-dvh bg-paper pb-nav">
+    <div className="min-h-dvh bg-page pb-nav">
 
       {/* Encabezado */}
-      <div className="px-4 pt-4 pb-3 flex items-start justify-between gap-3 border-b border-rule">
+      <div className="px-4 pt-4 pb-3 flex items-start justify-between gap-3 bg-surface border-b border-line">
         <div className="min-w-0 py-1">
-          <p className="font-cond-x font-extrabold text-[30px] leading-none break-words">{profile?.name}</p>
-          <p className="text-[14px] text-ink-2 mt-1.5">
-            {ROLE_LABEL[role]}, <span className="font-bold text-ink">{noOrg ? 'Plataforma' : orgName}</span>
+          <p className="font-title text-[22px] leading-tight break-words">{profile?.name}</p>
+          <p className="text-[14px] text-ink-2 mt-1">
+            {ROLE_LABEL[role]}, <span className="font-medium text-ink">{noOrg ? 'Plataforma' : orgName}</span>
           </p>
         </div>
       </div>
@@ -105,7 +105,7 @@ export default function Dashboard() {
 
       {/* Superadmin: elegir organización para el modo soporte (solo lectura) */}
       {noOrg && (
-        <div className="mx-4 mt-3 bg-card border-2 border-ink rounded-md p-4">
+        <div className="mx-4 mt-3 bg-surface border border-line rounded-xl p-4">
           <p className={labelCls}>Modo soporte, solo lectura</p>
           <SiteSelector label="" value={pickOrg} onChange={e=>setPickOrg(e.target.value)}>
             <option value="">Selecciona una organización</option>
@@ -122,27 +122,27 @@ export default function Dashboard() {
         <section className="px-4 pt-4" aria-label="Estado del mes">
           <div className="flex items-baseline justify-between">
             <p className="text-[15px] text-ink-2">Estado del mes</p>
-            <p className="text-[15px] font-bold first-letter:uppercase"><Num>{mes}</Num></p>
+            <p className="text-[15px] font-medium first-letter:uppercase"><Num>{mes}</Num></p>
           </div>
 
           {(loadingStats || !stats) ? (
-            <LoadingNote className="mt-3 text-[16px] text-ink-2" label="Cargando estado del mes..." />
+            <LoadingNote className="mt-3 text-ink-2" label="Cargando estado del mes..." />
           ) : stats?.sinInspeccion ? (
             <div className="mt-3">
-              <div className="flex items-center gap-2.5 border-2 border-ink bg-yellow rounded-md px-3 py-2.5 font-bold">
-                <Icon name="alert" /> Sin inspecciones este mes
+              <div className="flex items-center gap-2.5 border border-yellow bg-yellow-soft text-yellow-ink rounded-md px-3 py-2.5 font-medium">
+                <Icon name="alert" size={20} /> Sin inspecciones este mes
               </div>
-              <p className="mt-2 text-[16px]"><Num>{`${stats.total}`}</Num> {plural(stats.total, 'equipo registrado', 'equipos registrados')}</p>
+              <p className="mt-2"><Num>{`${stats.total}`}</Num> {plural(stats.total, 'equipo registrado', 'equipos registrados')}</p>
             </div>
           ) : (
             <>
               <div className="flex items-end gap-3 mt-1">
-                <span className="font-cond-x font-extrabold text-[104px] leading-[.8] tracking-[-.02em] tabular-nums">
-                  {stats.pct}<span className="text-[48px] align-top relative top-1 ml-0.5">%</span>
+                <span className="font-title text-[56px] leading-none num">
+                  {stats.pct}<span className="text-[28px] ml-0.5">%</span>
                 </span>
-                <span className="pb-1 text-[16px] text-ink-2">cobertura</span>
+                <span className="pb-1.5 text-ink-2">cobertura</span>
               </div>
-              <div className="h-[30px] mt-4 border-2 border-ink bg-card p-0.5" role="img"
+              <div className="h-2 mt-3 rounded-xs bg-border overflow-hidden" role="img"
                 aria-label={`Cobertura del mes: ${stats.pct}%`}>
                 <div className={`h-full ${stats.pct===100 ? 'bg-green' : 'bg-ink'}`} style={{width:`${stats.pct}%`}}/>
               </div>
@@ -153,9 +153,9 @@ export default function Dashboard() {
                   { l:'OK', v:stats.ok, pic:<PlatePicture status="ok" className="size-[18px]"/> },
                   { l:'Novedad', v:stats.nov, pic:<PlatePicture status="nov" className="size-[18px]"/> },
                 ].map(s=>(
-                  <div key={s.l} className="flex items-center gap-2 min-h-10 border-b border-grid text-[15px]">
+                  <div key={s.l} className="flex items-center gap-2 min-h-10 border-b border-border text-[15px]">
                     {s.pic}{s.l}
-                    <b className="ml-auto font-cond text-[20px] tabular-nums">{s.v}</b>
+                    <b className="ml-auto font-title text-[18px] num">{s.v}</b>
                   </div>
                 ))}
               </div>
@@ -179,23 +179,23 @@ export default function Dashboard() {
             <p className="mt-1.5 text-center text-[14px] text-ink-2">{a.sub}</p>
           </div>
         ))}
-        {actions.some(a=>!a.primary) && <p className="px-4 pb-1 font-cond font-bold text-[20px] border-b-2 border-ink">Acciones</p>}
+        {actions.some(a=>!a.primary) && <p className="px-4 pb-2 font-title text-[18px] border-b border-border">Acciones</p>}
         {actions.filter(a=>!a.primary).map(a=>(
           <button key={a.path} onClick={()=>navigate(a.path)}
-            className="w-full min-h-16 px-4 flex items-center gap-3.5 text-left bg-card border-b border-rule">
+            className="w-full min-h-16 px-4 flex items-center gap-3.5 text-left bg-surface border-b border-line">
             <Icon name={a.icon} />
             <span className="flex-1 min-w-0">
-              <span className="block font-bold text-[17px] leading-tight">{a.label}</span>
+              <span className="block font-medium leading-tight">{a.label}</span>
               <span className="block text-[14px] text-ink-2"><Num>{a.sub}</Num></span>
             </span>
-            <Icon name="right" className="text-ink-2" />
+            <Icon name="right" size={20} className="text-ink-3" />
           </button>
         ))}
       </section>
 
       {/* Aviso sin conexión */}
       {!online && (
-        <div role="alert" className="fixed inset-x-0 z-[100] bg-yellow text-ink border-b-2 border-ink px-4 py-2 flex items-center gap-2 font-bold text-[14px]"
+        <div role="alert" className="fixed inset-x-0 z-[100] bg-yellow-soft text-yellow-ink border-b border-yellow px-4 py-2 flex items-center gap-2 font-medium text-[14px]"
           style={{ top: 'var(--support-offset, 0px)' }}>
           <Icon name="cloudoff" size={18} />
           Sin conexión — trabajando en modo local

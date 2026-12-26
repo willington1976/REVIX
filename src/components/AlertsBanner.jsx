@@ -29,15 +29,15 @@ function causeSummary(checks, level) {
 
 function AlertRow({ a, types = a.type }) {
   return (
-    <div data-row className="flex items-center justify-between gap-3 px-3.5 py-2.5 border-b border-rule">
+    <div data-row className="flex items-center justify-between gap-3 px-3.5 py-2.5 border-b border-line">
       <div className="min-w-0">
-        <p className="font-cond font-bold text-[20px] leading-tight tabular-nums">{a.name}</p>
+        <p className="font-cond text-[19px] leading-tight">{a.name}</p>
         <p className="text-[14px] text-ink-2">{a.zone} · {types}</p>
         <p className="text-[14px] text-ink-2">Vence: <Num>{formatDate(a.date)}</Num></p>
       </div>
       <div className="shrink-0 flex flex-col items-end gap-1">
         <StatusPlate status={LEVEL_PLATE[a.level]} label={LEVEL_LABEL[a.level]} />
-        <p className="text-[14px] font-bold">
+        <p className="text-[14px] font-medium">
           <Num>{a.daysLeft < 0 ? `${Math.abs(a.daysLeft)} ${plural(Math.abs(a.daysLeft), 'día', 'días')} vencido` : `${a.daysLeft} ${plural(a.daysLeft, 'día', 'días')}`}</Num>
         </p>
       </div>
@@ -111,15 +111,15 @@ export default function AlertsBanner() {
   const headStatus = vencidos > 0 ? 'exp' : 'due'
 
   return (
-    <div className={`mb-3 bg-card border-2 rounded-md overflow-hidden ${vencidos > 0 ? 'border-red' : 'border-ink'}`}>
+    <div className={`mb-3 bg-surface border rounded-xl overflow-hidden ${vencidos > 0 ? 'border-red' : 'border-yellow'}`}>
 
       {/* Encabezado */}
       <button onClick={() => setExpanded(p=>!p)} aria-expanded={expanded}
-        className="w-full min-h-16 px-3.5 py-2.5 flex items-center justify-between gap-3 text-left">
+        className={`w-full min-h-16 px-3.5 py-2.5 flex items-center justify-between gap-3 text-left ${vencidos > 0 ? 'bg-red-soft text-red' : 'bg-yellow-soft text-yellow-ink'}`}>
         <div className="flex items-center gap-3 min-w-0">
-          <PlatePicture status={headStatus} className="size-9" />
+          <PlatePicture status={headStatus} className="size-5" />
           <div className="min-w-0">
-            <p className="font-cond font-bold text-[17px] leading-tight uppercase tracking-wide">
+            <p className="sentence font-medium text-[16px] leading-tight">
               {vencidos > 0
                 ? `${vencidos} ${plural(vencidos, 'EXTINTOR VENCIDO', 'EXTINTORES VENCIDOS')}`
                 : criticos > 0
@@ -131,30 +131,30 @@ export default function AlertsBanner() {
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <span className="font-cond-x font-extrabold text-[32px] leading-none tabular-nums">{groups.length}</span>
-          <Icon name="down" className={`transition-transform ${expanded ? 'rotate-180' : ''}`} />
+          <span className="font-title text-[24px] leading-none num">{groups.length}</span>
+          <Icon name="down" size={20} className={`transition-transform ${expanded ? 'rotate-180' : ''}`} />
         </div>
       </button>
 
       {/* Detalle */}
       {expanded && (
-        <div className="border-t-2 border-ink">
+        <div>
           {['vencido', 'critico', 'advertencia'].map(level => {
             const state = inState(level)
             if (state.length <= MAX_ROWS) return state.flat().map(a => <AlertRow key={`${a.id}-${a.kind}`} a={a} />)
             const atLevel = (g) => g.filter(c => c.level === level)
             return (
               <div key={level}>
-                <p className="px-3.5 py-2.5 border-b border-rule font-bold text-[15px]">{causeSummary(state.flatMap(atLevel), level)}</p>
+                <p className="px-3.5 py-2.5 border-b border-line font-medium text-[15px]">{causeSummary(state.flatMap(atLevel), level)}</p>
                 {state.slice(0, MAX_ROWS).map(g => <AlertRow key={g[0].id} a={g[0]} types={atLevel(g).map(c => c.type).join(' y ')} />)}
-                <ActionButton as={Link} variant="text" className="!text-[16px] border-b border-rule"
+                <ActionButton as={Link} variant="text" className="border-b border-line"
                   to={`/extinguishers?filter=${level === 'vencido' ? 'expired' : 'warning'}`}>
                   Ver todos
                 </ActionButton>
               </div>
             )
           })}
-          <button onClick={() => setDismissed(true)} className="w-full min-h-14 font-bold text-[16px] underline underline-offset-4">
+          <button onClick={() => setDismissed(true)} className="w-full min-h-12 font-medium text-[15px] underline underline-offset-4">
             Descartar por hoy
           </button>
         </div>
