@@ -9,14 +9,14 @@ import SitesManager from '../components/SitesManager'
 export default function Sites() {
   const { org, orgId, refreshOrg } = useAuth()
   return (
-    <div className="min-h-dvh bg-paper pb-20">
+    <div className="min-h-dvh bg-page pb-20">
       <TopBar title="Organización y sedes" back/>
       <div className="p-4 flex flex-col gap-7">
         <section>
-          <h2 className="font-cond font-bold text-[22px] leading-tight pb-1 mb-3.5 border-b-2 border-ink">Mi organización</h2>
+          <h2 className="font-title text-[18px] leading-tight pb-2 mb-3.5 border-b border-border">Mi organización</h2>
           {org
             ? <OrgEditor key={org.id} org={org} onSaved={refreshOrg}/>
-            : <LoadingNote className="text-[16px] text-ink-2" label="Cargando organización..." />}
+            : <LoadingNote className="text-ink-2" label="Cargando organización..." />}
         </section>
         <section>
           <SitesManager orgId={orgId} onChanged={refreshOrg}/>

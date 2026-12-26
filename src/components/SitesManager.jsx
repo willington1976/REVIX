@@ -53,22 +53,22 @@ function SiteCard({ orgId, site, activeCount, onChanged }) {
   }
 
   return (
-    <div className={`bg-paper border-2 border-ink rounded-md ${isActive ? '' : 'opacity-70'}`}>
+    <div className={`border border-border rounded-xl ${isActive ? 'bg-surface' : 'bg-page'}`}>
       <button onClick={()=>setOpen(o=>!o)} aria-expanded={open}
         className="w-full min-h-14 px-3.5 py-2 flex items-center gap-2.5 text-left">
-        <Icon name="down" className={`transition-transform ${open ? '' : '-rotate-90'}`} />
+        <Icon name="down" size={20} className={`transition-transform ${open ? '' : '-rotate-90'}`} />
         <span className="flex-1 min-w-0">
-          <span className="block font-cond font-bold text-[20px] leading-tight">{site.name}</span>
+          <span className="block font-title text-[16px] leading-tight">{site.name}</span>
           {site.address && <span className="block text-[14px] text-ink-2 truncate">{site.address}</span>}
         </span>
-        <span className="flex flex-col items-end text-[13px] font-bold gap-0.5">
-          <span className="inline-flex items-center gap-1"><PlatePicture status={isActive ? 'ok' : 'exp'} className="size-4" />{isActive ? 'activa' : 'inactiva'}</span>
-          <span className="text-ink-2 font-normal"><Num>{`${(site.zones||[]).length} ${plural((site.zones||[]).length, 'zona', 'zonas')}`}</Num></span>
+        <span className="flex flex-col items-end text-[13px] gap-0.5">
+          <span className="inline-flex items-center gap-1"><PlatePicture status={isActive ? 'ok' : 'exp'} className="size-4" /><span className="sentence">{isActive ? 'activa' : 'inactiva'}</span></span>
+          <span className="text-ink-2"><Num>{`${(site.zones||[]).length} ${plural((site.zones||[]).length, 'zona', 'zonas')}`}</Num></span>
         </span>
       </button>
 
       {open && (
-        <div className="px-3.5 pb-3.5 pt-1 flex flex-col gap-3.5 border-t border-rule">
+        <div className="px-3.5 pb-3.5 pt-3 flex flex-col gap-3.5 border-t border-line">
           <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
             <div><label className={labelCls}>Nombre</label><input value={name} onChange={e=>setName(e.target.value)} className={inputCls}/><FieldError>{errors.name}</FieldError></div>
             <div><label className={labelCls}>Dirección</label><input value={address} onChange={e=>setAddress(e.target.value)} className={inputCls}/></div>
@@ -86,8 +86,8 @@ function SiteCard({ orgId, site, activeCount, onChanged }) {
                 <div key={i} className="flex gap-2">
                   <input value={z} onChange={e=>renameZone(i, e.target.value)} aria-label={`Zona ${i+1}`} className={inputCls}/>
                   <button onClick={()=>removeZone(i)} aria-label="Eliminar zona"
-                    className="size-14 shrink-0 flex items-center justify-center border-2 border-red text-red rounded-md">
-                    <Icon name="trash" />
+                    className="size-12 shrink-0 flex items-center justify-center bg-surface border border-red text-red rounded-md">
+                    <Icon name="trash" size={20} />
                   </button>
                 </div>
               ))}
@@ -95,14 +95,14 @@ function SiteCard({ orgId, site, activeCount, onChanged }) {
                 <input value={newZone} onChange={e=>setNewZone(e.target.value)} placeholder="Nueva zona" aria-label="Nueva zona"
                   onKeyDown={e=>{ if (e.key==='Enter') addZone() }} className={inputCls}/>
                 <button onClick={addZone} aria-label="Agregar zona"
-                  className="size-14 shrink-0 flex items-center justify-center bg-red text-white rounded-md">
+                  className="size-12 shrink-0 flex items-center justify-center bg-ink text-white rounded-md">
                   <Icon name="plus" />
                 </button>
               </div>
             </div>
             <FieldError>{errors.newZone || errors.zones}</FieldError>
             {zones.length === 0 && (
-              <ActionButton variant="secondary" onClick={()=>setZones(SUGGESTED_ZONES)} className="mt-2.5 !text-[17px]">
+              <ActionButton variant="secondary" onClick={()=>setZones(SUGGESTED_ZONES)} className="mt-2.5">
                 Cargar zonas sugeridas
               </ActionButton>
             )}
@@ -113,8 +113,8 @@ function SiteCard({ orgId, site, activeCount, onChanged }) {
 
           <ErrorNote>{errors.action}</ErrorNote>
           <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
-            <ActionButton variant="secondary" onClick={toggleActive} className="!text-[17px]">{isActive ? 'Desactivar sede' : 'Activar sede'}</ActionButton>
-            <ActionButton variant="primary" onClick={save} disabled={saving} className="!text-[17px]">
+            <ActionButton variant={isActive ? 'danger' : 'secondary'} onClick={toggleActive}>{isActive ? 'Desactivar sede' : 'Activar sede'}</ActionButton>
+            <ActionButton variant="primary" onClick={save} disabled={saving}>
               {saving ? 'Guardando...' : 'Guardar sede'}
             </ActionButton>
           </div>
@@ -149,18 +149,18 @@ export default function SitesManager({ orgId, onChanged }) {
     } catch (err) { setCreateError('Error al crear la sede: ' + errorText(err)) }
   }
 
-  if (!sites) return <p className="text-[16px] text-ink-2" role="status">Cargando sedes...</p>
+  if (!sites) return <p className="text-ink-2" role="status">Cargando sedes...</p>
   const activeCount = sites.filter(s => s.active !== false).length
 
   return (
     <div className="flex flex-col gap-2.5">
-      <h3 className="font-cond font-bold text-[22px] leading-tight pb-1 border-b-2 border-ink">Sedes</h3>
+      <h3 className="font-title text-[18px] leading-tight pb-2 border-b border-border">Sedes</h3>
       {sites.map(s => <SiteCard key={s.id} orgId={orgId} site={s} activeCount={activeCount} onChanged={changed}/>)}
       <div className="flex flex-col min-[480px]:flex-row gap-2 mt-1">
         <input value={newSite.name} onChange={e=>setNewSite(p=>({...p,name:e.target.value}))} placeholder="Nueva sede" aria-label="Nueva sede" className={inputCls}/>
         <input value={newSite.address} onChange={e=>setNewSite(p=>({...p,address:e.target.value}))} placeholder="Dirección" aria-label="Dirección de la nueva sede" className={inputCls}/>
         <button onClick={create} aria-label="Agregar sede"
-          className="h-14 min-[480px]:size-14 shrink-0 flex items-center justify-center bg-red text-white rounded-md">
+          className="h-12 min-[480px]:size-12 shrink-0 flex items-center justify-center bg-ink text-white rounded-md">
           <Icon name="plus" />
         </button>
       </div>
