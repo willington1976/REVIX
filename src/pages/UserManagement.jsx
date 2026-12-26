@@ -54,6 +54,8 @@ export default function UserManagement() {
   }
   const handleTransfer = (userId, newOrgId) => run(() => updateDoc(userDoc(userId), { orgId:newOrgId }))
   const handleChangeRole = (userId, newRole) => run(() => updateDoc(userDoc(userId), { role:newRole }))
+  // El admin solo gestiona inspectores; la regla real está en functions/users.js
+  const canManage = (u) => u.id !== user?.uid && (isSuperAdmin || (isAdmin && u.role === 'inspector' && u.orgId === orgId))
   const handleToggleActive = (u) => run(() => setOrgUserDisabled({ uid:u.id, disabled: u.active!==false }))
   const handleDeleteUser = (u) => run(() => deleteOrgUser({ uid:u.id }))   // también borra la cuenta de Auth
 
@@ -124,8 +126,7 @@ export default function UserManagement() {
                         )}
                       </div>
                     </div>
-                    {/* Acciones: solo admin y no sobre sí mismo */}
-                    {isAdmin && !isMe && (
+                    {canManage(u) && (
                       <button onClick={()=>{ setActionError(''); setSheet(u) }} aria-label={`Acciones de ${u.name}`}
                         className="size-12 shrink-0 flex items-center justify-center bg-surface border border-border rounded-md">
                         <Icon name="more" size={24} />
@@ -183,11 +184,9 @@ export default function UserManagement() {
           <SheetAction icon={sheet.active===false ? 'check' : 'lock'} danger={sheet.active!==false} onClick={()=>handleToggleActive(sheet)}>
             {sheet.active===false?'Activar usuario':'Desactivar usuario'}
           </SheetAction>
-          {isSuperAdmin && (
-            <SheetAction icon="trash" danger onClick={()=>{ setConfirmDelete(sheet); setSheet(null) }}>
-              Eliminar usuario
-            </SheetAction>
-          )}
+          <SheetAction icon="trash" danger onClick={()=>{ setConfirmDelete(sheet); setSheet(null) }}>
+            Eliminar usuario
+          </SheetAction>
           <SheetAction icon="x" className="text-ink-2" onClick={()=>setSheet(null)}>Cancelar</SheetAction>
         </Sheet>
       )}
@@ -196,8 +195,15 @@ export default function UserManagement() {
       {confirmDelete && (
         <Sheet onClose={()=>{}} title="Eliminar usuario">
           <div className="px-4 pb-1">
-            <p className="mb-1">¿Eliminar a <b>{confirmDelete.name}</b>?</p>
-            <p className="text-[15px] text-ink-2 mb-4">Esta acción es permanente. Los informes generados no se ven afectados.</p>
+            <p>¿Eliminar a <b>{confirmDelete.name}</b>?</p>
+            <p className="text-[15px] text-ink-2 mb-3 break-words">{confirmDelete.email}</p>
+            <p className="mb-3">Se eliminará su cuenta y ya no podrá entrar. Los informes que hizo se conservan.</p>
+            {confirmDelete.active!==false && (
+              <div className="mb-4">
+                <p className="text-[15px] text-ink-2 mb-2">Si solo dejó de trabajar, es mejor desactivarlo.</p>
+                <ActionButton onClick={()=>handleToggleActive(confirmDelete)}>Desactivar en su lugar</ActionButton>
+              </div>
+            )}
             <ErrorNote className="mb-3">{actionError}</ErrorNote>
             <div className="grid grid-cols-2 gap-3">
               <ActionButton variant="secondary" onClick={()=>setConfirmDelete(null)}>Cancelar</ActionButton>
