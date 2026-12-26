@@ -56,3 +56,36 @@ Orden, con un par de días entre cada uno:
 - [ ] **Firestore**: App Check → APIs → Cloud Firestore → **Aplicar**. Probar inventario e inspección.
 
 Para volver atrás: **Anular la aplicación** en la consola (tarda unos minutos); en functions, quitar la línea y desplegar de nuevo.
+
+## 2. Restricción de la clave de API
+
+La clave web de Firebase es pública (va en el código y en `firebase-messaging-sw.js`); restringirla limita desde dónde y para qué sirve.
+
+[Google Cloud → APIs y servicios → Credenciales](https://console.cloud.google.com/apis/credentials?project=revix-bc8c4) → **Browser key (auto created by Firebase)**. Antes de guardar, confirma que es la misma que usa la app (`VITE_FIREBASE_API_KEY` en Vercel).
+
+Hazlo **después** de la sección 0 (dominios), y anota las restricciones actuales por si hay que volver.
+
+- [ ] **Restricciones de aplicaciones** → Sitios web, exactamente:
+  ```
+  https://revix-sei.vercel.app/*
+  https://revix-pruebas.vercel.app/*
+  http://localhost:5173/*
+  https://revix-bc8c4.firebaseapp.com/*
+  ```
+  (`revix-sooty` según lo decidido en la sección 0. `vite preview` usa el puerto 4173 y quedará bloqueado; usa `npm run dev`.)
+- [ ] **Restricciones de API** → Restringir clave, marcar exactamente estas 7:
+
+  | API en la consola | Servicio | La usa |
+  |---|---|---|
+  | Identity Toolkit API | `identitytoolkit.googleapis.com` | Inicio de sesión y cambio de contraseña |
+  | Token Service API | `securetoken.googleapis.com` | Renovar la sesión |
+  | Cloud Firestore API | `firestore.googleapis.com` | Datos |
+  | Cloud Storage for Firebase API | `firebasestorage.googleapis.com` | Fotos y logos |
+  | Firebase Installations API | `firebaseinstallations.googleapis.com` | Notificaciones |
+  | FCM Registration API | `fcmregistrations.googleapis.com` | Token de notificaciones |
+  | Firebase App Check API | `firebaseappcheck.googleapis.com` | App Check |
+
+  Cloud Functions no usa la clave. reCAPTCHA Enterprise usa su clave de sitio, no esta. **No** agregues *Generative Language API*.
+- [ ] Guardar, esperar 5 minutos y probar en producción: iniciar sesión, ver el inventario, subir una foto, aceptar las notificaciones.
+
+Si algo responde `403` con `API_KEY_SERVICE_BLOCKED` o `API_KEY_HTTP_REFERRER_BLOCKED`, el mensaje dice qué API o dominio falta. La [tabla oficial](https://firebase.google.com/docs/projects/api-keys) lista además *Firebase Management API* y *Cloud Logging API* para todos los productos; el SDK que usa la app no las llama, agrégalas solo si aparece ese error.
