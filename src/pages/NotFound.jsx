@@ -4,7 +4,7 @@ import { EmptyState, ActionButton } from '../components/ui'
 export default function NotFound() {
   const navigate = useNavigate()
   return (
-    <div className="grid-bg min-h-dvh flex items-center justify-center">
+    <div className="bg-page min-h-dvh flex items-center justify-center">
       <EmptyState
         title="Página no encontrada"
         text="La ruta que buscas no existe o fue movida."
