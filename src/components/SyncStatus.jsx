@@ -33,7 +33,7 @@ export default function SyncStatus() {
   return (
     <>
       {msg && (
-        <div role="status" className={`${box} bottom-[132px] bg-surface border-border flex items-start gap-2`}>
+        <div role="status" className={`${box} bottom-[156px] bg-surface border-border flex items-start gap-2`}>
           <PlatePicture status="ok" className="size-4 mt-0.5" />
           <span>{msg}</span>
         </div>

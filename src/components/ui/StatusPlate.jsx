@@ -48,7 +48,8 @@ export function StatusPlate({ status, size = 'sm', label, className = '' }) {
   return (
     <span className={`inline-flex items-center font-medium leading-tight whitespace-nowrap ${box} ${TEXT[status]} ${className}`}>
       <PlatePicture status={status} />
-      <span className="sentence">{label || PLATE_LABEL[status]}</span>
+      {/* "OK" es sigla: no se pasa a "Ok" */}
+      <span className={label === 'OK' ? '' : 'sentence'}>{label || PLATE_LABEL[status]}</span>
     </span>
   )
 }

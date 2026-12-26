@@ -86,7 +86,7 @@ export default function Dashboard() {
   const mes = new Date().toLocaleDateString('es-CO',{month:'long',year:'numeric'})
 
   return (
-    <div className="min-h-dvh bg-page pb-nav">
+    <div className={`min-h-dvh bg-page pb-nav ${online ? '' : 'pt-10'}`}>
 
       {/* Encabezado */}
       <div className="px-4 pt-4 pb-3 flex items-start justify-between gap-3 bg-surface border-b border-line">

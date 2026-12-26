@@ -1,43 +1,40 @@
-// Verificación de contraste WCAG 2.2 para los pares texto/fondo del sistema REVIX.
+// Verificación de contraste WCAG 2.2 para los pares texto/fondo del sistema Grafito neutro.
 // Uso: node docs/design/contrast.mjs   (sin dependencias)
-const T = {
-  paper: '#EEE9DD', card: '#F8F4EA', tag: '#F2E4BA',
-  ink: '#1D1B17', ink2: '#57514A',
-  red: '#B7121F', yellow: '#F3B800', green: '#1A6B3C',
-  white: '#FFFFFF', rule: '#8C8273',
-};
+// Colores leídos de tokens.css para que la tabla no se desincronice.
+const css = (await import('node:fs')).readFileSync(new URL('../../src/styles/tokens.css', import.meta.url), 'utf8');
+const T = Object.fromEntries([...css.matchAll(/--color-([\w-]+):\s*(#[0-9A-Fa-f]{6})/g)].map((m) => [m[1], m[2]]));
 const lum = (hex) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
     .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
-// [texto, fondo, uso, mínimo]  4.5 = texto normal, 3 = texto ≥24px/19px bold o componente UI
+// [texto, fondo, uso, mínimo]  4.5 = texto normal, 3 = gráfico o componente
 const pairs = [
-  ['ink', 'paper', 'Texto principal sobre fondo', 4.5],
-  ['ink', 'card', 'Texto principal sobre superficie', 4.5],
-  ['ink', 'tag', 'Texto en la tarjeta de inspección', 4.5],
-  ['ink2', 'paper', 'Texto secundario sobre fondo', 4.5],
-  ['ink2', 'card', 'Texto secundario sobre superficie', 4.5],
-  ['ink2', 'tag', 'Etiquetas de campo en la tarjeta', 4.5],
-  ['white', 'red', 'Botón primario / banda roja', 4.5],
-  ['red', 'paper', 'Sello VENCIDO, botón peligro', 4.5],
-  ['red', 'card', 'Sello VENCIDO sobre superficie', 4.5],
-  ['red', 'tag', 'Sello VENCIDO sobre la tarjeta', 4.5],
-  ['green', 'paper', 'Sello CONFORME', 4.5],
-  ['green', 'card', 'Sello CONFORME sobre superficie', 4.5],
-  ['green', 'tag', 'Sello CONFORME sobre la tarjeta', 4.5],
-  ['ink', 'yellow', 'Texto sobre amarillo señal', 4.5],
-  ['white', 'green', 'Casilla CUMPLE y chulo de la placa CONFORME', 4.5],
-  ['white', 'red', 'X de la placa VENCIDO y botón NO CUMPLE seleccionado (gráfico)', 3],
-  ['yellow', 'ink', 'Signo "!" de la placa NOVEDAD sobre tinta (gráfico)', 3],
-  ['ink', 'card', 'Texto de las placas de estado', 4.5],
-  ['paper', 'ink', 'Texto sobre el visor de cámara', 4.5],
-  ['green', 'yellow', 'Barra de estado: verde junto a amarillo (gráfico)', 3],
-  ['red', 'yellow', 'Barra de estado: rojo junto a amarillo (gráfico)', 3],
-  ['white', 'ink', 'Casilla / nav activa invertida', 4.5],
-  ['rule', 'paper', 'Bordes de campos (componente UI)', 3],
-  ['rule', 'card', 'Bordes de campos sobre superficie (UI)', 3],
+  ['ink', 'page', 'Texto principal sobre fondo', 4.5],
+  ['ink', 'surface', 'Texto principal en tarjetas, listas y barras', 4.5],
+  ['ink-2', 'page', 'Texto secundario sobre fondo', 4.5],
+  ['ink-2', 'surface', 'Texto secundario en superficie', 4.5],
+  ['ink-2', 'line', 'Botón deshabilitado', 4.5],
+  ['ink-2', 'red-soft', 'Subtítulo de la alerta de vencidos', 4.5],
+  ['ink-2', 'yellow-soft', 'Subtítulo de la alerta por vencer', 4.5],
+  ['ink-3', 'page', 'Texto terciario y pestañas inactivas', 4.5],
+  ['ink-3', 'surface', 'Navegación inactiva, etiquetas de la ficha', 4.5],
+  ['white', 'ink', 'Botón primario e íconos de la PWA', 4.5],
+  ['white', 'red', 'Botón destructivo y respuesta Falla', 4.5],
+  ['white', 'green', 'Respuesta OK marcada', 4.5],
+  ['red', 'surface', 'Estado Vencido y errores de campo', 4.5],
+  ['red', 'page', 'Estado Vencido sobre fondo', 4.5],
+  ['red', 'red-soft', 'Aviso de error y placa Vencido', 4.5],
+  ['ink', 'red-soft', 'Mensaje de la pantalla de error', 4.5],
+  ['green', 'surface', 'Estado Conforme', 4.5],
+  ['green', 'page', 'Estado Conforme sobre fondo', 4.5],
+  ['green', 'green-soft', 'Aviso de éxito y placa Conforme', 4.5],
+  ['yellow-ink', 'surface', 'Estado Por vencer', 4.5],
+  ['yellow-ink', 'page', 'Estado Por vencer sobre fondo', 4.5],
+  ['yellow-ink', 'yellow-soft', 'Avisos, modo soporte, sin conexión', 4.5],
+  ['ink', 'yellow', 'Reloj del pictograma Por vencer (gráfico)', 3],
+  ['white', 'ink', 'Signo "!" del pictograma Novedad (gráfico)', 3],
 ];
 let fails = 0;
 console.log('| Texto | Fondo | Uso | Ratio | Mín. | Resultado |\n|---|---|---|---|---|---|');
