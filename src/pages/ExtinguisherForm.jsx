@@ -12,6 +12,7 @@ import { fromOptionState, zoneModel, zoneValue } from '../utils/otherOption'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
 import { ActionButton, DateField, ErrorNote, Field, FieldError, PlatePicture, Section, inputCls } from '../components/ui'
+import { errorText } from '../lib/errorText'
 
 const TYPES = EXTINGUISHER_TYPES
 
@@ -66,7 +67,7 @@ export default function ExtinguisherForm() {
         createdAt:serverTimestamp(), createdBy:profile.name||'admin', active:true,
       }), { ref })
       setSavedId(ref.id)
-    } catch(err) { setErrors({ save: 'Error: '+err.message }) } finally { setSaving(false) }
+    } catch(err) { setErrors({ save: 'Error: '+errorText(err) }) } finally { setSaving(false) }
   }
 
   const downloadQR = async () => {
@@ -74,7 +75,7 @@ export default function ExtinguisherForm() {
     try {
       const { buildLabelsPDF } = await import('../utils/qrLabels') // jsPDF solo al descargar
       buildLabelsPDF(orgId, [{ ...form, id: savedId, serial: form.serial.trim() }]).save(`QR_${form.placa || form.serial}.pdf`)
-    } catch (err) { setErrors({ download: 'No se pudo generar el PDF: ' + err.message }) }
+    } catch (err) { setErrors({ download: 'No se pudo generar el PDF: ' + errorText(err) }) }
   }
 
   const qrValue = savedId ? encodeQRPayload(orgId, savedId) : ''

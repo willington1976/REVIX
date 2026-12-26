@@ -11,6 +11,7 @@ import { TopBar } from '../components/AppShell'
 import { BottomNav, EmptyState, ErrorNote, Icon, Num, PlatePicture } from '../components/ui'
 import { formatDate } from '../utils/formatDate'
 import { plural } from '../utils/plural'
+import { errorText } from '../lib/errorText'
 
 const MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
 
@@ -62,7 +63,7 @@ export default function Reports() {
       if (navigator.canShare && navigator.canShare({files:[file]})) {
         await navigator.share({files:[file], title})
       } else { pdf.save(fileName) }
-    } catch(err) { setFailed({ id: r.id, message: 'Error: '+err.message }) } finally { setGeneratingId(null) }
+    } catch(err) { setFailed({ id: r.id, message: 'Error: '+errorText(err) }) } finally { setGeneratingId(null) }
   }
 
   const toggleYear = (y) => setCollapsedYears(p=>({...p,[y]:!p[y]}))

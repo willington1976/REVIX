@@ -5,6 +5,7 @@ import { orgDoc, brandingLogoRef } from '../lib/paths'
 import { toast } from '../lib/toast'
 import { DEFAULT_SIGNATURE_LABELS, SIGNATURE_LIMITS, validateSignatureLabels } from '../utils/signatureLabels'
 import { ActionButton, ErrorNote, Field, inputCls } from './ui'
+import { errorText } from '../lib/errorText'
 
 const SECTORS = ['Empresa','Aeropuerto','Colegio','Hospital','Conjunto residencial','Otro']
 const MAX_LOGO_BYTES = 1024 * 1024
@@ -63,7 +64,7 @@ export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
       await updateDoc(orgDoc(org.id), data)
       onSaved?.({ ...org, ...data, logoUrl })
       toast('Organización actualizada')
-    } catch (err) { setErrors({ save: 'Error al guardar: ' + err.message }) } finally { setSaving(false) }
+    } catch (err) { setErrors({ save: 'Error al guardar: ' + errorText(err) }) } finally { setSaving(false) }
   }
 
   const handleLogo = async (e) => {
@@ -85,7 +86,7 @@ export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
       try { await deleteObject(brandingLogoRef(org.id, other)) } catch { /* no existía */ }
       setLogoUrl(url)
       onSaved?.({ ...org, ...form, logoUrl: url })
-    } catch (err) { setErrors({ logo: 'Error al subir el logo: ' + err.message }) } finally { setUploading(false) }
+    } catch (err) { setErrors({ logo: 'Error al subir el logo: ' + errorText(err) }) } finally { setUploading(false) }
   }
 
   return (

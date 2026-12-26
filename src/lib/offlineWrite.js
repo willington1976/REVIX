@@ -6,6 +6,7 @@
 // confirma (metadata.hasPendingWrites == false), "Guardado". Si el servidor la rechaza, se muestra el error.
 import { onSnapshot } from 'firebase/firestore'
 import { toast } from './toast'
+import { errorText } from './errorText'
 
 export const OFFLINE_MESSAGE = 'Pendiente de sincronizar — se enviará al recuperar conexión'
 export const SYNCED_MESSAGE = 'Guardado'
@@ -29,7 +30,7 @@ export async function commit(writePromise, { timeoutMs = ACK_TIMEOUT_MS, isOnlin
   const settled = writePromise.then(() => { ack(); return 'synced' })
   settled.catch(err => {
     console.error('La escritura fue rechazada al sincronizar:', err)
-    if (!done) { done = true; stopWatch?.(); if (queued) notify('No se pudo guardar: ' + (err?.message || 'error desconocido'), { ms: 8000 }) }
+    if (!done) { done = true; stopWatch?.(); if (queued) notify('No se pudo guardar: ' + (errorText(err)), { ms: 8000 }) }
   })
   const markQueued = () => {
     queued = true

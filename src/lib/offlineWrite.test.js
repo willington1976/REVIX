@@ -50,9 +50,9 @@ describe('commit: estado honesto (hasPendingWrites)', () => {
   it('si el servidor rechaza la escritura pendiente, se muestra el error y no se da por guardada', async () => {
     const notify = vi.fn(), onSynced = vi.fn(); const w = later()
     await commit(w.p, { isOnline: () => false, notify, onSynced })
-    w.no(new Error('permission-denied'))
+    w.no(new Error('Missing or insufficient permissions. [permission-denied/write]'))
     await new Promise(r => setTimeout(r, 0))
-    expect(notify).toHaveBeenLastCalledWith(expect.stringContaining('No se pudo guardar: permission-denied'), expect.anything())
+    expect(notify).toHaveBeenLastCalledWith('No se pudo guardar: Missing or insufficient permissions.', expect.anything())
     expect(notify).not.toHaveBeenCalledWith('Guardado')
     expect(onSynced).not.toHaveBeenCalled()
   })

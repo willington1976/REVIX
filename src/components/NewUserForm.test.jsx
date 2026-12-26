@@ -42,8 +42,8 @@ describe('NewUserForm', () => {
     expect(callable).toHaveBeenCalledWith({ name: 'Pedro García', email: 'pedro@empresa.com', password: '1234567890', role: 'inspector', orgId: 'orgA' })
     expect(createUserWithEmailAndPassword).not.toHaveBeenCalled()
   })
-  it('si el servidor falla, muestra el mensaje y el botón vuelve a su estado normal', async () => {
-    callable.mockRejectedValueOnce(Object.assign(new Error('Ese correo ya pertenece a un usuario de REVIX'), { code: 'functions/already-exists' }))
+  it('si el servidor falla, muestra el mensaje sin "[409]" y el botón vuelve a su estado normal', async () => {
+    callable.mockRejectedValueOnce(Object.assign(new Error('Ese correo ya pertenece a un usuario de REVIX [409]'), { code: 'functions/already-exists' }))
     await submit('1234567890')
     expect(el.querySelector('[role="alert"]').textContent).toBe('Ese correo ya pertenece a un usuario de REVIX')
     const button = [...el.querySelectorAll('button')].find(b => b.textContent === 'Crear usuario')

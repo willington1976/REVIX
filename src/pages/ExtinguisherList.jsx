@@ -12,6 +12,7 @@ import { ActionButton, BottomNav, EmptyState, ErrorNote, Icon, Num, PlatePicture
 import { formatDate } from '../utils/formatDate'
 import { byPlaca } from '../utils/byPlaca'
 import { plural } from '../utils/plural'
+import { errorText } from '../lib/errorText'
 
 // Estado de la fila: la placa solo aparece en las excepciones (por vencer y vencido).
 const LEVEL_PLATE = { vencido:'exp', critico:'due', advertencia:'due' }
@@ -65,7 +66,7 @@ export default function ExtinguisherList() {
     try {
       const { buildLabelsPDF } = await import('../utils/qrLabels')
       buildLabelsPDF(orgId, filtered).save('Etiquetas_QR.pdf')
-    } catch (err) { setPrintError('No se pudo generar el PDF: ' + err.message) }
+    } catch (err) { setPrintError('No se pudo generar el PDF: ' + errorText(err)) }
     finally { setPrinting(false) }
   }
 

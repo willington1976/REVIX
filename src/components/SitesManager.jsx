@@ -5,6 +5,7 @@ import { ZONES } from '../utils/extinguisherTypes'
 import { OTHER } from '../utils/otherOption'
 import { plural } from '../utils/plural'
 import { ActionButton, ErrorNote, FieldError, Icon, Num, PlatePicture, inputCls, labelCls } from './ui'
+import { errorText } from '../lib/errorText'
 
 const SUGGESTED_ZONES = ZONES.filter(z => z !== OTHER)
 
@@ -39,7 +40,7 @@ function SiteCard({ orgId, site, activeCount, onChanged }) {
       await updateDoc(siteDoc(orgId, site.id), { name: name.trim(), address: address.trim(), zones: clean })
       setZones(clean)
       await onChanged()
-    } catch (err) { setErrors({ action: 'Error al guardar la sede: ' + err.message }) } finally { setSaving(false) }
+    } catch (err) { setErrors({ action: 'Error al guardar la sede: ' + errorText(err) }) } finally { setSaving(false) }
   }
 
   const toggleActive = async () => {
@@ -48,7 +49,7 @@ function SiteCard({ orgId, site, activeCount, onChanged }) {
     try {
       await updateDoc(siteDoc(orgId, site.id), { active: !isActive })
       await onChanged()
-    } catch (err) { setErrors({ action: 'Error: ' + err.message }) }
+    } catch (err) { setErrors({ action: 'Error: ' + errorText(err) }) }
   }
 
   return (
@@ -145,7 +146,7 @@ export default function SitesManager({ orgId, onChanged }) {
       await addDoc(sitesCol(orgId), { name: newSite.name.trim(), address: newSite.address.trim(), active: true, zones: [] })
       setNewSite({ name: '', address: '' })
       await changed()
-    } catch (err) { setCreateError('Error al crear la sede: ' + err.message) }
+    } catch (err) { setCreateError('Error al crear la sede: ' + errorText(err)) }
   }
 
   if (!sites) return <p className="text-[16px] text-ink-2" role="status">Cargando sedes...</p>

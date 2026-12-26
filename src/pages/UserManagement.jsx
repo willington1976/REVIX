@@ -9,6 +9,7 @@ import NewUserForm from '../components/NewUserForm'
 import { ROLE_CFG } from '../utils/roles'
 import { plural } from '../utils/plural'
 import { ActionButton, EmptyState, ErrorNote, Icon, PlatePicture, Sheet, SheetAction, inputCls, labelCls } from '../components/ui'
+import { errorText } from '../lib/errorText'
 
 export default function UserManagement() {
   const { user, profile, orgId, orgName } = useAuth()
@@ -48,7 +49,7 @@ export default function UserManagement() {
   const run = async (action) => {
     setActionError('')
     try { await action() }
-    catch (err) { setActionError('Error: '+err.message); return }
+    catch (err) { setActionError('Error: '+errorText(err)); return }
     setConfirmDelete(null); setSheet(null); loadUsers()
   }
   const handleTransfer = (userId, newOrgId) => run(() => updateDoc(userDoc(userId), { orgId:newOrgId }))

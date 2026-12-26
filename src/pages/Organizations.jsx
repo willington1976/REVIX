@@ -8,6 +8,7 @@ import NewUserForm from '../components/NewUserForm'
 import OrgEditor from '../components/OrgEditor'
 import SitesManager from '../components/SitesManager'
 import { ActionButton, EmptyState, ErrorNote, Field, Icon, Num, PlatePicture, inputCls } from '../components/ui'
+import { errorText } from '../lib/errorText'
 
 const SECTORS = ['Empresa','Aeropuerto','Colegio','Hospital','Conjunto residencial','Otro']
 
@@ -55,7 +56,7 @@ export default function Organizations() {
       setJustCreated({ id: ref.id, name: form.name.trim() })
       setForm(EMPTY); setShowForm(false)
       await load()
-    } catch (err) { setErrors({ action: 'Error al crear la organización: ' + err.message }) } finally { setSaving(false) }
+    } catch (err) { setErrors({ action: 'Error al crear la organización: ' + errorText(err) }) } finally { setSaving(false) }
   }
 
   if (adminFor) return (

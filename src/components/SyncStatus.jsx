@@ -5,6 +5,7 @@ import { subscribe, pendingSummary } from '../lib/photoQueue'
 import { retryAndSync } from '../lib/photoSync'
 import { plural } from '../utils/plural'
 import { Icon, Num, PlatePicture } from './ui'
+import { errorText } from '../lib/errorText'
 
 // Avisos (toast) y estado de la cola de fotos: "N fotos pendientes por subir" y fotos con error.
 export default function SyncStatus() {
@@ -48,7 +49,7 @@ export default function SyncStatus() {
           {errored.map(e => (
             <div key={e.id} className="flex items-center justify-between gap-2 mt-1 text-red bg-card px-2 py-1 border border-red rounded-xs">
               <span className="truncate">
-                Error al subir foto ({e.storagePath.split('/').pop()}): {e.lastError || 'falló 3 veces'}
+                Error al subir foto ({e.storagePath.split('/').pop()}): {e.lastError ? errorText(e.lastError) : 'falló 3 veces'}
               </span>
               <button onClick={() => retryAndSync(e.id, user.uid)}
                 className="shrink-0 min-h-11 px-3 border-2 border-red rounded-md font-cond font-bold uppercase text-[14px]">

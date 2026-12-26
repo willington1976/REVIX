@@ -18,6 +18,7 @@ import { EXTINGUISHER_TYPES, defaultHydroYears } from '../utils/extinguisherType
 import { toOptionState, fromOptionState, zoneModel, zoneValue, OTHER } from '../utils/otherOption'
 import { formatDate } from '../utils/formatDate'
 import { plural } from '../utils/plural'
+import { errorText } from '../lib/errorText'
 
 const TYPES = EXTINGUISHER_TYPES
 
@@ -122,7 +123,7 @@ export default function ExtinguisherDetail() {
       setExt(f => ({ ...f, ...form, type: finalType, hydroIntervalYears: Number(form.hydroIntervalYears) || defaultHydroYears(finalType) }))
       setEditing(false)
     } catch (err) {
-      setErrors({ save: 'Error al guardar: ' + err.message })
+      setErrors({ save: 'Error al guardar: ' + errorText(err) })
     } finally {
       setSaving(false)
     }
@@ -133,7 +134,7 @@ export default function ExtinguisherDetail() {
     try {
       const { buildLabelsPDF } = await import('../utils/qrLabels') // jsPDF solo al descargar
       buildLabelsPDF(orgId, [ext]).save(`QR_${ext.placa || ext.serial}.pdf`)
-    } catch (err) { setErrors({ download: 'No se pudo generar el PDF: ' + err.message }) }
+    } catch (err) { setErrors({ download: 'No se pudo generar el PDF: ' + errorText(err) }) }
   }
 
   const handleDelete = async () => {
@@ -145,7 +146,7 @@ export default function ExtinguisherDetail() {
       await commit(deleteDoc(extinguisherDoc(orgId, id)), { ref: extinguisherDoc(orgId, id) })
       navigate('/extinguishers')
     } catch(err) {
-      setErrors({ delete: 'Error al eliminar: ' + err.message })
+      setErrors({ delete: 'Error al eliminar: ' + errorText(err) })
     } finally {
       setDeleting(false)
     }
@@ -171,7 +172,7 @@ export default function ExtinguisherDetail() {
       toast(navigator.onLine === false ? 'Foto guardada — se subirá al recuperar conexión' : 'Subiendo foto…')
       syncPhotos(user.uid).catch(() => {})
     } catch (err) {
-      setErrors({ photo: 'No se pudo guardar la foto: ' + err.message })
+      setErrors({ photo: 'No se pudo guardar la foto: ' + errorText(err) })
     } finally {
       setUploadingPhoto(null)
     }

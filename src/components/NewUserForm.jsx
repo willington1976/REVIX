@@ -3,6 +3,7 @@ import { createOrgUser } from '../lib/userAdmin'
 import { TopBar, AppFooter } from './AppShell'
 import { ROLE_CFG } from '../utils/roles'
 import { ActionButton, ErrorNote, FieldError, inputCls, labelCls } from './ui'
+import { errorText } from '../lib/errorText'
 
 // Pantalla de creación de usuario, compartida por Gestión de usuarios y Organizaciones.
 // lockedRole / lockedOrgId (opcionales) fijan el rol y la organización y los muestran bloqueados.
@@ -29,7 +30,7 @@ export default function NewUserForm({ title = 'Nuevo usuario', isSuperAdmin, own
       await createOrgUser({ name:form.name, email:form.email, password:form.password, role:targetRole, orgId:targetOrg })
       onCreated?.()
     } catch(err) {
-      setErrors(err.code==='functions/already-exists' ? { email: err.message } : { action: 'Error: '+err.message })
+      setErrors(err.code==='functions/already-exists' ? { email: errorText(err) } : { action: 'Error: '+errorText(err) })
     } finally { setCreating(false) }
   }
 

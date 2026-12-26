@@ -3,6 +3,7 @@ import { updatePassword, EmailAuthProvider, reauthenticateWithCredential } from 
 import { useAuth } from '../contexts/AuthContext'
 import { TopBar } from '../components/AppShell'
 import { ActionButton, BottomNav, Icon, Num, PlatePicture, Sheet, inputCls, labelCls } from '../components/ui'
+import { errorText } from '../lib/errorText'
 
 const ROLE_CFG = {
   superadmin:{label:'Super Admin'},
@@ -44,7 +45,7 @@ export default function MyAccount() {
       setCur(''); setNw(''); setConf('')
     } catch(err) {
       setMsg({t:'err', v: err.code==='auth/wrong-password'||err.code==='auth/invalid-credential'
-        ? 'Contraseña actual incorrecta' : 'Error: '+err.message})
+        ? 'Contraseña actual incorrecta' : 'Error: '+errorText(err)})
     } finally { setSaving(false) }
   }
 

@@ -19,6 +19,7 @@ import { ActionButton, DateField, ErrorNote, FieldError, GaugeIllustration, Hose
 import { formatDate } from '../utils/formatDate'
 import { byPlaca } from '../utils/byPlaca'
 import { plural } from '../utils/plural'
+import { errorText } from '../lib/errorText'
 
 const CHECKS = [
   { key:'pressure', label:'Manómetro en zona verde' },
@@ -223,7 +224,7 @@ export default function InspectSession() {
       setDraftExists(true)
       toast(`Sesión ${out==='queued'?'pendiente de sincronizar':'guardada'}. Llevas ${inspected.length} ${plural(inspected.length, 'extintor inspeccionado', 'extintores inspeccionados')}. Puedes retomar mañana.`, { ms:8000 })
       navigate('/')
-    } catch(err) { setActionError('Error al guardar: '+err.message) }
+    } catch(err) { setActionError('Error al guardar: '+errorText(err)) }
     finally { setSavingDraft(false) }
   }
 
@@ -237,7 +238,7 @@ export default function InspectSession() {
       setInspected(draft.inspected || [])
       setDraftExists(false)
       setShowDraftModal(false)
-    } catch(err) { setActionError('Error al retomar: '+err.message) }
+    } catch(err) { setActionError('Error al retomar: '+errorText(err)) }
   }
 
   const handleDiscardDraft = async () => {
@@ -298,12 +299,12 @@ export default function InspectSession() {
           pdfDoc.save(fileName)
         }
       } catch(err) {
-        if (err?.name !== 'AbortError') toast('Informe guardado. No se pudo generar el PDF: '+err.message+' (puedes generarlo desde Informes)', { ms:8000 })
+        if (err?.name !== 'AbortError') toast('Informe guardado. No se pudo generar el PDF: '+errorText(err)+' (puedes generarlo desde Informes)', { ms:8000 })
       }
       // 4) Borrador, si existía (la copia local se borra al confirmar el servidor el informe)
       try { await commit(deleteDoc(draftDoc(orgId, user.uid)), { ref: draftDoc(orgId, user.uid) }) } catch { /* el borrador sobrante no es crítico */ }
       navigate('/reports')
-    } catch(err) { setActionError('Error: '+err.message) } finally { setSaving(false); setGenPdf(false) }
+    } catch(err) { setActionError('Error: '+errorText(err)) } finally { setSaving(false); setGenPdf(false) }
   }
 
   const itemResults = CHECKS.map(c => checks[c.key]===true ? 'ok' : checks[c.key]===false ? 'no' : null)
@@ -625,7 +626,7 @@ export default function InspectSession() {
               <label className="flex flex-col items-center justify-center gap-1 w-full min-h-24 border-2 border-dashed border-rule rounded-md cursor-pointer">
                 <Icon name="camera" size={28} />
                 <span className="font-cond font-bold uppercase tracking-wide text-[17px]">Tomar foto</span>
-                <input type="file" accept="image/*" capture="environment" onChange={async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const b=await compressImage(f);setPhoto(b);setPhotoPreview(URL.createObjectURL(b))}catch(err){toast('No se pudo procesar la foto: '+err.message)}}} className="hidden"/>
+                <input type="file" accept="image/*" capture="environment" onChange={async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const b=await compressImage(f);setPhoto(b);setPhotoPreview(URL.createObjectURL(b))}catch(err){toast('No se pudo procesar la foto: '+errorText(err))}}} className="hidden"/>
               </label>
             )}
           </div>
