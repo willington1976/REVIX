@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState } from 'react'
 import { doc, setDoc, serverTimestamp, getDocs, query, where } from 'firebase/firestore'
 import { commit } from '../lib/offlineWrite'
 import { extinguishersCol } from '../lib/paths'
@@ -19,7 +19,6 @@ export default function ExtinguisherForm() {
   const { profile, orgId, orgName } = useAuth()
   const sel = useSiteSelection()
   const navigate = useNavigate()
-  const qrRef = useRef()
   const [saving, setSaving] = useState(false)
   const [savedId, setSavedId] = useState(null)
   const [customType, setCustomType] = useState('')
@@ -71,16 +70,11 @@ export default function ExtinguisherForm() {
   }
 
   const downloadQR = async () => {
-    const canvas = qrRef.current?.querySelector('canvas')
-    if (!canvas) return
-    const { default: jsPDF } = await import('jspdf')
-    const pdf = new jsPDF({format:[80,80],unit:'mm'})
-    pdf.setFillColor(255,255,255); pdf.rect(0,0,80,80,'F')
-    pdf.addImage(canvas.toDataURL('image/png'),'PNG',10,6,60,60)
-    pdf.setFontSize(7); pdf.setFont('helvetica','bold')
-    pdf.text(form.serial,40,70,{align:'center'})
-    pdf.text(form.zone,40,74,{align:'center'})
-    pdf.save(`QR_${form.placa || form.serial}.pdf`)
+    setErrors({})
+    try {
+      const { buildLabelsPDF } = await import('../utils/qrLabels') // jsPDF solo al descargar
+      buildLabelsPDF(orgId, [{ ...form, id: savedId, serial: form.serial.trim() }]).save(`QR_${form.placa || form.serial}.pdf`)
+    } catch (err) { setErrors({ download: 'No se pudo generar el PDF: ' + err.message }) }
   }
 
   const qrValue = savedId ? encodeQRPayload(orgId, savedId) : ''
@@ -98,11 +92,12 @@ export default function ExtinguisherForm() {
 
         {/* QR */}
         <div className="bg-white p-4 border-2 border-ink">
-          <div ref={qrRef}><QRCode value={qrValue} size={200} level="H"/></div>
+          <QRCode value={qrValue} size={200} level="H"/>
         </div>
         <p className="text-[15px] text-ink-2 text-center">Imprime y pega este QR en el extintor físico</p>
 
         <div className="w-full flex flex-col gap-2.5">
+          <ErrorNote>{errors.download}</ErrorNote>
           <ActionButton variant="primary" size="lg" icon="download" onClick={downloadQR}>Descargar QR (PDF)</ActionButton>
           <ActionButton variant="secondary" icon="plus"
             onClick={()=>{ setSavedId(null); setForm({serial:'',placa:'',zone:'',exactLocation:'',type:'',capacity:'',capacityUnit:'kg',expiryDate:'',lastRecharge:'',lastHydroTest:'',hydroIntervalYears:'',homolograma:''}); setCustomType('') }}>

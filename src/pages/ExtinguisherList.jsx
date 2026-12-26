@@ -8,7 +8,7 @@ import SiteSelect from '../components/SiteSelect'
 import { useAuth } from '../contexts/AuthContext'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { TopBar } from '../components/AppShell'
-import { BottomNav, EmptyState, Icon, Num, PlatePicture, StatusPlate, inputCls } from '../components/ui'
+import { ActionButton, BottomNav, EmptyState, ErrorNote, Icon, Num, PlatePicture, StatusPlate, inputCls } from '../components/ui'
 import { formatDate } from '../utils/formatDate'
 import { byPlaca } from '../utils/byPlaca'
 import { plural } from '../utils/plural'
@@ -30,6 +30,9 @@ const FILTER_TABS = [
 
 export default function ExtinguisherList() {
   const { profile, orgId, readOnly } = useAuth()
+  const canPrint = ['admin', 'superadmin'].includes(profile?.role) && !readOnly
+  const [printing, setPrinting] = useState(false)
+  const [printError, setPrintError] = useState('')
   const navigate = useNavigate()
   const isInspector = profile?.role === 'inspector'
   const sel = useSiteSelection()
@@ -55,6 +58,16 @@ export default function ExtinguisherList() {
     if (filter==='ok')      return b.level==='ok'||b.level==='none'
     return true
   }).sort(byPlaca)
+
+  // Una etiqueta por extintor de la lista visible (búsqueda, filtro, sede y orden)
+  const downloadLabels = async () => {
+    setPrinting(true); setPrintError('')
+    try {
+      const { buildLabelsPDF } = await import('../utils/qrLabels')
+      buildLabelsPDF(orgId, filtered).save('Etiquetas_QR.pdf')
+    } catch (err) { setPrintError('No se pudo generar el PDF: ' + err.message) }
+    finally { setPrinting(false) }
+  }
 
   const expired = extinguishers.filter(e=>statusBadge(e).level==='vencido').length
   const warning = extinguishers.filter(e=>['critico','advertencia'].includes(statusBadge(e).level)).length
@@ -115,6 +128,15 @@ export default function ExtinguisherList() {
           </button>
         ))}
       </div>
+
+      {canPrint && filtered.length>0 && (
+        <div className="px-4 py-2 flex flex-col gap-2">
+          <ErrorNote>{printError}</ErrorNote>
+          <ActionButton variant="secondary" icon="download" onClick={downloadLabels} disabled={printing} className="!text-[17px]">
+            {printing ? 'Generando PDF…' : 'Etiquetas QR (PDF)'}
+          </ActionButton>
+        </div>
+      )}
 
       {/* Lista */}
       {loading ? (

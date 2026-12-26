@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import LoadingNote from '../components/LoadingNote'
 import { getDoc, updateDoc, deleteDoc, serverTimestamp, query, orderBy, limit, getDocs } from 'firebase/firestore'
 import { extinguisherDoc, reportsCol, extinguisherPhotoPath } from '../lib/paths'
@@ -42,7 +42,6 @@ export default function ExtinguisherDetail() {
   const { id } = useParams()
   const { user, orgId, orgName, sites, readOnly } = useAuth()
   const navigate = useNavigate()
-  const qrRef = useRef()
 
   const [ext, setExt] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -130,18 +129,11 @@ export default function ExtinguisherDetail() {
   }
 
   const downloadQR = async () => {
-    const canvas = qrRef.current?.querySelector('canvas')
-    if (!canvas) return
-    const { default: jsPDF } = await import('jspdf')
-    const pdf = new jsPDF({ format: [80, 80], unit: 'mm' })
-    pdf.setFillColor(255, 255, 255)
-    pdf.rect(0, 0, 80, 80, 'F')
-    pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 10, 6, 60, 60)
-    pdf.setFontSize(7)
-    pdf.setFont('helvetica', 'bold')
-    pdf.text(ext.serial, 40, 70, { align: 'center' })
-    pdf.text(ext.zone, 40, 74, { align: 'center' })
-    pdf.save(`QR_${ext.placa || ext.serial}.pdf`)
+    setErrors({})
+    try {
+      const { buildLabelsPDF } = await import('../utils/qrLabels') // jsPDF solo al descargar
+      buildLabelsPDF(orgId, [ext]).save(`QR_${ext.placa || ext.serial}.pdf`)
+    } catch (err) { setErrors({ download: 'No se pudo generar el PDF: ' + err.message }) }
   }
 
   const handleDelete = async () => {
@@ -403,7 +395,7 @@ export default function ExtinguisherDetail() {
         <div className="px-4 text-center space-y-4">
           <div className="bg-card border-2 border-ink rounded-md p-5">
             <p className="font-cond font-bold text-[19px] mb-4">QR original, permanente</p>
-            <div ref={qrRef} className="inline-block bg-white p-3 border-2 border-ink">
+            <div className="inline-block bg-white p-3 border-2 border-ink">
               <QRCode value={qrValue} size={200} level="H"/>
             </div>
             <p className="mt-3 text-[16px] font-bold"><span className="num">{ext.serial}</span> · {orgName}</p>
@@ -413,6 +405,7 @@ export default function ExtinguisherDetail() {
               Este QR es idéntico al original. El ID del extintor nunca cambia, por lo que puedes reimprimir este QR cuantas veces necesites sin perder el historial de inspecciones.
             </p>
           </div>
+          <ErrorNote>{errors.download}</ErrorNote>
           <ActionButton variant="primary" icon="download" onClick={downloadQR}>
             Descargar QR (PDF) — Reimprimir
           </ActionButton>
