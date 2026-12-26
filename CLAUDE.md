@@ -4,7 +4,7 @@ PWA de inspección de extintores (React 19 + Vite + Firebase + Vercel). Multiemp
 
 ## Auditoría externa
 Existe una auditoría de producción en [`AUDITORIA.md`](AUDITORIA.md) (2026-12-25), con la columna "Estado tras corrección".
-Estado actual: corregidas en el repo la inspección en curso (IndexedDB), el aviso de actualización, el borrador por usuario, los informes íntegros, los usuarios por Cloud Functions, errores visibles, estado offline honesto, rutas antiguas cerradas, dependencias, CI y cabeceras. **Siguen pendientes (consola, no código):** respaldos/PITR, monitoreo externo y desactivar el registro público de Auth.
+Estado actual: corregidas en el repo la inspección en curso (IndexedDB), el aviso de actualización, el borrador por usuario, los informes íntegros, los usuarios por Cloud Functions, errores visibles, estado offline honesto, rutas antiguas cerradas, dependencias, CI y cabeceras. **Siguen pendientes (consola, no código):** respaldos/PITR y monitoreo externo.
 Las pruebas de ataque a las reglas están en `tests/rules/auditoria-ataques.test.js` (se ejecutan con `npm run test:rules`).
 
 ## Seguridad (rama `seguridad`, 2026-12-26)
@@ -49,7 +49,7 @@ Desactivar y eliminar se validan en `functions/users.js` (la fuente de verdad); 
 
 ### Pasos pendientes (los hace el usuario, en este orden; Claude no ejecuta `firebase deploy`)
 1. ~~Desplegar las reglas: `firebase deploy --only firestore:rules,storage --project revix-bc8c4`.~~ **Desplegadas (26/12/2026).** Cierran `airports/` y las rutas antiguas de Storage, obligan `inspectorUid` en los informes y prohíben crear/eliminar usuarios desde el navegador.
-2. Desactivar el registro público en Authentication (Console → Authentication → Settings → User actions).
+2. ~~Desactivar el registro público en Authentication (Console → Authentication → Settings → User actions).~~ **Hecho (26/12/2026)**, igual que la eliminación de cuentas por el usuario.
 3. ~~Borrar la copia antigua de `airports/EYP` y la carpeta `inspections/` de Storage.~~ **Borradas.**
 4. ~~Desplegar functions (texto de la notificación push, "extintor vencido"): `firebase deploy --only functions --project revix-bc8c4`.~~ **Desplegadas (26/12/2026).**
 

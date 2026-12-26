@@ -12,7 +12,7 @@ Marca cada casilla al terminar. Proyecto de Firebase: `revix-bc8c4`.
 | Después del merge | 2 (clave de API) → 3.2 (alerta de functions) |
 | Una semana o más después | 1.5 (pasar App Check a "Aplicar") |
 
-Las casillas pendientes de antes (registro público de Auth, desplegar reglas y functions) siguen en `CLAUDE.md`.
+Las casillas de antes (registro público de Auth, desplegar reglas y functions) ya están hechas (26/12/2026); ver `CLAUDE.md`.
 
 ## 0. Antes de empezar: dominios
 
