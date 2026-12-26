@@ -4,7 +4,7 @@ PWA de inspección de extintores (React 19 + Vite + Firebase + Vercel). Multiemp
 
 ## Auditoría externa
 Existe una auditoría de producción en [`AUDITORIA.md`](AUDITORIA.md) (2026-12-25), con la columna "Estado tras corrección".
-Estado actual: corregidas en el repo la inspección en curso (IndexedDB), el aviso de actualización, el borrador por usuario, los informes íntegros, los usuarios por Cloud Functions, errores visibles, estado offline honesto, rutas antiguas cerradas, dependencias, CI y cabeceras. **Siguen pendientes (consola, no código):** respaldos/PITR y monitoreo externo.
+Estado actual: corregidas en el repo la inspección en curso (IndexedDB), el aviso de actualización, el borrador por usuario, los informes íntegros, los usuarios por Cloud Functions, errores visibles, estado offline honesto, rutas antiguas cerradas, dependencias, CI y cabeceras. **Hecho en consola:** en Firestore, PITR (7 días), copia diaria con retención de 7 días y protección contra borrado (25/12/2026); Storage ya tenía papelera de 7 días; alerta por correo "REVIX: errores en Cloud Functions" en Cloud Monitoring (26/12/2026). **Pendiente y opcional:** Sentry para el frontend ([`docs/SEGURIDAD.md`](docs/SEGURIDAD.md) 3.1).
 Las pruebas de ataque a las reglas están en `tests/rules/auditoria-ataques.test.js` (se ejecutan con `npm run test:rules`).
 
 ## Seguridad (rama `seguridad`, 2026-12-26)

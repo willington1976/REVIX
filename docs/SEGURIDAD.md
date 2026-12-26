@@ -107,7 +107,7 @@ Si algo responde `403` con `API_KEY_SERVICE_BLOCKED` o `API_KEY_HTTP_REFERRER_BL
 
 ## 3. Monitoreo de errores
 
-### 3.1 Sentry (frontend)
+### 3.1 Sentry (frontend) — pendiente, opcional
 
 El código no envía correos, nombres ni fotos: no identifica al usuario, no guarda migas de navegación, borra correos, imágenes y tokens de las URLs, y muestrea el 5 % de las trazas.
 
@@ -150,7 +150,7 @@ JSON
 gcloud monitoring policies create --policy-from-file=revix-alerta.json
 ```
 
-- [ ] Ejecutado. Verificar en **Monitoring → Alerting** que aparece la política.
+- [x] Ejecutado (26/12/2026). Verificar en **Monitoring → Alerting** que aparece la política.
 - [ ] Comprobar que el filtro encuentra tus functions: en **Logging → Logs Explorer**, pegar el filtro sin `AND severity>=ERROR` (deben salir registros).
 
 Llega como máximo un correo por hora. Si agregas una function, añade su nombre (en minúsculas) al filtro.
