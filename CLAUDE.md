@@ -20,3 +20,13 @@ Las pruebas de ataque a las reglas están en `tests/rules/auditoria-ataques.test
 ## ⚠ Reglas de Firestore/Storage: orden de despliegue
 Las reglas de `sena-ui` **cierran** `airports/` y las rutas antiguas de Storage (`inspections/**`, `extinguishers/**`), obligan `inspectorUid` en los informes y prohíben crear/eliminar usuarios desde el navegador. El `main` actual **todavía usa** esas rutas y crea usuarios desde el cliente.
 **Despliega las reglas (`firebase deploy --only firestore:rules,storage`) SOLO después del merge a `main`** y de desplegar las functions; antes, rompen la producción actual.
+
+## Carga de inventario desde JSON
+`scripts/import-inventario.mjs` reemplaza el inventario de `organizations/EYP` (Aeropuerto El Alcaraván) con 104 extintores de un JSON, ajusta las zonas de la sede y genera `QR_Alcaravan.pdf` junto al JSON. **Ya se ejecutó en producción**; si hay extintores importados, aborta.
+```bash
+# cuenta de servicio y JSON fuera del repo; el JSON nunca se sube a git
+export FIREBASE_SERVICE_ACCOUNT="C:/ruta/revix-sa.json"
+node scripts/import-inventario.mjs "D:/Descargas/extintores.json"          # simulación
+node scripts/import-inventario.mjs "D:/Descargas/extintores.json" --apply  # BORRA informes, borradores, extintores y fotos de la org
+```
+Producción (`main`) aún lee `airports/EYP`: el inventario importado se ve desde `sena-ui`.
