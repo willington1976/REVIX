@@ -17,7 +17,11 @@ export default function Login() {
     setError('')
     setLoading(true)
     try { await login(email, password); navigate('/') }
-    catch { setError('Correo o contraseña incorrectos') }
+    catch (err) {
+      setError(err.code === 'auth/user-disabled'
+        ? 'Tu cuenta está desactivada. Comunícate con el administrador de tu empresa.'
+        : 'Correo o contraseña incorrectos')
+    }
     finally { setLoading(false) }
   }
 

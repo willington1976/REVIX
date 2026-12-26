@@ -34,7 +34,7 @@ export default function MyAccount() {
   const handleChange = async () => {
     setMsg(null)
     if (!cur||!nw||!conf) { setMsg({t:'err',v:'Completa todos los campos'}); return }
-    if (nw.length<6)       { setMsg({t:'err',v:'Mínimo 6 caracteres'}); return }
+    if (nw.length<10)      { setMsg({t:'err',v:'Mínimo 10 caracteres'}); return }
     if (nw!==conf)         { setMsg({t:'err',v:'Las contraseñas no coinciden'}); return }
     setSaving(true)
     try {
@@ -74,7 +74,7 @@ export default function MyAccount() {
           <div className="flex flex-col gap-3.5">
             {[
               {label:'Contraseña actual', v:cur, set:setCur, show:showCur, toggle:()=>setShowCur(p=>!p)},
-              {label:'Nueva contraseña',  v:nw,  set:setNw,  show:showNw,  toggle:()=>setShowNw(p=>!p)},
+              {label:'Nueva contraseña',  help:'Mínimo 10 caracteres', v:nw,  set:setNw,  show:showNw,  toggle:()=>setShowNw(p=>!p)},
               {label:'Confirmar nueva',   v:conf, set:setConf, show:showConf, toggle:()=>setShowConf(p=>!p)},
             ].map(f=>(
               <div key={f.label}>
@@ -85,6 +85,7 @@ export default function MyAccount() {
                     className={`${inputCls} pr-14`}/>
                   <EyeBtn show={f.show} onToggle={f.toggle}/>
                 </div>
+                {f.help && <p className="text-[14px] text-ink-2 mt-1.5">{f.help}</p>}
               </div>
             ))}
 
