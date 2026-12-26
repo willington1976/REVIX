@@ -31,7 +31,7 @@ Pasos de consola del usuario, en orden y con casillas: [`docs/SEGURIDAD.md`](doc
 | Cambiar rol o trasladar usuarios | sí | no | no |
 | Desactivar / eliminar usuarios | todos menos él mismo | solo inspectores, nunca él mismo | no |
 
-Desactivar y eliminar se validan en `functions/users.js` (la fuente de verdad); las reglas impiden que el admin cambie desde el navegador el perfil de otro admin. Con la empresa inactiva sus usuarios no escriben nada. Este cambio (rama `admin-eliminar`) requiere desplegar `functions` y `firestore:rules`.
+Desactivar y eliminar se validan en `functions/users.js` (la fuente de verdad); las reglas impiden que el admin cambie desde el navegador el perfil de otro admin. Con la empresa inactiva sus usuarios no escriben nada. Las `functions` y las reglas de Firestore de este cambio (rama `admin-eliminar`) **ya están desplegadas en producción** (26/12/2026).
 
 ## Convenciones de interfaz (correcciones de pruebas reales, 2026-12-26)
 - Sin `alert()` ni `confirm()` (lo vigila `src/test/no-dialogs.test.js`): error de campo con `FieldError` / `Field error=`, error de una acción con `ErrorNote` junto al botón, éxito con `toast()`.
