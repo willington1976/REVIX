@@ -20,6 +20,9 @@ export const checkExtinguisherExpiry = onSchedule('0 11 * * *', async () => {
 
 // Gestión de usuarios: solo desde el servidor. Ver users.js para las validaciones.
 const run = (core) => (req) => core({ db: getFirestore(), auth: getAuth(), caller: req.auth, data: req.data })
-export const createOrgUser = onCall(run(createUserCore))
-export const setOrgUserDisabled = onCall(run(setUserDisabledCore))
-export const deleteOrgUser = onCall(run(deleteUserCore))
+// App Check obligatorio solo con ENFORCE_APP_CHECK=true en functions/.env (apagado por defecto:
+// se enciende después de revisar las métricas; ver docs/SEGURIDAD.md).
+const options = { enforceAppCheck: process.env.ENFORCE_APP_CHECK === 'true' }
+export const createOrgUser = onCall(options, run(createUserCore))
+export const setOrgUserDisabled = onCall(options, run(setUserDisabledCore))
+export const deleteOrgUser = onCall(options, run(deleteUserCore))

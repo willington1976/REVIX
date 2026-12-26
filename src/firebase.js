@@ -1,5 +1,8 @@
 import { initializeApp } from 'firebase/app'
-import { getAuth, connectAuthEmulator } from 'firebase/auth'
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check'
+import {
+  initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, connectAuthEmulator,
+} from 'firebase/auth'
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, connectFirestoreEmulator,
 } from 'firebase/firestore'
@@ -23,7 +26,20 @@ export const firebaseConfig = USE_EMULATORS
     }
 
 const app = initializeApp(firebaseConfig)
-export const auth = getAuth(app)
+
+// App Check: solo si hay clave de sitio; sin ella la app funciona igual. Va antes de los demás servicios.
+const siteKey = import.meta.env.VITE_RECAPTCHA_SITE_KEY
+if (siteKey) {
+  // En desarrollo (local y emuladores) se usa un token de depuración en vez de reCAPTCHA. Vite elimina
+  // este bloque del build, así que el token nunca llega a producción. Ver docs/SEGURIDAD.md.
+  if (import.meta.env.DEV) self.FIREBASE_APPCHECK_DEBUG_TOKEN = import.meta.env.VITE_APPCHECK_DEBUG_TOKEN || true
+  initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(siteKey), isTokenAutoRefreshEnabled: true })
+}
+// initializeAuth sin popupRedirectResolver (solo hay correo y contraseña): así no se carga el iframe de
+// Google y la CSP no necesita esos orígenes. Mismas persistencias que getAuth: las sesiones se conservan.
+export const auth = initializeAuth(app, {
+  persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
+})
 // Caché persistente (IndexedDB): lecturas y escrituras funcionan sin conexión y se sincronizan solas.
 export const db = initializeFirestore(app, {
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),

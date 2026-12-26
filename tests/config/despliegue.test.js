@@ -12,9 +12,9 @@ describe('cabeceras de seguridad (vercel.json)', () => {
     expect(headers['X-Frame-Options']).toBe('DENY')
     expect(headers['Permissions-Policy']).toContain('camera=(self)') // escáner QR
   })
-  it('la CSP solo está en modo reporte (no puede romper Firebase)', () => {
-    expect(headers['Content-Security-Policy']).toBeUndefined()
-    expect(headers['Content-Security-Policy-Report-Only']).toContain('firebaseio.com')
+  it('la CSP se aplica, no solo se reporta (orígenes: csp.test.js)', () => {
+    expect(headers['Content-Security-Policy']).toBeTruthy()
+    expect(headers['Content-Security-Policy-Report-Only']).toBeUndefined()
   })
 })
 
@@ -26,5 +26,13 @@ describe('CI (.github/workflows/ci.yml)', () => {
   it('corre las pruebas de reglas con Java y el emulador', () => {
     expect(ci).toContain('setup-java')
     expect(ci).toContain('npm run test:rules')
+  })
+})
+
+describe('App Check', () => {
+  it('las callable solo lo exigen con ENFORCE_APP_CHECK=true', () => {
+    const src = readFileSync('functions/index.js', 'utf8')
+    expect(src).toContain("enforceAppCheck: process.env.ENFORCE_APP_CHECK === 'true'")
+    expect(src.match(/onCall\(options, /g)).toHaveLength(3)
   })
 })
