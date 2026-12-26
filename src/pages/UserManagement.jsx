@@ -7,6 +7,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { TopBar, AppFooter } from '../components/AppShell'
 import NewUserForm from '../components/NewUserForm'
 import { ROLE_CFG } from '../utils/roles'
+import { plural } from '../utils/plural'
 import { ActionButton, EmptyState, ErrorNote, Icon, PlatePicture, Sheet, SheetAction, inputCls, labelCls } from '../components/ui'
 
 export default function UserManagement() {
@@ -84,11 +85,11 @@ export default function UserManagement() {
       <div className="px-4 pt-3 pb-2 grid grid-cols-2 border-b-2 border-ink">
         <div className="pb-2 pr-3 border-r border-ink">
           <p className="font-cond-x font-extrabold text-[40px] leading-none tabular-nums">{users.filter(u=>u.active!==false).length}</p>
-          <p className="text-[15px] text-ink-2">Usuarios activos</p>
+          <p className="text-[15px] text-ink-2">{plural(users.filter(u=>u.active!==false).length, 'Usuario activo', 'Usuarios activos')}</p>
         </div>
         <div className="pb-2 pl-4">
           <p className="font-cond-x font-extrabold text-[40px] leading-none tabular-nums">{Object.keys(grouped).length}</p>
-          <p className="text-[15px] text-ink-2">Organizaciones</p>
+          <p className="text-[15px] text-ink-2">{plural(Object.keys(grouped).length, 'Organización', 'Organizaciones')}</p>
         </div>
       </div>
 

@@ -3,6 +3,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { onToast } from '../lib/toast'
 import { subscribe, pendingSummary } from '../lib/photoQueue'
 import { retryAndSync } from '../lib/photoSync'
+import { plural } from '../utils/plural'
 import { Icon, Num, PlatePicture } from './ui'
 
 // Avisos (toast) y estado de la cola de fotos: "N fotos pendientes por subir" y fotos con error.
@@ -41,7 +42,7 @@ export default function SyncStatus() {
           {sum.pending > 0 && (
             <div className="flex items-center gap-2">
               <Icon name="cloudoff" size={18} />
-              <span><Num>{`${sum.pending}`}</Num> {sum.pending === 1 ? 'foto pendiente' : 'fotos pendientes'} por subir</span>
+              <span><Num>{`${sum.pending}`}</Num> {plural(sum.pending, 'foto pendiente', 'fotos pendientes')} por subir</span>
             </div>
           )}
           {errored.map(e => (

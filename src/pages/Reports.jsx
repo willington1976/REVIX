@@ -10,6 +10,7 @@ import { loadOrgBranding } from '../utils/branding'
 import { TopBar } from '../components/AppShell'
 import { BottomNav, EmptyState, ErrorNote, Icon, Num, PlatePicture } from '../components/ui'
 import { formatDate } from '../utils/formatDate'
+import { plural } from '../utils/plural'
 
 const MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
 
@@ -121,7 +122,7 @@ export default function Reports() {
                     {isCurrent && <span className="font-cond font-bold uppercase text-[13px] tracking-wide border-2 border-ink px-1.5 py-0.5">Actual</span>}
                   </span>
                   <span className="flex flex-col items-end text-[14px] gap-0.5">
-                    <span className="text-ink-2"><Num>{`${st.n} ${st.n===1?'inspección':'inspecciones'} · ${monthKeys.length} ${monthKeys.length===1?'mes':'meses'}`}</Num></span>
+                    <span className="text-ink-2"><Num>{`${st.n} ${plural(st.n, 'inspección', 'inspecciones')} · ${monthKeys.length} ${plural(monthKeys.length, 'mes', 'meses')}`}</Num></span>
                     <span className="flex items-center gap-3 font-bold">
                       <span className="inline-flex items-center gap-1"><PlatePicture status="ok" className="size-4" /><span className="num">{st.ok}</span></span>
                       {st.nov>0 && <span className="inline-flex items-center gap-1"><PlatePicture status="nov" className="size-4" /><span className="num">{st.nov}</span></span>}
@@ -153,10 +154,10 @@ export default function Reports() {
                               <span className="num text-[14px] font-semibold">{cov}%</span>
                             </span>
                             <span className="flex flex-wrap items-center gap-x-4 gap-y-0.5 mt-1.5 text-[15px]">
-                              <span><span className="num font-bold">{r.totalInspected}</span> {r.totalInspected===1?'revisado':'revisados'}</span>
+                              <span><span className="num font-bold">{r.totalInspected}</span> {plural(r.totalInspected, 'revisado', 'revisados')}</span>
                               <span className="inline-flex items-center gap-1 font-bold"><PlatePicture status="ok" className="size-4" /><span className="num">{r.totalOk}</span></span>
                               {hasNov && <span className="inline-flex items-center gap-1 font-bold"><PlatePicture status="nov" className="size-4" /><span className="num">{r.totalNovedad}</span></span>}
-                              {hasOmit && <span className="text-ink-2"><span className="num font-bold">{r.totalOmitidos}</span> {r.totalOmitidos===1?'omitido':'omitidos'}</span>}
+                              {hasOmit && <span className="text-ink-2"><span className="num font-bold">{r.totalOmitidos}</span> {plural(r.totalOmitidos, 'omitido', 'omitidos')}</span>}
                             </span>
                           </button>
                           <button onClick={()=>handleOpen(r)} disabled={!!generatingId} aria-label={`Descargar PDF del ${formatDate(r.date)}`}

@@ -17,6 +17,7 @@ import SiteSelect from '../components/SiteSelect'
 import { EXTINGUISHER_TYPES, defaultHydroYears } from '../utils/extinguisherTypes'
 import { toOptionState, fromOptionState, zoneModel, zoneValue, OTHER } from '../utils/otherOption'
 import { formatDate } from '../utils/formatDate'
+import { plural } from '../utils/plural'
 
 const TYPES = EXTINGUISHER_TYPES
 
@@ -372,7 +373,7 @@ export default function ExtinguisherDetail() {
                   { l:'Última recarga', v: formatDate(ext.lastRecharge) || '—' },
                   { l:'# Placa inventario', v: ext.placa || '—' },
                   { l:'Último test hidrostático', v: formatDate(ext.lastHydroTest) || '—' },
-                  { l:'Intervalo hidrostático', v: `${hydroIntervalYears(ext)} años${hydroExpiryDate(ext) ? ' · vence ' + formatDate(hydroExpiryDate(ext)) : ''}` },
+                  { l:'Intervalo hidrostático', v: `${hydroIntervalYears(ext)} ${plural(hydroIntervalYears(ext), 'año', 'años')}${hydroExpiryDate(ext) ? ' · vence ' + formatDate(hydroExpiryDate(ext)) : ''}` },
                   { l:'Homolograma', v: ext.homolograma ? ext.homolograma.replace('_',' ').toUpperCase() : '—' },
                   { l:'Registrado por', v: ext.createdBy || '—' },
                 ].map(row => (

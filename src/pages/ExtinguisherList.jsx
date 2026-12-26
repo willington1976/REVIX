@@ -10,6 +10,7 @@ import { useNavigate } from 'react-router-dom'
 import { TopBar } from '../components/AppShell'
 import { BottomNav, EmptyState, Icon, Num, PlatePicture, StatusPlate, inputCls } from '../components/ui'
 import { formatDate } from '../utils/formatDate'
+import { plural } from '../utils/plural'
 
 // Estado de la fila: la placa solo aparece en las excepciones (por vencer y vencido).
 const LEVEL_PLATE = { vencido:'exp', critico:'due', advertencia:'due' }
@@ -69,11 +70,11 @@ export default function ExtinguisherList() {
 
       {/* Resumen */}
       <div className="px-4 pt-3 pb-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[15px]">
-        <span><b className="font-cond text-[24px] tabular-nums">{extinguishers.length}</b> registrados</span>
+        <span><b className="font-cond text-[24px] tabular-nums">{extinguishers.length}</b> {plural(extinguishers.length, 'registrado', 'registrados')}</span>
         {expired>0 && (
           <span className="inline-flex items-center gap-1.5 font-bold">
             <PlatePicture status="exp" className="size-5" />
-            <b className="font-cond text-[24px] tabular-nums">{expired}</b> vencidos
+            <b className="font-cond text-[24px] tabular-nums">{expired}</b> {plural(expired, 'vencido', 'vencidos')}
           </span>
         )}
         {warning>0 && (

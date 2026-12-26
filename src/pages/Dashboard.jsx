@@ -8,6 +8,7 @@ import AlertsBanner from '../components/AlertsBanner'
 import { useNotifications } from '../hooks/useNotifications'
 import { ActionButton, BottomNav, Icon, Num, PlatePicture, SiteSelector, labelCls } from '../components/ui'
 import { formatDate } from '../utils/formatDate'
+import { plural } from '../utils/plural'
 import LoadingNote from '../components/LoadingNote'
 
 const ROLE_LABEL = { superadmin:'Super Admin', admin:'Administrador', inspector:'Inspector' }
@@ -131,7 +132,7 @@ export default function Dashboard() {
               <div className="flex items-center gap-2.5 border-2 border-ink bg-yellow rounded-md px-3 py-2.5 font-bold">
                 <Icon name="alert" /> Sin inspecciones este mes
               </div>
-              <p className="mt-2 text-[16px]"><Num>{`${stats.total}`}</Num> equipos registrados</p>
+              <p className="mt-2 text-[16px]"><Num>{`${stats.total}`}</Num> {plural(stats.total, 'equipo registrado', 'equipos registrados')}</p>
             </div>
           ) : (
             <>

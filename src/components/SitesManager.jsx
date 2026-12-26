@@ -3,6 +3,7 @@ import { getDocs, addDoc, updateDoc } from 'firebase/firestore'
 import { sitesCol, siteDoc } from '../lib/paths'
 import { ZONES } from '../utils/extinguisherTypes'
 import { OTHER } from '../utils/otherOption'
+import { plural } from '../utils/plural'
 import { ActionButton, ErrorNote, FieldError, Icon, Num, PlatePicture, inputCls, labelCls } from './ui'
 
 const SUGGESTED_ZONES = ZONES.filter(z => z !== OTHER)
@@ -61,7 +62,7 @@ function SiteCard({ orgId, site, activeCount, onChanged }) {
         </span>
         <span className="flex flex-col items-end text-[13px] font-bold gap-0.5">
           <span className="inline-flex items-center gap-1"><PlatePicture status={isActive ? 'ok' : 'exp'} className="size-4" />{isActive ? 'activa' : 'inactiva'}</span>
-          <span className="text-ink-2 font-normal"><Num>{`${(site.zones||[]).length} zonas`}</Num></span>
+          <span className="text-ink-2 font-normal"><Num>{`${(site.zones||[]).length} ${plural((site.zones||[]).length, 'zona', 'zonas')}`}</Num></span>
         </span>
       </button>
 

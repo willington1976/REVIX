@@ -5,6 +5,7 @@ import { alertChecks, LEVEL_LABEL } from '../utils/expiry'
 import { useAuth } from '../contexts/AuthContext'
 import { Icon, Num, PlatePicture, StatusPlate } from './ui'
 import { formatDate } from '../utils/formatDate'
+import { plural } from '../utils/plural'
 
 export default function AlertsBanner() {
   const { orgId, orgName } = useAuth()
@@ -46,8 +47,8 @@ export default function AlertsBanner() {
         if (vencidos > 0 || criticos > 0) {
           new Notification('REVIX — Alerta de vencimiento', {
             body: vencidos > 0
-              ? `${vencidos} extintor(es) VENCIDO(S) en ${orgName || 'tu organización'}`
-              : `${criticos} extintor(es) por vencer en ${orgName || 'tu organización'}`,
+              ? `${vencidos} ${plural(vencidos, 'extintor VENCIDO', 'extintores VENCIDOS')} en ${orgName || 'tu organización'}`
+              : `${criticos} ${plural(criticos, 'extintor', 'extintores')} por vencer en ${orgName || 'tu organización'}`,
             icon: '/pwa-192x192.png',
             tag: 'revix-expiry'
           })
@@ -78,10 +79,10 @@ export default function AlertsBanner() {
           <div className="min-w-0">
             <p className="font-cond font-bold text-[17px] leading-tight uppercase tracking-wide">
               {vencidos > 0
-                ? `${vencidos} EXTINTOR${vencidos>1?'ES':''} VENCIDO${vencidos>1?'S':''}`
+                ? `${vencidos} ${plural(vencidos, 'EXTINTOR VENCIDO', 'EXTINTORES VENCIDOS')}`
                 : criticos > 0
-                ? `${criticos} EXTINTOR${criticos>1?'ES':''} POR VENCER (< 30 días)`
-                : `${advertencias} EXTINTOR${advertencias>1?'ES':''} PRÓXIMOS A VENCER`
+                ? `${criticos} ${plural(criticos, 'EXTINTOR', 'EXTINTORES')} POR VENCER (< 30 días)`
+                : `${advertencias} ${plural(advertencias, 'EXTINTOR PRÓXIMO', 'EXTINTORES PRÓXIMOS')} A VENCER`
               }
             </p>
             <p className="text-[14px] text-ink-2">{orgName ? `${orgName} · ` : ''}Toca para ver detalles</p>
@@ -106,7 +107,7 @@ export default function AlertsBanner() {
               <div className="shrink-0 flex flex-col items-end gap-1">
                 <StatusPlate status={LEVEL_PLATE[a.level]} label={LEVEL_LABEL[a.level]} />
                 <p className="text-[14px] font-bold">
-                  <Num>{a.daysLeft < 0 ? `${Math.abs(a.daysLeft)} días vencido` : `${a.daysLeft} días`}</Num>
+                  <Num>{a.daysLeft < 0 ? `${Math.abs(a.daysLeft)} ${plural(Math.abs(a.daysLeft), 'día', 'días')} vencido` : `${a.daysLeft} ${plural(a.daysLeft, 'día', 'días')}`}</Num>
                 </p>
               </div>
             </div>

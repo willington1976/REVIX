@@ -17,6 +17,7 @@ import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
 import { ActionButton, DateField, ErrorNote, FieldError, GaugeIllustration, HoseIllustration, Icon, Logo, Num, PlatePicture, ProgressBoxes, Sheet, StatusPlate, labelCls, textareaCls } from '../components/ui'
 import { formatDate } from '../utils/formatDate'
+import { plural } from '../utils/plural'
 
 const CHECKS = [
   { key:'pressure', label:'Manómetro en zona verde' },
@@ -219,7 +220,7 @@ export default function InspectSession() {
         savedAt: serverTimestamp(),
       }), { ref: draftDoc(orgId, user.uid), onSynced: () => clearInspection(orgId, user.uid).catch(console.error) })
       setDraftExists(true)
-      toast(`Sesión ${out==='queued'?'pendiente de sincronizar':'guardada'}. Llevas ${inspected.length} extintor${inspected.length!==1?'es':''} inspeccionado${inspected.length!==1?'s':''}. Puedes retomar mañana.`, { ms:8000 })
+      toast(`Sesión ${out==='queued'?'pendiente de sincronizar':'guardada'}. Llevas ${inspected.length} ${plural(inspected.length, 'extintor inspeccionado', 'extintores inspeccionados')}. Puedes retomar mañana.`, { ms:8000 })
       navigate('/')
     } catch(err) { setActionError('Error al guardar: '+err.message) }
     finally { setSavingDraft(false) }
@@ -278,7 +279,7 @@ export default function InspectSession() {
         try { await enqueuePhoto({ uid:user.uid, orgId, blob:p.blob, storagePath:p.storagePath }) }
         catch { lostPhotos++ }
       }
-      if (lostPhotos) toast(`${lostPhotos} foto(s) no se pudieron guardar; el informe sí quedó registrado`, { ms:7000 })
+      if (lostPhotos) toast(`${lostPhotos} ${plural(lostPhotos, 'foto no se pudo guardar', 'fotos no se pudieron guardar')}; el informe sí quedó registrado`, { ms:7000 })
       else if (photos.length && navigator.onLine === false) toast('Informe guardado — las fotos se subirán al recuperar conexión', { ms:6000 })
       syncPhotos(user.uid).catch(()=>{})
 
@@ -357,7 +358,7 @@ export default function InspectSession() {
 
       {localDraft && (
         <Sheet onClose={()=>{}} title="Inspección sin terminar"
-          subtitle={`${localDraft.inspected.length} extintor${localDraft.inspected.length!==1?'es':''} ya revisado${localDraft.inspected.length!==1?'s':''} en este dispositivo.`}>
+          subtitle={`${localDraft.inspected.length} ${plural(localDraft.inspected.length, 'extintor ya revisado', 'extintores ya revisados')} en este dispositivo.`}>
           <div className="grid grid-cols-2 gap-3 px-4">
             <ActionButton variant="secondary" onClick={discardLocal} className="!text-[16px]">Descartar</ActionButton>
             <ActionButton variant="primary" onClick={resumeLocal} className="!text-[16px]">Retomar inspección</ActionButton>
@@ -396,7 +397,7 @@ export default function InspectSession() {
         </div>
         <div className="flex justify-between mt-1 text-[14px] text-ink-2">
           <p><Num>{`${progress}%`}</Num> completado</p>
-          <p><Num>{`${pending.length}`}</Num> pendientes</p>
+          <p><Num>{`${pending.length}`}</Num> {plural(pending.length, 'pendiente', 'pendientes')}</p>
         </div>
       </div>
 
@@ -443,13 +444,13 @@ export default function InspectSession() {
 
         <div className="grid grid-cols-2 gap-2.5">
           <div className="bg-card border-2 border-ink rounded-md p-3">
-            <p className="flex items-center gap-1.5 font-cond font-bold text-[17px] mb-2"><Icon name="history" size={18} /><span>Pendientes (<span className="tabular-nums">{pending.length}</span>)</span></p>
+            <p className="flex items-center gap-1.5 font-cond font-bold text-[17px] mb-2"><Icon name="history" size={18} /><span>{plural(pending.length, 'Pendiente', 'Pendientes')} (<span className="tabular-nums">{pending.length}</span>)</span></p>
             <div className="overflow-y-auto space-y-1" style={{maxHeight:120}}>
               {pending.map((e,i)=><p key={i} className="font-cond font-semibold text-[16px] truncate tabular-nums">{e.serial}</p>)}
             </div>
           </div>
           <div className="bg-card border-2 border-ink rounded-md p-3">
-            <p className="flex items-center gap-1.5 font-cond font-bold text-[17px] mb-2"><Icon name="check" size={18} /><span>Revisados (<span className="tabular-nums">{inspected.length}</span>)</span></p>
+            <p className="flex items-center gap-1.5 font-cond font-bold text-[17px] mb-2"><Icon name="check" size={18} /><span>{plural(inspected.length, 'Revisado', 'Revisados')} (<span className="tabular-nums">{inspected.length}</span>)</span></p>
             <div className="overflow-y-auto space-y-1" style={{maxHeight:120}}>
               {inspected.map((item,i)=>(
                 <p key={i} className="flex items-center justify-between gap-1">
@@ -464,7 +465,7 @@ export default function InspectSession() {
         <ErrorNote>{actionError}</ErrorNote>
         {inspected.length > 0 && (
           <ActionButton variant="secondary" icon="history" onClick={handleSaveDraft} disabled={savingDraft} className="!text-[17px]">
-            {savingDraft ? 'Guardando...' : `Pausar y guardar (${inspected.length} listos)`}
+            {savingDraft ? 'Guardando...' : `Pausar y guardar (${inspected.length} ${plural(inspected.length, 'listo', 'listos')})`}
           </ActionButton>
         )}
 
@@ -476,13 +477,13 @@ export default function InspectSession() {
 
         <ActionButton variant={pending.length===0 ? 'primary' : 'secondary'} size="lg"
           onClick={() => pending.length>0?setShowWarning(true):setPhase('summary')}>
-          {pending.length===0 ? 'Finalizar inspeccion' : `Finalizar (faltan ${pending.length})`}
+          {pending.length===0 ? 'Finalizar inspeccion' : `Finalizar (${plural(pending.length, 'falta', 'faltan')} ${pending.length})`}
         </ActionButton>
       </div>
 
       {showWarning && (
         <Sheet onClose={()=>setShowWarning(false)} title="Extintores sin revisar"
-          subtitle={`${pending.length} quedarán omitidos en el informe.`}>
+          subtitle={`${pending.length} ${plural(pending.length, 'quedará omitido', 'quedarán omitidos')} en el informe.`}>
           <div className="px-4 overflow-y-auto space-y-2 mb-4" style={{maxHeight:'45vh'}}>
             {pending.map((e,i)=>(
               <div key={i} className="bg-paper border border-rule rounded-md px-3.5 py-2.5">
@@ -631,7 +632,7 @@ export default function InspectSession() {
       </div>
 
       <div className="fixed bottom-0 inset-x-0 z-20 bg-paper border-t-2 border-ink px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        {!allChecked&&<p className="text-[15px] font-bold text-center mb-2">Faltan <Num>{`${9-doneCount}`}</Num> ítem{9-doneCount!==1?'s':''} por marcar</p>}
+        {!allChecked&&<p className="text-[15px] font-bold text-center mb-2">{plural(9-doneCount, 'Falta', 'Faltan')} <Num>{`${9-doneCount}`}</Num> {plural(9-doneCount, 'ítem', 'ítems')} por marcar</p>}
         <ActionButton variant="primary" size="lg" onClick={handleSaveCheck} disabled={!allChecked} className="!text-[19px]">
           Guardar y escanear siguiente
         </ActionButton>
@@ -670,7 +671,7 @@ export default function InspectSession() {
 
         {pending.length>0&&(
           <div className="mx-4 bg-yellow border-2 border-ink rounded-md p-4">
-            <p className="flex items-center gap-2 font-cond font-bold text-[19px] mb-2"><Icon name="alert" /><span>No inspeccionados (<span className="tabular-nums">{pending.length}</span>)</span></p>
+            <p className="flex items-center gap-2 font-cond font-bold text-[19px] mb-2"><Icon name="alert" /><span>{plural(pending.length, 'No inspeccionado', 'No inspeccionados')} (<span className="tabular-nums">{pending.length}</span>)</span></p>
             {pending.map((e,i)=><p key={i} className="text-[16px]"><b className="font-cond text-[18px] tabular-nums">{e.serial}</b> · {e.zone}</p>)}
           </div>
         )}
