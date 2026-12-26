@@ -28,3 +28,11 @@ describe('CI (.github/workflows/ci.yml)', () => {
     expect(ci).toContain('npm run test:rules')
   })
 })
+
+describe('App Check', () => {
+  it('las callable solo lo exigen con ENFORCE_APP_CHECK=true', () => {
+    const src = readFileSync('functions/index.js', 'utf8')
+    expect(src).toContain("enforceAppCheck: process.env.ENFORCE_APP_CHECK === 'true'")
+    expect(src.match(/onCall\(options, /g)).toHaveLength(3)
+  })
+})

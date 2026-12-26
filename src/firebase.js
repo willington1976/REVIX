@@ -1,4 +1,5 @@
 import { initializeApp } from 'firebase/app'
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check'
 import { getAuth, connectAuthEmulator } from 'firebase/auth'
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, connectFirestoreEmulator,
@@ -23,6 +24,15 @@ export const firebaseConfig = USE_EMULATORS
     }
 
 const app = initializeApp(firebaseConfig)
+
+// App Check: solo si hay clave de sitio; sin ella la app funciona igual. Va antes de los demás servicios.
+const siteKey = import.meta.env.VITE_RECAPTCHA_SITE_KEY
+if (siteKey) {
+  // En desarrollo (local y emuladores) se usa un token de depuración en vez de reCAPTCHA. Vite elimina
+  // este bloque del build, así que el token nunca llega a producción. Ver docs/SEGURIDAD.md.
+  if (import.meta.env.DEV) self.FIREBASE_APPCHECK_DEBUG_TOKEN = import.meta.env.VITE_APPCHECK_DEBUG_TOKEN || true
+  initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(siteKey), isTokenAutoRefreshEnabled: true })
+}
 export const auth = getAuth(app)
 // Caché persistente (IndexedDB): lecturas y escrituras funcionan sin conexión y se sincronizan solas.
 export const db = initializeFirestore(app, {

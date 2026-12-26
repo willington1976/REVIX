@@ -120,6 +120,6 @@ describe('setOrgUserDisabled / deleteOrgUser', () => {
 
 it('index.js exporta las tres funciones y usa v2', () => {
   const src = readFileSync('functions/index.js', 'utf8')
-  for (const n of ['createOrgUser', 'setOrgUserDisabled', 'deleteOrgUser']) expect(src).toContain(`export const ${n} = onCall(`)
+  for (const n of ['createOrgUser', 'setOrgUserDisabled', 'deleteOrgUser']) expect(src).toContain(`export const ${n} = onCall(options, `)
   expect(src).toContain("firebase-functions/v2/https")
 })
