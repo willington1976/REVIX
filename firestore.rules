@@ -10,7 +10,6 @@ service cloud.firestore {
     // Un usuario desactivado (active == false) no puede actuar: ni siquiera el superadmin.
     function isActiveUser() { return userProfile().get('active', true) != false; }
     function isSuperAdmin() { return isAuth() && isActiveUser() && userProfile().role == 'superadmin'; }
-    function isAdmin() { return isAuth() && isActiveUser() && userProfile().role in ['admin', 'superadmin']; }
     // Pertenece a la organización (rol admin o inspector, usuario activo)
     function sameOrg(orgId) {
       return isAuth() && isActiveUser()
@@ -26,8 +25,6 @@ service cloud.firestore {
 
     // Lectura: miembros de la org o superadmin
     function canRead(orgId) { return isSuperAdmin() || sameOrg(orgId); }
-    // Escritura de miembros: org activa (el superadmin siempre puede)
-    function canWrite(orgId) { return isSuperAdmin() || (sameOrg(orgId) && orgIsActive(orgId)); }
     // Escritura reservada al admin de la org: org activa (el superadmin siempre puede)
     function canAdminWrite(orgId) { return isSuperAdmin() || (isOrgAdmin(orgId) && orgIsActive(orgId)); }
 
