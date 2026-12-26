@@ -10,6 +10,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { TopBar } from '../components/AppShell'
 import { BottomNav, EmptyState, Icon, Num, PlatePicture, StatusPlate, inputCls } from '../components/ui'
 import { formatDate } from '../utils/formatDate'
+import { byPlaca } from '../utils/byPlaca'
 import { plural } from '../utils/plural'
 
 // Estado de la fila: la placa solo aparece en las excepciones (por vencer y vencido).
@@ -53,7 +54,7 @@ export default function ExtinguisherList() {
     if (filter==='warning') return b.level==='critico'||b.level==='advertencia'
     if (filter==='ok')      return b.level==='ok'||b.level==='none'
     return true
-  })
+  }).sort(byPlaca)
 
   const expired = extinguishers.filter(e=>statusBadge(e).level==='vencido').length
   const warning = extinguishers.filter(e=>['critico','advertencia'].includes(statusBadge(e).level)).length

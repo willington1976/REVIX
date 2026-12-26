@@ -17,6 +17,7 @@ import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
 import { ActionButton, DateField, ErrorNote, FieldError, GaugeIllustration, HoseIllustration, Icon, Logo, Num, PlatePicture, ProgressBoxes, Sheet, StatusPlate, labelCls, textareaCls } from '../components/ui'
 import { formatDate } from '../utils/formatDate'
+import { byPlaca } from '../utils/byPlaca'
 import { plural } from '../utils/plural'
 
 const CHECKS = [
@@ -114,7 +115,7 @@ export default function InspectSession() {
     init()
   }, [orgId])
 
-  const allExt = rawExt.filter(sel.matches)
+  const allExt = rawExt.filter(sel.matches).sort(byPlaca)
   const pending  = allExt.filter(e => !inspected.find(i => i.extinguisherId === e.id))
   const progress = allExt.length > 0 ? Math.round((inspected.length/allExt.length)*100) : 0
   const allChecked = Object.values(checks).every(v => v !== null)

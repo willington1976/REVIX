@@ -61,3 +61,11 @@ describe('Inventario desde "Ver todos"', () => {
     expect(el.textContent).not.toContain('S-nuevo')
   })
 })
+
+describe('Inventario: orden', () => {
+  it('por placa en orden natural', async () => {
+    docs = ['Y-100', 'Y-10', 'Y-99', 'Y-1'].map(p => ext(p, { serial: p }))
+    const el = await render()
+    expect([...el.querySelectorAll('button span.font-cond')].map(s => s.textContent)).toEqual(['Y-1', 'Y-10', 'Y-99', 'Y-100'])
+  })
+})
