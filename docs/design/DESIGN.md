@@ -11,7 +11,7 @@ Antes y después: `grafito/comparacion.html` · Cobertura: `COBERTURA.md`.
 | page | #F4F5F6 | fondo de página |
 | surface | #FFFFFF | tarjetas, listas, barras |
 | line | #ECEEF1 | divisorias |
-| border | #D5D9DE | borde de controles |
+| border | #888E97 | borde de controles |
 | ink | #16181B | texto y botón primario |
 | ink-2 / ink-3 | #5F656D / #6B7178 | texto secundario / terciario |
 | red / red-soft | #B7121F / #FCECEE | vencido, peligro, borrar o desactivar |
@@ -60,9 +60,11 @@ Antes y después: `grafito/comparacion.html` · Cobertura: `COBERTURA.md`.
 | yellow-ink #8A5A00 | page #F4F5F6 | Estado Por vencer sobre fondo | 5.43:1 | 4.5:1 | AA ✔ |
 | yellow-ink #8A5A00 | yellow-soft #FFF6DB | Avisos, modo soporte, sin conexión | 5.49:1 | 4.5:1 | AA ✔ |
 | ink #16181B | yellow #F3B800 | Reloj del pictograma Por vencer (gráfico) | 9.88:1 | 3:1 | AA ✔ |
+| border #888E97 | surface #FFFFFF | Borde de inputs, selects y botones secundarios | 3.30:1 | 3:1 | AA ✔ |
+| border #888E97 | page #F4F5F6 | Borde de controles sobre fondo | 3.02:1 | 3:1 | AA ✔ |
 | white #FFFFFF | ink #16181B | Signo "!" del pictograma Novedad (gráfico) | 17.79:1 | 3:1 | AA ✔ |
 
-24/24 pares cumplen AA.
+26/26 pares cumplen AA.
 
-El borde de controles (#D5D9DE) da 1,4:1 sobre blanco: está por debajo del 3:1 que WCAG 1.4.11 recomienda para
-delimitar controles. Es el valor pedido para este sistema; los campos se apoyan además en su etiqueta.
+El borde de controles cumple el 3:1 de WCAG 1.4.11. Es el gris más claro de la familia de #8A9099 que lo logra en
+ambos fondos (#8A9099 da 2,95:1 sobre page).

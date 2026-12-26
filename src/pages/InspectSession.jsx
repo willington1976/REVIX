@@ -15,7 +15,7 @@ import { decodeQRPayload } from '../utils/qrHelpers'
 import { loadOrgBranding } from '../utils/branding'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
-import { ActionButton, DateField, ErrorNote, FieldError, GaugeIllustration, HoseIllustration, Icon, Logo, Num, PlatePicture, ProgressBoxes, Sheet, StatusPlate, labelCls, textareaCls } from '../components/ui'
+import { ActionButton, DateField, ErrorNote, FieldError, GaugeIllustration, Icon, Logo, Num, PlatePicture, ProgressBoxes, Sheet, StatusPlate, labelCls, textareaCls } from '../components/ui'
 import { formatDate } from '../utils/formatDate'
 import { byPlaca } from '../utils/byPlaca'
 import { plural } from '../utils/plural'
@@ -35,7 +35,6 @@ const CHECKS = [
 // Ilustraciones de apoyo junto al texto del ítem (el texto de cada ítem no cambia)
 const ILLUSTRATION = {
   pressure: <GaugeIllustration className="max-h-24" />,
-  hose: <HoseIllustration className="max-h-24" />,
 }
 const defaultChecks = () => ({ pressure:null,pasador:null,seal:null,paint:null,handle:null,hose:null,nozzle:null,cylinder:null,signage:null })
 
@@ -478,7 +477,7 @@ export default function InspectSession() {
 
         <ActionButton variant={pending.length===0 ? 'primary' : 'secondary'} size="lg"
           onClick={() => pending.length>0?setShowWarning(true):setPhase('summary')}>
-          {pending.length===0 ? 'Finalizar inspeccion' : `Finalizar (${plural(pending.length, 'falta', 'faltan')} ${pending.length})`}
+          {pending.length===0 ? 'Finalizar inspección' : `Finalizar (${plural(pending.length, 'falta', 'faltan')} ${pending.length})`}
         </ActionButton>
       </div>
 

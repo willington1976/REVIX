@@ -11,7 +11,7 @@ import { formatDate } from '../utils/formatDate'
 import { plural } from '../utils/plural'
 import LoadingNote from '../components/LoadingNote'
 
-const ROLE_LABEL = { superadmin:'Super Admin', admin:'Administrador', inspector:'Inspector' }
+const ROLE_LABEL = { superadmin:'Superadmin', admin:'Administrador', inspector:'Inspector' }
 
 export default function Dashboard() {
   const { user, profile, orgId, orgName, isSuperAdmin, readOnly, setSupportOrgId } = useAuth()

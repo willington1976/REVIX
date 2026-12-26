@@ -34,6 +34,8 @@ const pairs = [
   ['yellow-ink', 'page', 'Estado Por vencer sobre fondo', 4.5],
   ['yellow-ink', 'yellow-soft', 'Avisos, modo soporte, sin conexión', 4.5],
   ['ink', 'yellow', 'Reloj del pictograma Por vencer (gráfico)', 3],
+  ['border', 'surface', 'Borde de inputs, selects y botones secundarios', 3],
+  ['border', 'page', 'Borde de controles sobre fondo', 3],
   ['white', 'ink', 'Signo "!" del pictograma Novedad (gráfico)', 3],
 ];
 let fails = 0;

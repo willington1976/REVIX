@@ -47,7 +47,7 @@ export default function NewUserForm({ title = 'Nuevo usuario', isSuperAdmin, own
             {[
               {v:'inspector',l:'Inspector'},
               {v:'admin',    l:'Admin'},
-              ...(isSuperAdmin?[{v:'superadmin',l:'Super Admin'}]:[]),
+              ...(isSuperAdmin?[{v:'superadmin',l:'Superadmin'}]:[]),
             ].filter(r => !lockedRole || r.v===lockedRole).map(r => {
               const active = form.role===r.v
               return (

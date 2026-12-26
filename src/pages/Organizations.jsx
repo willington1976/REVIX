@@ -119,7 +119,7 @@ export default function Organizations() {
               <span className="flex-1 min-w-0">
                 <span className="block font-title text-[17px] leading-tight">{o.name}</span>
                 <span className="block text-[15px] text-ink-2">
-                  <Num>{`NIT ${o.nit}`}</Num> · {o.sector}{o.city ? ` · ${o.city}` : ''}
+                  {o.nit && <><Num>{`NIT ${o.nit}`}</Num> · </>}{o.sector}{o.city ? ` · ${o.city}` : ''}
                 </span>
               </span>
               {o.active===false && <span className="inline-flex items-center gap-1 text-[14px] font-medium text-red"><PlatePicture status="exp" className="size-4" /><span className="sentence">INACTIVA</span></span>}

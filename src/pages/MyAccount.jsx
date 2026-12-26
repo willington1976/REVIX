@@ -6,7 +6,7 @@ import { ActionButton, BottomNav, Icon, Num, PlatePicture, Sheet, inputCls, labe
 import { errorText } from '../lib/errorText'
 
 const ROLE_CFG = {
-  superadmin:{label:'Super Admin'},
+  superadmin:{label:'Superadmin'},
   admin:     {label:'Administrador'},
   inspector: {label:'Inspector'},
 }

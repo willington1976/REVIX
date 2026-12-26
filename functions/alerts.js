@@ -50,7 +50,7 @@ export function buildMessage(orgName, allAlerts) {
   if (vencidos > 0) {
     return {
       level: 'vencido',
-      title: `🔴 REVIX — ${vencidos} ${plural(vencidos, 'extintor VENCIDO', 'extintores VENCIDOS')}`,
+      title: `🔴 REVIX — ${vencidos} ${plural(vencidos, 'extintor vencido', 'extintores vencidos')}`,
       body: `Requiere acción inmediata en ${orgName}`,
     }
   }

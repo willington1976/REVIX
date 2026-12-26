@@ -32,6 +32,9 @@ function Field({ label, error, children }) {
   )
 }
 
+// Solo presentación: las claves guardadas del checklist no cambian.
+const CHECK_NAMES = { pressure:'Presión', pasador:'Pasador', seal:'Precinto', paint:'Pintura', handle:'Manija', hose:'Manguera', nozzle:'Boquilla', cylinder:'Cilindro', signage:'Señalización' }
+
 // La placa se muestra con los niveles que tienen fecha; sin fecha solo texto.
 const LEVEL_PLATE = { vencido:'exp', critico:'due', advertencia:'due', ok:'ok' }
 function statusBadge(ext) {
@@ -447,7 +450,7 @@ export default function ExtinguisherDetail() {
                   {Object.entries(h.item.checks||{}).map(([k,v]) => (
                     <span key={k} className={`inline-flex items-center gap-1 text-[13px] font-medium px-1.5 py-0.5 rounded-xs border ${v ? 'bg-green-soft border-green text-green' : 'bg-red-soft border-red text-red'}`}>
                       <Icon name={v ? 'check' : 'x'} size={12} strokeWidth={3} />
-                      {k.charAt(0).toUpperCase()+k.slice(1,4)}
+                      {CHECK_NAMES[k] || k}
                     </span>
                   ))}
                 </div>

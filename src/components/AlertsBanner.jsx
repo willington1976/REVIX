@@ -88,7 +88,7 @@ export default function AlertsBanner() {
         if (vencidos > 0 || criticos > 0) {
           new Notification('REVIX — Alerta de vencimiento', {
             body: vencidos > 0
-              ? `${vencidos} ${plural(vencidos, 'extintor VENCIDO', 'extintores VENCIDOS')} en ${orgName || 'tu organización'}`
+              ? `${vencidos} ${plural(vencidos, 'extintor vencido', 'extintores vencidos')} en ${orgName || 'tu organización'}`
               : `${criticos} ${plural(criticos, 'extintor', 'extintores')} por vencer en ${orgName || 'tu organización'}`,
             icon: '/pwa-192x192.png',
             tag: 'revix-expiry'
