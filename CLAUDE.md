@@ -7,6 +7,17 @@ Existe una auditoría de producción en [`AUDITORIA.md`](AUDITORIA.md) (2026-12-
 Estado actual (rama `sena-ui`): corregidas en el repo la inspección en curso (IndexedDB), el aviso de actualización, el borrador por usuario, los informes íntegros, los usuarios por Cloud Functions, errores visibles, estado offline honesto, rutas antiguas cerradas, dependencias, CI y cabeceras. **Siguen pendientes (consola, no código):** respaldos/PITR, monitoreo externo, desactivar el registro público de Auth, y que producción despliegue desde la rama correcta.
 Las pruebas de ataque a las reglas están en `tests/rules/auditoria-ataques.test.js` (se ejecutan con `npm run test:rules`).
 
+## Convenciones de interfaz (correcciones de pruebas reales, 2026-12-26)
+- Sin `alert()` ni `confirm()` (lo vigila `src/test/no-dialogs.test.js`): error de campo con `FieldError` / `Field error=`, error de una acción con `ErrorNote` junto al botón, éxito con `toast()`.
+- Nunca mostrar ids internos (extintor ni organización): usar placa (o serial), zona y `orgName` (queda `''` mientras carga, nunca el id). Nombres de PDF con `reportTitle()`.
+- Contadores con `plural(n, singular, plural)` (`src/utils/plural.js`), que devuelve solo la palabra.
+- El vencimiento `expiryDate` se llama "Recarga" en pantalla (el campo no cambia; el PDF del informe tampoco).
+- Listas de extintores con `byPlaca` (orden natural por placa o serial).
+- Alerta de Hoy: cuenta extintores (no vencimientos), cada uno en su peor estado; con más de 5 en un estado, resumen por causa, 5 críticos y "Ver todos" (`/extinguishers?filter=expired|warning`).
+- Etiquetas QR: un solo diseño en `src/utils/qrLabels.js` (individual y por lote desde Inventario, admin/superadmin y nunca en modo soporte; como el superadmin solo ve inventario en modo soporte, en la práctica es del admin). `scripts/import-inventario.mjs` conserva su diseño viejo (con id de organización).
+- Contraseñas: mínimo 10 en toda la app y en `createOrgUser`, que reutiliza cuentas de Auth sin perfil en `users`.
+- Pruebas de componentes: `src/test/dom.js` (jsdom) y `src/test/pdfQr.js` (decodifica los QR de un PDF).
+
 ## Orden de despliegue (obligatorio)
 1. `firebase deploy --only functions` (las funciones nuevas son aditivas; el `main` actual no las usa).
 2. Probar en el preview de `sena-ui`: crear usuario, desactivar y eliminar.
