@@ -4,7 +4,7 @@
 //   node scripts/import-inventario.mjs <ruta.json>           # simulación (por defecto): no escribe
 //   node scripts/import-inventario.mjs <ruta.json> --apply   # borra, escribe, verifica y genera las etiquetas QR
 //
-// Credenciales: FIREBASE_SERVICE_ACCOUNT (JSON o ruta) o GOOGLE_APPLICATION_CREDENTIALS, nunca en el repo.
+// Credenciales: FIREBASE_SERVICE_ACCOUNT (JSON o ruta al .json), nunca en el repo.
 // shortcut: organización (EYP), zonas y total fijos para la carga del Alcaraván; parametrizarlos si hay otra carga.
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -76,7 +76,7 @@ async function main() {
   assert.ok(ruta && !resto.length, 'uso: import-inventario.mjs <ruta.json> [--apply]')
   const inventario = leerInventario(ruta)
 
-  const { initializeApp, cert, applicationDefault } = await import('firebase-admin/app')
+  const { initializeApp, cert } = await import('firebase-admin/app')
   const { getFirestore, FieldValue } = await import('firebase-admin/firestore')
   const { getStorage } = await import('firebase-admin/storage')
 
