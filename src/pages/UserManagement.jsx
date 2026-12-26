@@ -83,7 +83,7 @@ export default function UserManagement() {
       {/* Resumen */}
       <div className="px-4 pt-3 pb-2 grid grid-cols-2 border-b-2 border-ink">
         <div className="pb-2 pr-3 border-r border-ink">
-          <p className="font-cond-x font-extrabold text-[40px] leading-none tabular-nums">{users.length}</p>
+          <p className="font-cond-x font-extrabold text-[40px] leading-none tabular-nums">{users.filter(u=>u.active!==false).length}</p>
           <p className="text-[15px] text-ink-2">Usuarios activos</p>
         </div>
         <div className="pb-2 pl-4">
