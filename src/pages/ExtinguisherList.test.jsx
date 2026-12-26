@@ -51,3 +51,13 @@ describe('Inventario: placa y recarga', () => {
     expect(text).not.toContain('Agente')
   })
 })
+
+describe('Inventario desde "Ver todos"', () => {
+  it('?filter=expired abre con el filtro Vencidos', async () => {
+    docs = [ext('viejo', { expiryDate: '2020-01-01' }), ext('nuevo', { expiryDate: '2090-01-01' })]
+    const el = await render('/extinguishers?filter=expired')
+    expect(el.querySelector('[role="tab"][aria-selected="true"]').textContent).toBe('Vencidos')
+    expect(el.textContent).toContain('S-viejo')
+    expect(el.textContent).not.toContain('S-nuevo')
+  })
+})

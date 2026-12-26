@@ -6,7 +6,7 @@ import { worstStatus, LEVEL_LABEL } from '../utils/expiry'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
 import { useAuth } from '../contexts/AuthContext'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { TopBar } from '../components/AppShell'
 import { BottomNav, EmptyState, Icon, Num, PlatePicture, StatusPlate, inputCls } from '../components/ui'
 import { formatDate } from '../utils/formatDate'
@@ -35,7 +35,8 @@ export default function ExtinguisherList() {
   const [extinguishers, setExtinguishers] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
-  const [filter, setFilter] = useState('all')
+  const [params] = useSearchParams() // la alerta de Hoy entra con ?filter=expired
+  const [filter, setFilter] = useState(() => FILTER_TABS.find(t => t.v === params.get('filter'))?.v ?? 'all')
 
   useEffect(() => {
     getDocs(query(extinguishersCol(orgId),orderBy('createdAt','desc')))
