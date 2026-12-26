@@ -8,7 +8,7 @@ export const SUPPORT_BAR_H = 48
 export function TopBar({ title, back, right }) {
   const navigate = useNavigate()
   return (
-    <div className="sticky z-10 bg-paper border-b-2 border-ink flex items-center min-h-14 pl-1 pr-3 gap-1"
+    <div className="sticky z-10 bg-surface border-b border-line flex items-center min-h-14 pl-1 pr-3 gap-1"
          style={{ top: 'var(--support-offset, 0px)' }}>
       {back && (
         <button onClick={() => navigate(-1)} aria-label="Volver"
@@ -16,7 +16,7 @@ export function TopBar({ title, back, right }) {
           <Icon name="left" />
         </button>
       )}
-      <span className={`flex-1 min-w-0 font-cond font-bold text-[21px] leading-tight ${back ? '' : 'pl-3'}`}>{title}</span>
+      <span className={`flex-1 min-w-0 font-title text-[18px] leading-tight ${back ? '' : 'pl-3'}`}>{title}</span>
       {right}
     </div>
   )
@@ -26,8 +26,8 @@ export function AppFooter() {
   const online = useOnlineStatus()
   if (online) return null   // "En línea" no se muestra: solo se avisa cuando falta la conexión
   return (
-    <div className="fixed bottom-0 inset-x-0 z-10 bg-card border-t-2 border-ink px-4 min-h-10 flex items-center gap-2 text-[14px] font-bold" role="status">
-      <span aria-hidden="true" className="size-2.5 bg-red" />
+    <div className="fixed bottom-0 inset-x-0 z-10 bg-surface border-t border-line shadow-bar px-4 min-h-10 flex items-center gap-2 text-[14px] font-medium" role="status">
+      <span aria-hidden="true" className="size-2 rounded-xs bg-red" />
       Sin conexión
     </div>
   )

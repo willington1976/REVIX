@@ -29,17 +29,17 @@ export default function SyncStatus() {
   }, [user])
 
   const errored = sum.items.filter(e => e.status === 'error')
-  const box = 'fixed inset-x-2 z-[150] border-2 border-ink rounded-md px-3 py-2 text-[14px] font-bold'
+  const box = 'fixed inset-x-2 z-[150] border rounded-md px-3 py-2 text-[14px] font-medium'
   return (
     <>
       {msg && (
-        <div role="status" className={`${box} bottom-[132px] bg-card flex items-start gap-2`}>
-          <PlatePicture status="ok" className="size-5 mt-px" />
+        <div role="status" className={`${box} bottom-[132px] bg-surface border-border flex items-start gap-2`}>
+          <PlatePicture status="ok" className="size-4 mt-0.5" />
           <span>{msg}</span>
         </div>
       )}
       {user && (sum.pending > 0 || sum.errors > 0) && (
-        <div role="status" className={`${box} bottom-[76px] bg-yellow`}>
+        <div role="status" className={`${box} bottom-[76px] bg-yellow-soft border-yellow text-yellow-ink`}>
           {sum.pending > 0 && (
             <div className="flex items-center gap-2">
               <Icon name="cloudoff" size={18} />
@@ -47,12 +47,12 @@ export default function SyncStatus() {
             </div>
           )}
           {errored.map(e => (
-            <div key={e.id} className="flex items-center justify-between gap-2 mt-1 text-red bg-card px-2 py-1 border border-red rounded-xs">
+            <div key={e.id} className="flex items-center justify-between gap-2 mt-1 text-red bg-red-soft px-2 py-1 border border-red rounded-md">
               <span className="truncate">
                 Error al subir foto ({e.storagePath.split('/').pop()}): {e.lastError ? errorText(e.lastError) : 'falló 3 veces'}
               </span>
               <button onClick={() => retryAndSync(e.id, user.uid)}
-                className="shrink-0 min-h-11 px-3 border-2 border-red rounded-md font-cond font-bold uppercase text-[14px]">
+                className="shrink-0 min-h-12 px-3 bg-surface border border-red rounded-md">
                 Reintentar
               </button>
             </div>

@@ -584,7 +584,7 @@ export default function InspectSession() {
                     variant={val===true ? 'ok' : 'secondary'} className={val===true ? '' : '!border-green !text-green'}
                     onClick={()=>setChecks(p=>({...p,[item.key]:true}))}>OK</ActionButton>
                   <ActionButton size="answer" icon="x" aria-pressed={val===false}
-                    variant={val===false ? 'primary' : 'no'}
+                    variant={val===false ? 'fail' : 'secondary'} className={val===false ? '' : '!text-red'}
                     onClick={()=>setChecks(p=>({...p,[item.key]:false}))}>Falla</ActionButton>
                 </div>
               </li>

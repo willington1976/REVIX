@@ -9,8 +9,8 @@ export function FieldError({ children }) {
 // Error de una acción (guardar, eliminar...): recuadro junto al botón que la lanzó.
 export function ErrorNote({ children, className = '' }) {
   return children ? (
-    <div role="alert" className={`flex items-start gap-2.5 border-2 border-red bg-card rounded-md px-3.5 py-2.5 text-[15px] font-bold text-left ${className}`}>
-      <Icon name="alert" className="text-red" />
+    <div role="alert" className={`flex items-start gap-2.5 border border-red bg-red-soft text-red rounded-md px-3.5 py-2.5 text-[15px] font-medium text-left ${className}`}>
+      <Icon name="alert" size={20} />
       <p className="min-w-0 break-words">{children}</p>
     </div>
   ) : null
@@ -27,11 +27,11 @@ export function Field({ label, error, children, className = '' }) {
   )
 }
 
-// Sección de formulario: título con regla gruesa y campos apilados.
+// Sección de formulario: título y línea fina y campos apilados.
 export function Section({ title, children }) {
   return (
     <section>
-      <h2 className="font-cond font-bold text-[22px] leading-tight pb-1 mb-3.5 border-b-2 border-ink">{title}</h2>
+      <h2 className="font-title text-[18px] leading-tight pb-2 mb-3.5 border-b border-border">{title}</h2>
       <div className="flex flex-col gap-3.5">{children}</div>
     </section>
   )
