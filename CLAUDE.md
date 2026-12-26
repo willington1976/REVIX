@@ -26,6 +26,9 @@ Las pruebas de ataque a las reglas están en `tests/rules/auditoria-ataques.test
 2. Desactivar el registro público en Authentication (Console → Authentication → Settings → User actions).
 3. Borrar la copia antigua de `airports/EYP`.
 
+## Rama `ui-grafito` (rediseño visual, sin fusionar)
+Sistema "Grafito neutro": solo apariencia, ver [`docs/design/DESIGN.md`](docs/design/DESIGN.md), `docs/design/COBERTURA.md` y `docs/design/grafito/comparacion.html`. En esa rama las convenciones de interfaz de arriba siguen vigentes; además: solo colores de `tokens.css`, sin `uppercase` ni pesos mayores de 600. No está en `main` ni en producción.
+
 ## Comandos
 `npm run build` · `npm run lint` · `npm test` (unitarias) · `npm run test:rules` (emuladores, requiere Java 21) · `npm run dev:emu`.
 

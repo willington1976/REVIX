@@ -15,7 +15,7 @@ import { decodeQRPayload } from '../utils/qrHelpers'
 import { loadOrgBranding } from '../utils/branding'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
-import { ActionButton, DateField, ErrorNote, FieldError, GaugeIllustration, HoseIllustration, Icon, Logo, Num, PlatePicture, ProgressBoxes, Sheet, StatusPlate, labelCls, textareaCls } from '../components/ui'
+import { ActionButton, DateField, ErrorNote, FieldError, GaugeIllustration, Icon, Logo, Num, PlatePicture, ProgressBoxes, Sheet, StatusPlate, labelCls, textareaCls } from '../components/ui'
 import { formatDate } from '../utils/formatDate'
 import { byPlaca } from '../utils/byPlaca'
 import { plural } from '../utils/plural'
@@ -35,7 +35,6 @@ const CHECKS = [
 // Ilustraciones de apoyo junto al texto del ítem (el texto de cada ítem no cambia)
 const ILLUSTRATION = {
   pressure: <GaugeIllustration className="max-h-24" />,
-  hose: <HoseIllustration className="max-h-24" />,
 }
 const defaultChecks = () => ({ pressure:null,pasador:null,seal:null,paint:null,handle:null,hose:null,nozzle:null,cylinder:null,signage:null })
 
@@ -311,22 +310,22 @@ export default function InspectSession() {
 
   // START
   if (phase==='start') return (
-    <div className="min-h-dvh bg-paper pb-16">
+    <div className="tap-56 min-h-dvh bg-page pb-16">
       <TopBar title="Nueva inspección" back/>
       <div className="px-4 py-5 space-y-4">
         <div>
           <p className="text-[15px] text-ink-2">Inspector</p>
-          <p className="font-cond-x font-extrabold text-[34px] leading-none">{profile?.name}</p>
+          <p className="font-title text-[24px] leading-tight">{profile?.name}</p>
           <p className="text-[15px] text-ink-2 mt-1">{orgName}{sel.site ? ` · ${sel.site.name}` : ''}</p>
         </div>
 
-        <div className="grid grid-cols-2 border-y-2 border-ink">
-          <div className="py-3 pr-3 border-r border-ink">
-            <p className="font-cond-x font-extrabold text-[44px] leading-none tabular-nums">{allExt.length}</p>
+        <div className="grid grid-cols-2 bg-surface border border-line rounded-xl">
+          <div className="py-3 px-4 border-r border-line">
+            <p className="font-title text-[32px] leading-none num">{allExt.length}</p>
             <p className="text-[15px] text-ink-2 mt-1">A inspeccionar</p>
           </div>
-          <div className="py-3 pl-4">
-            <p className="font-cond-x font-extrabold text-[44px] leading-none tabular-nums">9</p>
+          <div className="py-3 px-4">
+            <p className="font-title text-[32px] leading-none num">9</p>
             <p className="text-[15px] text-ink-2 mt-1">Ítems por extintor</p>
           </div>
         </div>
@@ -334,11 +333,11 @@ export default function InspectSession() {
         <DateField label="Fecha" value={sessionDate} onChange={e=>setSessionDate(e.target.value)} />
 
         <div>
-          <p className="font-cond font-bold text-[20px] pb-1 border-b-2 border-ink">Ítems de revisión</p>
+          <p className="font-title text-[18px] pb-2 border-b border-border">Ítems de revisión</p>
           <ol className="list-none">
             {CHECKS.map((c,i) => (
-              <li key={c.key} className="flex items-center gap-3 min-h-11 border-b border-rule text-[16px]">
-                <span className="font-cond-x font-bold text-[20px] w-5 text-ink-2 tabular-nums">{i+1}</span>
+              <li key={c.key} className="flex items-center gap-3 min-h-11 border-b border-border">
+                <span className="num w-5 text-ink-3">{i+1}</span>
                 {c.label}
               </li>
             ))}
@@ -362,21 +361,21 @@ export default function InspectSession() {
         <Sheet onClose={()=>{}} title="Inspección sin terminar"
           subtitle={`${localDraft.inspected.length} ${plural(localDraft.inspected.length, 'extintor ya revisado', 'extintores ya revisados')} en este dispositivo.`}>
           <div className="grid grid-cols-2 gap-3 px-4">
-            <ActionButton variant="secondary" onClick={discardLocal} className="!text-[16px]">Descartar</ActionButton>
-            <ActionButton variant="primary" onClick={resumeLocal} className="!text-[16px]">Retomar inspección</ActionButton>
+            <ActionButton variant="secondary" onClick={discardLocal}>Descartar</ActionButton>
+            <ActionButton variant="primary" onClick={resumeLocal}>Retomar inspección</ActionButton>
           </div>
         </Sheet>
       )}
 
       {showDraftModal && (
         <Sheet onClose={()=>setShowDraftModal(false)} title="Sesión guardada encontrada">
-          <p className="px-4 pb-4 text-[16px]">Tienes una inspección en progreso. ¿Deseas retomar donde la dejaste?</p>
+          <p className="px-4 pb-4">Tienes una inspección en progreso. ¿Deseas retomar donde la dejaste?</p>
           <ErrorNote className="mx-4 mb-3">{actionError}</ErrorNote>
           <div className="grid grid-cols-2 gap-3 px-4">
-            <ActionButton variant="secondary" onClick={handleDiscardDraft} className="!text-[16px]">
+            <ActionButton variant="secondary" onClick={handleDiscardDraft}>
               Descartar y empezar de nuevo
             </ActionButton>
-            <ActionButton variant="primary" onClick={handleResumeDraft} className="!text-[16px]">
+            <ActionButton variant="primary" onClick={handleResumeDraft}>
               Retomar sesión
             </ActionButton>
           </div>
@@ -388,13 +387,13 @@ export default function InspectSession() {
 
   // SCANNING
   if (phase==='scanning') return (
-    <div className="min-h-dvh bg-paper flex flex-col pb-4">
-      <div className="sticky z-10 bg-paper px-4 pt-3 pb-3 border-b-2 border-ink" style={{ top: 'var(--support-offset, 0px)' }}>
+    <div className="tap-56 min-h-dvh bg-page flex flex-col pb-4">
+      <div className="sticky z-10 bg-surface px-4 pt-3 pb-3 border-b border-line" style={{ top: 'var(--support-offset, 0px)' }}>
         <div className="flex items-center justify-between mb-2">
-          <p className="font-cond font-bold text-[22px]">Escanear extintor</p>
-          <span className="font-cond font-bold text-[26px] tabular-nums">{inspected.length}<span className="text-ink-2">/{allExt.length}</span></span>
+          <p className="font-title text-[18px]">Escanear extintor</p>
+          <span className="font-title text-[20px] num">{inspected.length}<span className="text-ink-3">/{allExt.length}</span></span>
         </div>
-        <div className="h-[22px] border-2 border-ink bg-card p-0.5" role="img" aria-label={`${progress}% completado`}>
+        <div className="h-2 rounded-xs bg-line overflow-hidden" role="img" aria-label={`${progress}% completado`}>
           <div className={`h-full ${progress===100 ? 'bg-green' : 'bg-ink'}`} style={{width:`${progress}%`}}/>
         </div>
         <div className="flex justify-between mt-1 text-[14px] text-ink-2">
@@ -405,12 +404,12 @@ export default function InspectSession() {
 
       <div className="flex-1 px-4 pt-4 flex flex-col gap-3">
         {camError && (
-          <div role="alert" className="bg-card border-2 border-red rounded-md p-4 text-center">
+          <div role="alert" className="bg-red-soft border border-red rounded-xl p-4 text-center">
             <Icon name="cloudoff" size={32} className="mx-auto text-red mb-2" />
-            <p className="font-cond font-bold text-[22px] mb-1">Cámara no disponible</p>
-            <p className="text-[16px] text-ink-2 mb-3">REVIX necesita acceso a la cámara trasera para escanear QRs.</p>
-            <div className="bg-paper border border-rule rounded-md p-3 text-left">
-              <p className="font-bold text-[15px] mb-1">Cómo activarlo</p>
+            <p className="font-title text-[20px] text-red mb-1">Cámara no disponible</p>
+            <p className="mb-3">REVIX necesita acceso a la cámara trasera para escanear QRs.</p>
+            <div className="bg-surface border border-line rounded-md p-3 text-left">
+              <p className="font-medium text-[15px] mb-1">Cómo activarlo</p>
               <p className="text-[15px] text-ink-2 leading-relaxed">
                 Android: Configuración → Aplicaciones → Chrome → Permisos → Cámara → Permitir<br/>
                 iOS: Configuración → Safari → Cámara → Permitir
@@ -422,41 +421,40 @@ export default function InspectSession() {
           </div>
         )}
         {scanError && (
-          <div role="alert" className="flex items-start gap-2.5 border-2 border-ink bg-yellow rounded-md px-3.5 py-3">
-            <Icon name="alert" /><p className="font-bold text-[16px]">{scanError}</p>
+          <div role="alert" className="flex items-start gap-2.5 border border-yellow bg-yellow-soft text-yellow-ink rounded-md px-3.5 py-3">
+            <Icon name="alert" size={20} /><p className="font-medium">{scanError}</p>
           </div>
         )}
 
         {/* Cámara */}
-        <div className="relative border-2 border-ink bg-ink overflow-hidden shrink-0 aspect-square">
+        <div className="relative rounded-xl bg-ink overflow-hidden shrink-0 aspect-square">
           <div id="qr-viewport" ref={scannerRef} className="w-full h-full"/>
           <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
             <div className="relative size-[200px]">
-              {['top-0 left-0 border-t-[5px] border-l-[5px]','top-0 right-0 border-t-[5px] border-r-[5px]',
-                'bottom-0 left-0 border-b-[5px] border-l-[5px]','bottom-0 right-0 border-b-[5px] border-r-[5px]'].map((c,i) => (
-                <div key={i} className={`absolute size-10 border-paper ${c}`}/>
-              ))}
+              <svg viewBox="0 0 200 200" aria-hidden="true" className="size-full fill-none stroke-white stroke-[3]" strokeLinecap="round">
+                <path d="M2 40V2h38M160 2h38v38M198 160v38h-38M40 198H2v-38"/>
+              </svg>
             </div>
           </div>
           <div className="absolute bottom-2 inset-x-0 flex justify-center">
-            <span className="text-[13px] font-bold text-paper">Cámara trasera</span>
+            <span className="text-[13px] text-white">Cámara trasera</span>
           </div>
         </div>
-        <p className="text-[17px] font-bold text-center">Apunta al QR pegado en el extintor</p>
+        <p className="font-medium text-center">Apunta al QR pegado en el extintor</p>
 
         <div className="grid grid-cols-2 gap-2.5">
-          <div className="bg-card border-2 border-ink rounded-md p-3">
-            <p className="flex items-center gap-1.5 font-cond font-bold text-[17px] mb-2"><Icon name="history" size={18} /><span>{plural(pending.length, 'Pendiente', 'Pendientes')} (<span className="tabular-nums">{pending.length}</span>)</span></p>
+          <div className="bg-surface border border-line rounded-xl p-3">
+            <p className="flex items-center gap-1.5 font-medium text-[15px] mb-2"><Icon name="history" size={18} /><span>{plural(pending.length, 'Pendiente', 'Pendientes')} (<span className="tabular-nums">{pending.length}</span>)</span></p>
             <div className="overflow-y-auto space-y-1" style={{maxHeight:120}}>
-              {pending.map((e,i)=><p key={i} className="font-cond font-semibold text-[16px] truncate tabular-nums">{e.serial}</p>)}
+              {pending.map((e,i)=><p key={i} className="font-cond text-[16px] truncate">{e.serial}</p>)}
             </div>
           </div>
-          <div className="bg-card border-2 border-ink rounded-md p-3">
-            <p className="flex items-center gap-1.5 font-cond font-bold text-[17px] mb-2"><Icon name="check" size={18} /><span>{plural(inspected.length, 'Revisado', 'Revisados')} (<span className="tabular-nums">{inspected.length}</span>)</span></p>
+          <div className="bg-surface border border-line rounded-xl p-3">
+            <p className="flex items-center gap-1.5 font-medium text-[15px] mb-2"><Icon name="check" size={18} /><span>{plural(inspected.length, 'Revisado', 'Revisados')} (<span className="tabular-nums">{inspected.length}</span>)</span></p>
             <div className="overflow-y-auto space-y-1" style={{maxHeight:120}}>
               {inspected.map((item,i)=>(
                 <p key={i} className="flex items-center justify-between gap-1">
-                  <span className="font-cond font-semibold text-[16px] truncate tabular-nums">{item.serial}</span>
+                  <span className="font-cond text-[16px] truncate">{item.serial}</span>
                   {item.result==='ok' ? <Icon name="check" size={16} strokeWidth={3} className="text-green" /> : <PlatePicture status="nov" className="size-4" />}
                 </p>
               ))}
@@ -466,41 +464,41 @@ export default function InspectSession() {
 
         <ErrorNote>{actionError}</ErrorNote>
         {inspected.length > 0 && (
-          <ActionButton variant="secondary" icon="history" onClick={handleSaveDraft} disabled={savingDraft} className="!text-[17px]">
+          <ActionButton variant="secondary" icon="history" onClick={handleSaveDraft} disabled={savingDraft}>
             {savingDraft ? 'Guardando...' : `Pausar y guardar (${inspected.length} ${plural(inspected.length, 'listo', 'listos')})`}
           </ActionButton>
         )}
 
         {inspected.length > 0 && (
-          <ActionButton variant="secondary" icon="pen" onClick={handleEditLast} className="!text-[17px]">
+          <ActionButton variant="secondary" icon="pen" onClick={handleEditLast}>
             Corregir último ({inspected[inspected.length-1]?.serial})
           </ActionButton>
         )}
 
         <ActionButton variant={pending.length===0 ? 'primary' : 'secondary'} size="lg"
           onClick={() => pending.length>0?setShowWarning(true):setPhase('summary')}>
-          {pending.length===0 ? 'Finalizar inspeccion' : `Finalizar (${plural(pending.length, 'falta', 'faltan')} ${pending.length})`}
+          {pending.length===0 ? 'Finalizar inspección' : `Finalizar (${plural(pending.length, 'falta', 'faltan')} ${pending.length})`}
         </ActionButton>
       </div>
 
       {showWarning && (
         <Sheet onClose={()=>setShowWarning(false)} title="Extintores sin revisar"
           subtitle={`${pending.length} ${plural(pending.length, 'quedará omitido', 'quedarán omitidos')} en el informe.`}>
-          <div className="px-4 overflow-y-auto space-y-2 mb-4" style={{maxHeight:'45vh'}}>
+          <div className="px-4 overflow-y-auto mb-4" style={{maxHeight:'45vh'}}>
             {pending.map((e,i)=>(
-              <div key={i} className="bg-paper border border-rule rounded-md px-3.5 py-2.5">
+              <div key={i} className="border-b border-line py-2.5">
                 <div className="flex items-baseline gap-2">
-                  <span className="font-cond font-bold text-[20px] tabular-nums">{e.serial}</span>
+                  <span className="font-cond text-[18px]">{e.serial}</span>
                   <span className="text-[14px] text-ink-2">{e.type?.split(' ')[0]}</span>
                 </div>
-                <p className="text-[15px] font-bold">{e.zone}</p>
+                <p className="text-[15px] font-medium">{e.zone}</p>
                 <p className="text-[14px] text-ink-2">{e.exactLocation}</p>
               </div>
             ))}
           </div>
           <div className="grid grid-cols-2 gap-3 px-4">
-            <ActionButton variant="secondary" onClick={()=>setShowWarning(false)} className="!text-[16px]">Seguir escaneando</ActionButton>
-            <ActionButton variant="primary" onClick={()=>{setShowWarning(false);setPhase('summary')}} className="!text-[16px]">Finalizar igual</ActionButton>
+            <ActionButton variant="secondary" onClick={()=>setShowWarning(false)}>Seguir escaneando</ActionButton>
+            <ActionButton variant="primary" onClick={()=>{setShowWarning(false);setPhase('summary')}}>Finalizar igual</ActionButton>
           </div>
         </Sheet>
       )}
@@ -509,29 +507,29 @@ export default function InspectSession() {
 
   // CHECKLIST
   if (phase==='checklist') return (
-    <div className="min-h-dvh bg-paper flex flex-col pb-40">
+    <div className="tap-56 min-h-dvh bg-page flex flex-col pb-40">
       {/* Encabezado del flujo: al hacer scroll se compacta a una línea (serial + casillas) */}
       {compactHead ? (
-        <div className="sticky z-10 bg-paper border-b-2 border-ink px-4 py-2 flex items-center gap-3" style={{ top: 'var(--support-offset, 0px)' }}>
-          <p className="font-cond-x font-extrabold text-[22px] leading-none tabular-nums shrink-0 max-w-[40%] truncate">{currentExt?.serial}</p>
+        <div className="sticky z-10 bg-surface border-b border-line px-4 py-2 flex items-center gap-3" style={{ top: 'var(--support-offset, 0px)' }}>
+          <p className="font-cond text-[20px] leading-none shrink-0 max-w-[40%] truncate">{currentExt?.serial}</p>
           <ProgressBoxes small results={itemResults} className="flex-1 min-w-0" />
-          <span className="num text-[14px] font-bold shrink-0">{doneCount}/9</span>
+          <span className="num text-[14px] font-medium shrink-0">{doneCount}/9</span>
         </div>
       ) : (
-      <div className="sticky z-10 bg-paper border-b-2 border-ink px-4 pt-3 pb-3" style={{ top: 'var(--support-offset, 0px)' }}>
+      <div className="sticky z-10 bg-surface border-b border-line px-4 pt-3 pb-3" style={{ top: 'var(--support-offset, 0px)' }}>
         <div className="flex items-center gap-3.5">
           <Logo size="sm" />
-          <span aria-hidden="true" className="self-stretch w-0.5 bg-ink" />
+          <span aria-hidden="true" className="self-stretch w-px bg-border" />
           <div className="flex-1 min-w-0">
-            <p className="font-cond font-semibold text-[12px] tracking-[.1em] uppercase text-ink-2 leading-none">ID. equipo</p>
-            <p className="font-cond-x font-extrabold text-[32px] leading-[1.02] tabular-nums break-words">{currentExt?.serial}</p>
+            <p className="text-[13px] text-ink-3 leading-none">ID. equipo</p>
+            <p className="font-cond text-[28px] leading-tight break-words">{currentExt?.serial}</p>
           </div>
           <div className="text-right shrink-0">
             {editandoLast ? (
-              <span className="inline-flex items-center gap-1.5 font-cond font-bold uppercase text-[15px] border-2 border-ink px-2 py-1"><Icon name="pen" size={16} />Corrigiendo</span>
+              <span className="inline-flex items-center gap-1.5 font-medium text-[14px] border border-border rounded-md px-2 py-1"><Icon name="pen" size={16} />Corrigiendo</span>
             ) : (
               <>
-                <p className="font-cond-x font-extrabold text-[30px] leading-none tabular-nums">{inspected.length+1}</p>
+                <p className="font-title text-[24px] leading-none num">{inspected.length+1}</p>
                 <p className="text-[14px] text-ink-2">de <Num>{`${allExt.length}`}</Num></p>
               </>
             )}
@@ -546,45 +544,45 @@ export default function InspectSession() {
       <div className="flex-1 pt-4">
         <div className="px-4 space-y-3">
           {(currentExt?.photoContext||currentExt?.photoClose) && (
-            <div className="bg-card border-2 border-ink rounded-md overflow-hidden">
-              <p className="font-cond font-bold text-[17px] px-3 pt-2.5 pb-2">Guía de ubicación</p>
+            <div className="bg-surface border border-line rounded-xl overflow-hidden">
+              <p className="font-medium text-[15px] px-3 pt-2.5 pb-2">Guía de ubicación</p>
               <div className={`grid gap-1.5 px-3 pb-3 ${currentExt.photoContext&&currentExt.photoClose?'grid-cols-2':'grid-cols-1'}`}>
-                {currentExt.photoContext&&<div><img src={currentExt.photoContext} alt="" className="w-full rounded-md object-cover" style={{height:96}}/><p className="text-[13px] font-bold text-ink-2 text-center mt-1">Entorno</p></div>}
-                {currentExt.photoClose&&<div><img src={currentExt.photoClose} alt="" className="w-full rounded-md object-cover" style={{height:96}}/><p className="text-[13px] font-bold text-ink-2 text-center mt-1">Extintor</p></div>}
+                {currentExt.photoContext&&<div><img src={currentExt.photoContext} alt="" className="w-full rounded-md object-cover" style={{height:96}}/><p className="text-[13px] text-ink-2 text-center mt-1">Entorno</p></div>}
+                {currentExt.photoClose&&<div><img src={currentExt.photoClose} alt="" className="w-full rounded-md object-cover" style={{height:96}}/><p className="text-[13px] text-ink-2 text-center mt-1">Extintor</p></div>}
               </div>
             </div>
           )}
 
-          <div className="bg-card border-2 border-ink rounded-md px-4 py-3 grid grid-cols-3 gap-2 text-center">
-            <div><p className="text-[14px] text-ink-2">Tipo</p><p className="font-cond font-bold text-[18px] leading-tight">{currentExt?.type?.split(' ')[0]}</p></div>
-            <div><p className="text-[14px] text-ink-2">Capacidad</p><p className="font-cond font-bold text-[18px] leading-tight tabular-nums">{currentExt?.capacity} {currentExt?.capacityUnit}</p></div>
-            <div><p className="text-[14px] text-ink-2">Recarga</p><p className={`font-cond font-bold text-[18px] leading-tight tabular-nums ${currentExt?.expiryDate&&(new Date(currentExt.expiryDate)-new Date())<0?'text-red':''}`}>{currentExt?.expiryDate?formatDate(currentExt.expiryDate):'--'}</p></div>
+          <div className="bg-surface border border-line rounded-xl px-4 py-3 grid grid-cols-3 gap-2 text-center">
+            <div><p className="text-[14px] text-ink-2">Tipo</p><p className="font-medium leading-tight">{currentExt?.type?.split(' ')[0]}</p></div>
+            <div><p className="text-[14px] text-ink-2">Capacidad</p><p className="font-medium leading-tight num">{currentExt?.capacity} {currentExt?.capacityUnit}</p></div>
+            <div><p className="text-[14px] text-ink-2">Recarga</p><p className={`font-medium leading-tight num ${currentExt?.expiryDate&&(new Date(currentExt.expiryDate)-new Date())<0?'text-red':''}`}>{currentExt?.expiryDate?formatDate(currentExt.expiryDate):'--'}</p></div>
           </div>
         </div>
 
-        <ol className="list-none mt-4 border-t-2 border-ink">
+        <ol className="list-none mt-4 border-t border-line">
           {CHECKS.map((item, idx) => {
             const val = checks[item.key]
             return (
-              <li key={item.key} className="bg-card border-b border-rule px-4 py-3">
+              <li key={item.key} className="bg-surface border-b border-line px-4 py-3">
                 <div className="flex items-start gap-3 mb-2.5">
-                  <span className="font-cond-x font-extrabold text-[30px] leading-[.95] w-8 tabular-nums">{idx+1}</span>
-                  <p className="flex-1 font-cond font-bold text-[21px] leading-[1.1] pt-0.5">{item.label}</p>
+                  <span className="font-title text-[18px] leading-snug w-6 num text-ink-3">{idx+1}</span>
+                  <p className="flex-1 font-title text-[18px] leading-snug">{item.label}</p>
                   {val!==null && (
-                    <span className={`inline-flex items-center gap-1 font-cond font-bold text-[15px] pt-1 ${val?'text-green':'text-red'}`}>
-                      <Icon name={val?'check':'x'} size={16} strokeWidth={3} />{val?'OK':'FALLA'}
+                    <span className={`inline-flex items-center gap-1 font-medium text-[14px] pt-0.5 ${val?'text-green':'text-red'}`}>
+                      <Icon name={val?'check':'x'} size={16} strokeWidth={3} />{val?'OK':'Falla'}
                     </span>
                   )}
                 </div>
                 {ILLUSTRATION[item.key] && (
-                  <div className="bg-paper border border-rule rounded-md px-2 py-1 mb-2.5">{ILLUSTRATION[item.key]}</div>
+                  <div className="border border-line rounded-md px-2 py-1 mb-2.5">{ILLUSTRATION[item.key]}</div>
                 )}
                 <div className="grid grid-cols-2 gap-2.5">
                   <ActionButton size="answer" icon="check" aria-pressed={val===true}
-                    variant={val===true ? 'ok' : 'secondary'} className={val===true ? '' : '!border-green !text-green'}
+                    variant={val===true ? 'ok' : 'secondary'} className={val===true ? '' : '!text-green'}
                     onClick={()=>setChecks(p=>({...p,[item.key]:true}))}>OK</ActionButton>
                   <ActionButton size="answer" icon="x" aria-pressed={val===false}
-                    variant={val===false ? 'primary' : 'no'}
+                    variant={val===false ? 'fail' : 'secondary'} className={val===false ? '' : '!text-red'}
                     onClick={()=>setChecks(p=>({...p,[item.key]:false}))}>Falla</ActionButton>
                 </div>
               </li>
@@ -594,7 +592,7 @@ export default function InspectSession() {
 
         {/* Todo OK: acción secundaria, después del último ítem */}
         <div className="px-4 pt-2 flex justify-center">
-          <ActionButton variant="text" icon="check" block={false} className="!text-[16px] !min-h-12"
+          <ActionButton variant="text" icon="check" block={false}
             onClick={() => {
               const allOk = {}
               CHECKS.forEach(c => { allOk[c.key] = true })
@@ -605,7 +603,7 @@ export default function InspectSession() {
         </div>
 
         <div className="px-4 pt-4 space-y-4">
-          <div className="bg-card border-2 border-ink rounded-md p-4">
+          <div className="bg-surface border border-line rounded-xl p-4">
             <label className={labelCls} htmlFor="obs-novedad">
               Observaciones {hasNovedad?<span className="text-red">· requerida</span>:'· opcional'}
             </label>
@@ -615,17 +613,17 @@ export default function InspectSession() {
             <FieldError>{novedadError}</FieldError>
           </div>
 
-          <div className="bg-card border-2 border-ink rounded-md p-4">
-            <p className="font-bold text-[15px] mb-2.5">Foto de evidencia (opcional)</p>
+          <div className="bg-surface border border-line rounded-xl p-4">
+            <p className="font-medium text-[14px] mb-2.5">Foto de evidencia (opcional)</p>
             {photoPreview?(
               <div>
-                <img src={photoPreview} alt="" className="w-full rounded-md border-2 border-ink object-cover" style={{maxHeight:160}}/>
-                <ActionButton variant="secondary" icon="x" onClick={()=>{setPhoto(null);setPhotoPreview(null)}} className="mt-2.5 !text-[17px]">Quitar foto</ActionButton>
+                <img src={photoPreview} alt="" className="w-full rounded-md border border-line object-cover" style={{maxHeight:160}}/>
+                <ActionButton variant="secondary" icon="x" onClick={()=>{setPhoto(null);setPhotoPreview(null)}} className="mt-2.5">Quitar foto</ActionButton>
               </div>
             ):(
-              <label className="flex flex-col items-center justify-center gap-1 w-full min-h-24 border-2 border-dashed border-rule rounded-md cursor-pointer">
-                <Icon name="camera" size={28} />
-                <span className="font-cond font-bold uppercase tracking-wide text-[17px]">Tomar foto</span>
+              <label className="flex flex-col items-center justify-center gap-1 w-full min-h-24 border border-dashed border-border rounded-md cursor-pointer">
+                <Icon name="camera" size={24} className="text-ink-3" />
+                <span className="font-medium">Tomar foto</span>
                 <input type="file" accept="image/*" capture="environment" onChange={async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const b=await compressImage(f);setPhoto(b);setPhotoPreview(URL.createObjectURL(b))}catch(err){toast('No se pudo procesar la foto: '+errorText(err))}}} className="hidden"/>
               </label>
             )}
@@ -633,9 +631,9 @@ export default function InspectSession() {
         </div>
       </div>
 
-      <div className="fixed bottom-0 inset-x-0 z-20 bg-paper border-t-2 border-ink px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        {!allChecked&&<p className="text-[15px] font-bold text-center mb-2">{plural(9-doneCount, 'Falta', 'Faltan')} <Num>{`${9-doneCount}`}</Num> {plural(9-doneCount, 'ítem', 'ítems')} por marcar</p>}
-        <ActionButton variant="primary" size="lg" onClick={handleSaveCheck} disabled={!allChecked} className="!text-[19px]">
+      <div className="fixed bottom-0 inset-x-0 z-20 bg-surface border-t border-line shadow-bar px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        {!allChecked&&<p className="text-[15px] font-medium text-center mb-2">{plural(9-doneCount, 'Falta', 'Faltan')} <Num>{`${9-doneCount}`}</Num> {plural(9-doneCount, 'ítem', 'ítems')} por marcar</p>}
+        <ActionButton variant="primary" size="lg" onClick={handleSaveCheck} disabled={!allChecked}>
           Guardar y escanear siguiente
         </ActionButton>
       </div>
@@ -648,7 +646,7 @@ export default function InspectSession() {
     return null
   }
   if (phase==='summary') return (
-    <div className="min-h-dvh bg-paper pb-28">
+    <div className="tap-56 min-h-dvh bg-page pb-28">
       <TopBar title="Resumen de inspección" back/>
       <div className="py-4 space-y-4">
         <div className="px-4">
@@ -657,41 +655,41 @@ export default function InspectSession() {
               {l:'Revisados',v:inspected.length,pic:<Icon name="today" size={18}/>},
               {l:'OK',v:inspected.filter(e=>e.result==='ok').length,pic:<PlatePicture status="ok" className="size-[18px]"/>},
               {l:'Novedad',v:inspected.filter(e=>e.result==='novedad').length,pic:<PlatePicture status="nov" className="size-[18px]"/>}].map(s=>(
-              <div key={s.l} className="flex items-center gap-2 min-h-11 border-b border-grid text-[16px]">
-                {s.pic}{s.l}<b className="ml-auto font-cond text-[22px] tabular-nums">{s.v}</b>
+              <div key={s.l} className="flex items-center gap-2 min-h-11 border-b border-border">
+                {s.pic}{s.l}<b className="ml-auto font-title text-[18px] num">{s.v}</b>
               </div>
             ))}
           </div>
         </div>
 
         <div className="px-4">
-          <div className="flex justify-between mb-1 text-[15px]"><p className="text-ink-2">Cobertura</p><p className="font-cond font-bold text-[20px] tabular-nums">{progress}%</p></div>
-          <div className="h-[26px] border-2 border-ink bg-card p-0.5" role="img" aria-label={`Cobertura ${progress}%`}>
+          <div className="flex justify-between mb-1 text-[15px]"><p className="text-ink-2">Cobertura</p><p className="font-title text-[18px] num">{progress}%</p></div>
+          <div className="h-2 rounded-xs bg-border overflow-hidden" role="img" aria-label={`Cobertura ${progress}%`}>
             <div className={`h-full ${progress===100?'bg-green':'bg-ink'}`} style={{width:`${progress}%`}}/>
           </div>
         </div>
 
         {pending.length>0&&(
-          <div className="mx-4 bg-yellow border-2 border-ink rounded-md p-4">
-            <p className="flex items-center gap-2 font-cond font-bold text-[19px] mb-2"><Icon name="alert" /><span>{plural(pending.length, 'No inspeccionado', 'No inspeccionados')} (<span className="tabular-nums">{pending.length}</span>)</span></p>
-            {pending.map((e,i)=><p key={i} className="text-[16px]"><b className="font-cond text-[18px] tabular-nums">{e.serial}</b> · {e.zone}</p>)}
+          <div className="mx-4 bg-yellow-soft border border-yellow rounded-xl p-4">
+            <p className="flex items-center gap-2 font-medium text-yellow-ink mb-2"><Icon name="alert" /><span>{plural(pending.length, 'No inspeccionado', 'No inspeccionados')} (<span className="tabular-nums">{pending.length}</span>)</span></p>
+            {pending.map((e,i)=><p key={i}><b className="font-cond">{e.serial}</b> · {e.zone}</p>)}
           </div>
         )}
 
-        <div className="border-t-2 border-ink">
+        <div className="border-t border-line">
           {inspected.map((item,i)=>(
-            <div key={i} className="bg-card border-b border-rule px-4 py-3 flex items-start justify-between gap-3">
+            <div key={i} className="bg-surface border-b border-line px-4 py-3 flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="font-cond font-bold text-[22px] leading-tight tabular-nums">{item.serial}</p>
+                <p className="font-cond text-[20px] leading-tight">{item.serial}</p>
                 <p className="text-[15px] text-ink-2">{item.zone}</p>
-                {item.novedad&&<p className="text-[15px] font-bold mt-0.5">{item.novedad}</p>}
+                {item.novedad&&<p className="text-[15px] font-medium mt-0.5">{item.novedad}</p>}
               </div>
-              <StatusPlate status={item.result==='ok'?'ok':'nov'} label={item.result==='ok'?'OK':'NOV'} />
+              <StatusPlate status={item.result==='ok'?'ok':'nov'} label={item.result==='ok'?'OK':undefined} />
             </div>
           ))}
         </div>
       </div>
-      <div className="fixed bottom-0 inset-x-0 z-20 bg-paper border-t-2 border-ink px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="fixed bottom-0 inset-x-0 z-20 bg-surface border-t border-line shadow-bar px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <ErrorNote className="mb-2">{actionError}</ErrorNote>
         <ActionButton variant="primary" size="lg" icon="download" onClick={handleFinish} disabled={saving}>
           {genPdf ? 'Generando PDF…' : saving ? 'Guardando...' : 'Finalizar y generar PDF'}

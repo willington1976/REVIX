@@ -19,7 +19,7 @@ export function LoadingView({ label, timedOut, onRetry, className = '' }) {
   if (!timedOut) return <p className={className} role="status">{label}</p>
   return (
     <div className={className} role="alert">
-      <p className="font-bold text-[16px] text-ink mb-2">Está tardando más de lo normal. Revisa tu conexión e inténtalo de nuevo.</p>
+      <p className="font-medium text-ink mb-2">Está tardando más de lo normal. Revisa tu conexión e inténtalo de nuevo.</p>
       <ActionButton variant="secondary" icon="refresh" block={false} onClick={onRetry}>Reintentar</ActionButton>
     </div>
   )

@@ -1,5 +1,5 @@
 export const ROLE_CFG = {
-  superadmin: { label:'Super Admin' },
+  superadmin: { label:'Superadmin' },
   admin:      { label:'Admin' },
   inspector:  { label:'Inspector' },
 }

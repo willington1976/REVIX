@@ -36,7 +36,7 @@ export default function NewUserForm({ title = 'Nuevo usuario', isSuperAdmin, own
 
   return (
   // ── NEW USER FORM ─────────────────────────────────────
-    <div className="min-h-dvh bg-paper pb-20">
+    <div className="min-h-dvh bg-page pb-20">
       <TopBar title={title} back/>
       <div className="px-4 py-5 flex flex-col gap-4">
 
@@ -47,12 +47,12 @@ export default function NewUserForm({ title = 'Nuevo usuario', isSuperAdmin, own
             {[
               {v:'inspector',l:'Inspector'},
               {v:'admin',    l:'Admin'},
-              ...(isSuperAdmin?[{v:'superadmin',l:'Super Admin'}]:[]),
+              ...(isSuperAdmin?[{v:'superadmin',l:'Superadmin'}]:[]),
             ].filter(r => !lockedRole || r.v===lockedRole).map(r => {
               const active = form.role===r.v
               return (
                 <button key={r.v} role="radio" aria-checked={active} onClick={()=>set('role',r.v)} disabled={!!lockedRole}
-                  className={`min-h-14 px-1 rounded-md border-2 border-ink font-cond font-bold uppercase text-[16px] tracking-wide ${active ? 'bg-ink text-paper' : 'bg-card text-ink'}`}>
+                  className={`min-h-12 px-1 rounded-md border font-medium text-[15px] ${active ? 'bg-ink border-ink text-white' : 'bg-surface border-border text-ink'}`}>
                   {r.l}
                 </button>
               )
@@ -86,15 +86,15 @@ export default function NewUserForm({ title = 'Nuevo usuario', isSuperAdmin, own
 
         {/* Vista previa */}
         {form.name && (
-          <div className="bg-card border-2 border-ink rounded-md p-4 flex items-center gap-3">
-            <div className="size-12 shrink-0 bg-ink text-paper flex items-center justify-center rounded-md" aria-hidden="true">
-              <span className="font-cond-x font-black text-[28px] leading-none">{form.name.charAt(0).toUpperCase()}</span>
+          <div className="bg-surface border border-line rounded-xl p-4 flex items-center gap-3">
+            <div className="size-10 shrink-0 bg-page border border-border flex items-center justify-center rounded-md" aria-hidden="true">
+              <span className="font-title text-[18px] leading-none">{form.name.charAt(0).toUpperCase()}</span>
             </div>
             <div className="min-w-0 flex-1">
-              <p className="font-bold text-[17px] leading-tight break-words">{form.name}</p>
+              <p className="font-medium leading-tight break-words">{form.name}</p>
               <p className="text-[14px] text-ink-2 truncate">{form.email||'—'}</p>
             </div>
-            <span className="font-cond font-bold uppercase text-[13px] tracking-wide border-2 border-ink px-1.5 py-0.5">{ROLE_CFG[form.role].label}</span>
+            <span className="text-[13px] border border-border rounded-md px-1.5 py-0.5">{ROLE_CFG[form.role].label}</span>
           </div>
         )}
 

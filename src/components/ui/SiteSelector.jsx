@@ -4,14 +4,14 @@ import { Icon } from './Icon'
 export function SiteSelector({ label = 'Sede', className = '', children, ...rest }) {
   return (
     <label className={`block ${className}`}>
-      {label && <span className="block font-bold text-[15px] mb-1.5">{label}</span>}
+      {label && <span className="block font-medium text-[14px] mb-1.5">{label}</span>}
       <span className="relative flex items-center">
-        <Icon name="pin" className="absolute left-3.5 pointer-events-none" />
+        <Icon name="pin" size={20} className="text-ink-3 absolute left-3.5 pointer-events-none" />
         <select {...rest}
-          className="w-full h-14 pl-12 pr-10 appearance-none bg-card border-2 border-rule rounded-md font-bold text-[17px] focus:border-ink">
+          className="w-full h-12 pl-11 pr-10 appearance-none bg-surface border border-border rounded-md text-[16px]">
           {children}
         </select>
-        <Icon name="down" className="absolute right-3 pointer-events-none" />
+        <Icon name="down" size={20} className="text-ink-3 absolute right-3 pointer-events-none" />
       </span>
     </label>
   )

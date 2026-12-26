@@ -64,21 +64,21 @@ export default function Organizations() {
       onCancel={()=>setAdminFor(null)} onCreated={()=>setAdminFor(null)}/>
   )
 
-  const h2 = 'font-cond font-bold text-[22px] leading-tight pb-1 mb-3.5 border-b-2 border-ink'
+  const h2 = 'font-title text-[18px] leading-tight pb-2 mb-3.5 border-b border-border'
 
   return (
-    <div className="min-h-dvh bg-paper pb-20">
+    <div className="min-h-dvh bg-page pb-20">
       <TopBar title="Organizaciones" back
         right={
           <button onClick={()=>setShowForm(s=>!s)} aria-label={showForm ? 'Cerrar formulario' : 'Nueva organización'}
-            className="size-14 shrink-0 flex items-center justify-center bg-red text-white rounded-md">
-            <Icon name={showForm ? 'x' : 'plus'} size={28} />
+            className="size-12 shrink-0 flex items-center justify-center bg-ink text-white rounded-md">
+            <Icon name={showForm ? 'x' : 'plus'} size={24} />
           </button>
         }/>
 
       <div className="p-4 flex flex-col gap-4">
         {showForm && (
-          <section className="bg-card border-2 border-ink rounded-md p-4 flex flex-col gap-3.5">
+          <section className="bg-surface border border-line rounded-xl p-4 flex flex-col gap-3.5">
             <h2 className={h2}>Nueva organización</h2>
             <Field label="Nombre *" error={errors.name}><input value={form.name} onChange={e=>set('name',e.target.value)} className={inputCls}/></Field>
             <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5">
@@ -90,7 +90,7 @@ export default function Organizations() {
                 {SECTORS.map(s=><option key={s} value={s}>{s}</option>)}
               </select>
             </Field>
-            <h3 className="font-cond font-bold text-[19px] leading-tight pt-2">Primera sede</h3>
+            <h3 className="font-title text-[16px] leading-tight pt-2">Primera sede</h3>
             <Field label="Nombre de la sede *" error={errors.siteName}><input value={form.siteName} onChange={e=>set('siteName',e.target.value)} placeholder="Sede principal" className={inputCls}/></Field>
             <Field label="Dirección"><input value={form.siteAddress} onChange={e=>set('siteAddress',e.target.value)} className={inputCls}/></Field>
             <ErrorNote>{errors.action}</ErrorNote>
@@ -101,8 +101,8 @@ export default function Organizations() {
         )}
 
         {justCreated && (
-          <section className="bg-card border-2 border-ink rounded-md p-4 flex flex-col gap-3" role="status">
-            <p className="text-[17px]">Organización <b>{justCreated.name}</b> creada.</p>
+          <section className="bg-surface border border-line rounded-xl p-4 flex flex-col gap-3" role="status">
+            <p>Organización <b>{justCreated.name}</b> creada.</p>
             <ActionButton variant="primary" onClick={()=>setAdminFor(justCreated)}>Crear administrador de esta organización</ActionButton>
             <ActionButton variant="secondary" onClick={()=>setJustCreated(null)}>Ahora no</ActionButton>
           </section>
@@ -113,21 +113,21 @@ export default function Organizations() {
         ) : orgs.length === 0 ? (
           <EmptyState title="Aún no hay organizaciones" />
         ) : orgs.map(o => (
-          <div key={o.id} className={`bg-card border-2 border-ink rounded-md ${o.active===false ? 'opacity-70' : ''}`}>
+          <div key={o.id} className={`border border-line rounded-xl ${o.active===false ? 'bg-page' : 'bg-surface'}`}>
             <button onClick={()=>toggleOrg(o.id)} aria-expanded={openId === o.id}
               className="w-full min-h-16 px-4 py-3 flex items-center gap-3 text-left">
               <span className="flex-1 min-w-0">
-                <span className="block font-cond font-bold text-[22px] leading-tight">{o.name}</span>
+                <span className="block font-title text-[17px] leading-tight">{o.name}</span>
                 <span className="block text-[15px] text-ink-2">
-                  <Num>{`NIT ${o.nit}`}</Num> · {o.sector}{o.city ? ` · ${o.city}` : ''}
+                  {o.nit && <><Num>{`NIT ${o.nit}`}</Num> · </>}{o.sector}{o.city ? ` · ${o.city}` : ''}
                 </span>
               </span>
-              {o.active===false && <span className="inline-flex items-center gap-1 text-[14px] font-bold"><PlatePicture status="exp" className="size-4" />INACTIVA</span>}
-              <Icon name="down" className={`transition-transform ${openId === o.id ? '' : '-rotate-90'}`} />
+              {o.active===false && <span className="inline-flex items-center gap-1 text-[14px] font-medium text-red"><PlatePicture status="exp" className="size-4" /><span className="sentence">INACTIVA</span></span>}
+              <Icon name="down" size={20} className={`transition-transform ${openId === o.id ? '' : '-rotate-90'}`} />
             </button>
 
             {openId === o.id && (
-              <div className="px-4 pb-4 pt-3 border-t-2 border-ink flex flex-col gap-4">
+              <div className="px-4 pb-4 pt-3 border-t border-line flex flex-col gap-4">
                 <ActionButton variant="secondary" onClick={()=>setAdminFor(o)}>Crear administrador</ActionButton>
                 <SitesManager orgId={o.id}/>
                 <h3 className={h2}>Datos de la organización</h3>

@@ -1,15 +1,13 @@
-// Sello del inspector: el ÚNICO elemento con borde doble y rotación del sistema.
+// Sello del inspector: anillo doble fino en tinta, con 3° de giro.
 export function InspectorSeal({ word = 'Conforme', date, who, animate = false, className = '' }) {
   return (
     <div role="img" aria-label={`Sello del inspector: ${word}${date ? ', ' + date : ''}${who ? ', ' + who : ''}`}
-      className={`border-[6px] border-double border-green text-green rounded-md px-2.5 pt-2 pb-[9px] text-center font-cond-x uppercase mix-blend-multiply ${animate ? 'animate-stamp-in' : '-rotate-[7deg]'} ${className}`}>
-      <div className="font-black text-[44px] leading-[.9] tracking-[.04em]">{word}</div>
-      {date && (
-        <span className="block border-y-2 border-green my-1.5 pt-[3px] pb-px font-cond font-extrabold text-[17px] tracking-[.05em] tabular-nums whitespace-pre">
-          {date}
-        </span>
-      )}
-      {who && <div className="font-cond font-bold text-[14px] tracking-[.08em]">{who}</div>}
+      className={`border border-ink text-ink rounded-xl p-[3px] text-center ${animate ? 'animate-stamp-in' : ''} -rotate-3 ${className}`}>
+      <div className="border border-ink rounded-md px-4 py-2">
+        <div className="font-title text-[24px] leading-tight">{word}</div>
+        {date && <span className="block num text-[14px] whitespace-pre">{date}</span>}
+        {who && <div className="text-[14px] text-ink-2">{who}</div>}
+      </div>
     </div>
   )
 }

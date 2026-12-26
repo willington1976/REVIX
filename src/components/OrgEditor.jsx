@@ -18,7 +18,7 @@ const SIG_FIELDS = [
   { key: 'column', formKey: 'sigColumn', label: 'Encabezado de la columna de firma', options: ['FIRMA BOMBERO QUE EFECTUÓ LA REVISIÓN', 'FIRMA BRIGADISTA QUE EFECTUÓ LA REVISIÓN', 'FIRMA DE QUIEN EFECTUÓ LA REVISIÓN'] },
 ]
 
-const Sub = ({ children }) => <h3 className="font-cond font-bold text-[19px] leading-tight pt-2">{children}</h3>
+const Sub = ({ children }) => <h3 className="font-title text-[16px] leading-tight pt-2">{children}</h3>
 
 // Datos de la organización y su identidad para el PDF.
 // El sector y el estado activo solo los cambia el superadmin (canEditStatus).
@@ -113,11 +113,11 @@ export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
 
       <Sub>Encabezado del informe PDF (opcional)</Sub>
       <div className="flex items-center gap-3.5">
-        <div className="size-16 shrink-0 bg-white border-2 border-ink flex items-center justify-center overflow-hidden">
+        <div className="size-16 shrink-0 bg-white border border-border rounded-md flex items-center justify-center overflow-hidden">
           {logoUrl ? <img src={logoUrl} alt="logo" className="max-w-full max-h-full"/>
-                   : <span className="font-cond-x font-black text-[18px]">REVIX</span>}
+                   : <span className="font-title text-[14px]">REVIX</span>}
         </div>
-        <label className={`inline-flex items-center justify-center min-h-14 px-5 rounded-md bg-red text-white font-cond font-bold uppercase tracking-[.03em] text-[18px] cursor-pointer ${uploading ? 'opacity-60' : ''}`}>
+        <label className={`inline-flex items-center justify-center min-h-12 px-4 rounded-md bg-surface border border-border font-medium text-[15px] cursor-pointer ${uploading ? 'text-ink-2' : ''}`}>
           {uploading ? 'Subiendo...' : (logoUrl ? 'Cambiar logo' : 'Subir logo')}
           <input type="file" accept="image/png,image/jpeg" onChange={handleLogo} disabled={uploading} className="hidden"/>
         </label>

@@ -90,7 +90,7 @@ describe('notificaciones por organización', () => {
   it('mensaje neutro por gravedad y sin alertas no hay mensaje', () => {
     expect(fn.buildMessage('Colegio X', [])).toBeNull()
     const v = fn.buildMessage('Colegio X', [{ serial: 'A', level: 'vencido' }, { serial: 'B', level: 'critico' }])
-    expect(v.title).toContain('1 extintor VENCIDO')
+    expect(v.title).toContain('1 extintor vencido')
     expect(v.body).toBe('Requiere acción inmediata en Colegio X')
     expect(fn.buildMessage('X', [{ serial: 'A', level: 'critico' }, { serial: 'B', level: 'critico' }]).title).toContain('2 extintores por vencer')
     expect(fn.buildMessage('X', [{ serial: 'A', level: 'advertencia' }]).level).toBe('advertencia')
@@ -101,7 +101,7 @@ describe('notificaciones por organización', () => {
     const m = fn.buildMessage('X', [
       { serial: 'EYP-002', level: 'vencido' }, { serial: 'EYP-002', level: 'vencido' }, { serial: 'EYP-003', level: 'critico' },
     ])
-    expect(m.title).toContain('1 extintor VENCIDO')
+    expect(m.title).toContain('1 extintor vencido')
     expect(fn.worstPerExtinguisher([{ serial: 'A', level: 'advertencia' }, { serial: 'A', level: 'critico' }])).toEqual([{ serial: 'A', level: 'critico' }])
   })
 })

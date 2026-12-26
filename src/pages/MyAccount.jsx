@@ -6,15 +6,15 @@ import { ActionButton, BottomNav, Icon, Num, PlatePicture, Sheet, inputCls, labe
 import { errorText } from '../lib/errorText'
 
 const ROLE_CFG = {
-  superadmin:{label:'Super Admin'},
+  superadmin:{label:'Superadmin'},
   admin:     {label:'Administrador'},
   inspector: {label:'Inspector'},
 }
 
 const EyeBtn = ({show,onToggle}) => (
   <button type="button" onClick={onToggle} aria-label={show ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-    className="absolute right-0 top-0 size-14 flex items-center justify-center text-ink">
-    <Icon name={show ? 'eyeoff' : 'eye'} />
+    className="absolute right-0 top-0 size-12 flex items-center justify-center text-ink-2">
+    <Icon name={show ? 'eyeoff' : 'eye'} size={20} />
   </button>
 )
 
@@ -50,28 +50,28 @@ export default function MyAccount() {
   }
 
   return (
-    <div className="min-h-dvh bg-paper pb-nav">
+    <div className="min-h-dvh bg-page pb-nav">
       <TopBar title="Mi cuenta"/>
       <div className="px-4 py-5 flex flex-col gap-6">
 
         {/* Perfil */}
         <div className="flex items-center gap-4">
-          <div className="size-16 shrink-0 bg-ink text-paper flex items-center justify-center rounded-md" aria-hidden="true">
-            <span className="font-cond-x font-black text-[36px] leading-none">{profile?.name?.charAt(0)?.toUpperCase()||'?'}</span>
+          <div className="size-14 shrink-0 bg-surface border border-border flex items-center justify-center rounded-xl" aria-hidden="true">
+            <span className="font-title text-[24px] leading-none">{profile?.name?.charAt(0)?.toUpperCase()||'?'}</span>
           </div>
           <div className="flex-1 min-w-0">
-            <p className="font-cond-x font-extrabold text-[30px] leading-none break-words">{profile?.name}</p>
+            <p className="font-title text-[22px] leading-tight break-words">{profile?.name}</p>
             <p className="text-[15px] text-ink-2 mt-1 truncate">{user?.email}</p>
             <div className="flex gap-2 flex-wrap mt-2">
-              <span className="font-cond font-bold uppercase text-[14px] tracking-wide border-2 border-ink px-2 py-0.5">{cfg.label}</span>
-              <span className="font-bold text-[14px] border-2 border-rule px-2 py-0.5">{isSuperAdmin ? 'Plataforma' : orgName}</span>
+              <span className="text-[14px] font-medium border border-border rounded-md px-2 py-0.5">{cfg.label}</span>
+              <span className="text-[14px] text-ink-2 border border-border rounded-md px-2 py-0.5">{isSuperAdmin ? 'Plataforma' : orgName}</span>
             </div>
           </div>
         </div>
 
         {/* Cambiar contraseña */}
         <section>
-          <h2 className="font-cond font-bold text-[22px] leading-tight pb-1 mb-3.5 border-b-2 border-ink">Cambiar contraseña</h2>
+          <h2 className="font-title text-[18px] leading-tight pb-2 mb-3.5 border-b border-border">Cambiar contraseña</h2>
           <div className="flex flex-col gap-3.5">
             {[
               {label:'Contraseña actual', v:cur, set:setCur, show:showCur, toggle:()=>setShowCur(p=>!p)},
@@ -92,8 +92,8 @@ export default function MyAccount() {
 
             {msg && (
               <div role={msg.t==='ok' ? 'status' : 'alert'}
-                className={`flex items-start gap-2.5 bg-card border-2 rounded-md px-3.5 py-2.5 text-[15px] font-bold ${msg.t==='ok' ? 'border-green' : 'border-red'}`}>
-                {msg.t==='ok' ? <PlatePicture status="ok" className="size-5 mt-0.5" /> : <Icon name="alert" className="text-red" />}
+                className={`flex items-start gap-2.5 border rounded-md px-3.5 py-2.5 text-[15px] font-medium ${msg.t==='ok' ? 'bg-green-soft border-green text-green' : 'bg-red-soft border-red text-red'}`}>
+                {msg.t==='ok' ? <PlatePicture status="ok" className="size-4 mt-0.5" /> : <Icon name="alert" size={20} />}
                 <p>{msg.v}</p>
               </div>
             )}
@@ -106,16 +106,16 @@ export default function MyAccount() {
 
         {/* Información del sistema */}
         <section>
-          <h2 className="font-cond font-bold text-[22px] leading-tight pb-1 border-b-2 border-ink">Información del sistema</h2>
+          <h2 className="font-title text-[18px] leading-tight pb-2 border-b border-border">Información del sistema</h2>
           {[
             ['Aplicación','REVIX v1.0'],
             ['Sistema','Inspección de extintores'],
             ['Organización', isSuperAdmin ? 'Plataforma' : orgName],
             ['Rol',cfg.label],
           ].map(([k,v])=>(
-            <div key={k} className="flex justify-between items-center gap-4 py-3 border-b border-rule">
+            <div key={k} className="flex justify-between items-center gap-4 py-3 border-b border-border">
               <span className="text-[15px] text-ink-2">{k}</span>
-              <span className="text-[16px] font-bold text-right"><Num>{v}</Num></span>
+              <span className="font-medium text-right"><Num>{v}</Num></span>
             </div>
           ))}
         </section>
@@ -123,10 +123,10 @@ export default function MyAccount() {
         {/* Sesión */}
         <section>
           <button type="button" onClick={()=>setShowLogout(true)}
-            className="flex w-[calc(100%+2rem)] -mx-4 min-h-16 items-center gap-3.5 text-left border-y-2 border-ink bg-card px-4">
+            className="flex w-[calc(100%+2rem)] -mx-4 min-h-14 items-center gap-3.5 text-left border-y border-line bg-surface px-4">
             <Icon name="logout" />
-            <span className="flex-1 font-bold text-[17px]">Cerrar sesión</span>
-            <Icon name="right" className="text-ink-2" />
+            <span className="flex-1 font-medium">Cerrar sesión</span>
+            <Icon name="right" size={20} className="text-ink-3" />
           </button>
         </section>
       </div>
