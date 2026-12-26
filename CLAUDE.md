@@ -32,7 +32,7 @@ Pasos de consola del usuario, en orden y con casillas: [`docs/SEGURIDAD.md`](doc
 ### Pasos pendientes (los hace el usuario, en este orden; Claude no ejecuta `firebase deploy`)
 1. Desplegar las reglas: `firebase deploy --only firestore:rules,storage --project revix-bc8c4`. Cierran `airports/` y las rutas antiguas de Storage, obligan `inspectorUid` en los informes y prohíben crear/eliminar usuarios desde el navegador.
 2. Desactivar el registro público en Authentication (Console → Authentication → Settings → User actions).
-3. Borrar la copia antigua de `airports/EYP`.
+3. ~~Borrar la copia antigua de `airports/EYP` y la carpeta `inspections/` de Storage.~~ **Borradas.**
 4. Desplegar functions (texto de la notificación push, "extintor vencido"): `firebase deploy --only functions --project revix-bc8c4`.
 
 ## Diseño

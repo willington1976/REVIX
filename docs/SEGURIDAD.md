@@ -12,43 +12,47 @@ Marca cada casilla al terminar. Proyecto de Firebase: `revix-bc8c4`.
 | Después del merge | 2 (clave de API) → 3.2 (alerta de functions) |
 | Una semana o más después | 1.5 (pasar App Check a "Aplicar") |
 
-Las casillas pendientes de antes (registro público de Auth, borrar `airports/EYP`, desplegar reglas y functions) siguen en `CLAUDE.md`.
+Las casillas pendientes de antes (registro público de Auth, desplegar reglas y functions) siguen en `CLAUDE.md`.
 
 ## 0. Antes de empezar: dominios
 
 Revisado en Vercel (proyecto `revix`) el 2026-12-26: tiene `revix-sei.vercel.app` y `revix-sooty.vercel.app`.
 
-- [ ] Vercel → proyecto `revix` → **Settings → Domains**: agregar `revix-pruebas.vercel.app` (**no existe todavía**) y asignarlo a la rama `seguridad` (Edit → Git Branch). Si el nombre está ocupado, usa otro y cámbialo en todas las listas de abajo.
-- [ ] Decidir qué pasa con `revix-sooty.vercel.app`. No está en las listas de abajo: con la clave restringida, **quien entre por ese dominio (o tenga la app instalada desde él) no podrá iniciar sesión**. Además, tocar una notificación push abre ese dominio (`public/firebase-messaging-sw.js`). Opciones: avisar a los usuarios y redirigirlo a `revix-sei`, o agregarlo a las listas de reCAPTCHA y de la clave de API.
+**Hecho:** `revix-sooty` redirige a `revix-sei` con 308 y `revix-pruebas` se usa como alias de vista previa.
+
+- [x] Vercel → proyecto `revix` → **Settings → Domains**: agregar `revix-pruebas.vercel.app` (**no existe todavía**) y asignarlo a la rama `seguridad` (Edit → Git Branch). Si el nombre está ocupado, usa otro y cámbialo en todas las listas de abajo.
+- [x] Decidir qué pasa con `revix-sooty.vercel.app`. No está en las listas de abajo: con la clave restringida, **quien entre por ese dominio (o tenga la app instalada desde él) no podrá iniciar sesión**. Además, tocar una notificación push abre ese dominio (`public/firebase-messaging-sw.js`). Opciones: avisar a los usuarios y redirigirlo a `revix-sei`, o agregarlo a las listas de reCAPTCHA y de la clave de API.
 
 Los enlaces de vista previa con código (`revix-xxxx-….vercel.app`) dejarán de poder iniciar sesión al restringir la clave: prueba siempre en `revix-pruebas.vercel.app`.
 
 ## 1. App Check (reCAPTCHA Enterprise)
 
+**Hecho (1.1 a 1.4):** clave reCAPTCHA «REVIX web» creada, app registrada en App Check con Fraud Defense, `VITE_RECAPTCHA_SITE_KEY` en Vercel (Production y Preview) y APIs en supervisión.
+
 ### 1.1 Crear la clave y registrar la app
 
-- [ ] [Google Cloud → Seguridad → reCAPTCHA](https://console.cloud.google.com/security/recaptcha?project=revix-bc8c4): habilitar **reCAPTCHA Enterprise API** y pulsar **Crear clave**: tipo **Sitio web**, basada en puntuación (sin casilla de verificación).
-- [ ] Dominios de la clave: `revix-sei.vercel.app`, `revix-pruebas.vercel.app`, `localhost` (sin `https://` ni barras).
-- [ ] Copiar el **ID de la clave** (la clave de sitio; es pública).
-- [ ] [Firebase → App Check → Apps](https://console.firebase.google.com/project/revix-bc8c4/appcheck/apps): registrar la app web con **reCAPTCHA Enterprise** y pegar la clave de sitio. Dejar la duración del token en 1 hora.
+- [x] [Google Cloud → Seguridad → reCAPTCHA](https://console.cloud.google.com/security/recaptcha?project=revix-bc8c4): habilitar **reCAPTCHA Enterprise API** y pulsar **Crear clave**: tipo **Sitio web**, basada en puntuación (sin casilla de verificación).
+- [x] Dominios de la clave: `revix-sei.vercel.app`, `revix-pruebas.vercel.app`, `localhost` (sin `https://` ni barras).
+- [x] Copiar el **ID de la clave** (la clave de sitio; es pública).
+- [x] [Firebase → App Check → Apps](https://console.firebase.google.com/project/revix-bc8c4/appcheck/apps): registrar la app web con **reCAPTCHA Enterprise** y pegar la clave de sitio. Dejar la duración del token en 1 hora.
 
 ### 1.2 Variable en Vercel
 
-- [ ] Vercel → `revix` → **Settings → Environment Variables**: `VITE_RECAPTCHA_SITE_KEY` = clave de sitio, en **Production** y **Preview**.
-- [ ] Volver a desplegar (Deployments → ⋯ → Redeploy). Las variables `VITE_` solo entran al compilar.
+- [x] Vercel → `revix` → **Settings → Environment Variables**: `VITE_RECAPTCHA_SITE_KEY` = clave de sitio, en **Production** y **Preview**.
+- [x] Volver a desplegar (Deployments → ⋯ → Redeploy). Las variables `VITE_` solo entran al compilar.
 
 ### 1.3 Desarrollo local (opcional)
 
 Sin `VITE_RECAPTCHA_SITE_KEY` en tu `.env`, en local no hay App Check y no tienes que hacer nada. Si la pones:
 
-- [ ] `npm run dev`, abrir la consola del navegador y copiar el **App Check debug token** que imprime.
-- [ ] Firebase → App Check → Apps → ⋮ → **Administrar tokens de depuración** → pegarlo. Es un secreto: no lo subas al repositorio.
-- [ ] Para no registrar uno por navegador, ponlo en `.env` como `VITE_APPCHECK_DEBUG_TOKEN`. Solo lo usa `npm run dev`; no entra al build.
+- [x] `npm run dev`, abrir la consola del navegador y copiar el **App Check debug token** que imprime.
+- [x] Firebase → App Check → Apps → ⋮ → **Administrar tokens de depuración** → pegarlo. Es un secreto: no lo subas al repositorio.
+- [x] Para no registrar uno por navegador, ponlo en `.env` como `VITE_APPCHECK_DEBUG_TOKEN`. Solo lo usa `npm run dev`; no entra al build.
 
 ### 1.4 Modo supervisión
 
-- [ ] Firebase → App Check → **APIs**: dejar **Cloud Firestore** y **Storage** sin aplicar (**Supervisión**). **No pulses "Aplicar" todavía.**
-- [ ] No crear `ENFORCE_APP_CHECK` en functions.
+- [x] Firebase → App Check → **APIs**: dejar **Cloud Firestore** y **Storage** sin aplicar (**Supervisión**). **No pulses "Aplicar" todavía.**
+- [x] No crear `ENFORCE_APP_CHECK` en functions.
 
 ### 1.5 Cuándo y cómo pasar a "Aplicar"
 
@@ -155,15 +159,15 @@ Llega como máximo un correo por hora. Si agregas una function, añade su nombre
 
 La CSP (`vercel.json`) ya no está en modo reporte: el navegador **bloquea** lo que no esté en la lista. En `revix-pruebas.vercel.app`, con las herramientas del navegador abiertas (F12 → Consola, filtrar `Content Security Policy`), en computador y en un celular:
 
-- [ ] Iniciar sesión, cerrar, volver a entrar; recargar y seguir dentro. Cambiar la contraseña en Mi cuenta.
-- [ ] Inventario: lista, filtros, detalle de un extintor, crear y editar.
-- [ ] Fotos: tomar o subir una en el detalle y verla tras recargar.
-- [ ] Escáner QR: abre la cámara y lee una etiqueta real.
-- [ ] Inspección completa con foto y **PDF** al finalizar; volver a descargarlo desde Informes, en una organización **con logo** (el logo debe salir en el PDF).
-- [ ] **Etiquetas QR** (lote e individual): se descargan y se leen.
-- [ ] Usuarios: crear, desactivar y eliminar uno de prueba (Cloud Functions).
-- [ ] Aceptar las notificaciones: en la consola aparece `FCM token registered`.
-- [ ] Sin señal: la app abre y deja inspeccionar; al volver la señal se suben las fotos.
+- [x] Iniciar sesión, cerrar, volver a entrar; recargar y seguir dentro. Cambiar la contraseña en Mi cuenta.
+- [x] Inventario: lista, filtros, detalle de un extintor, crear y editar.
+- [x] Fotos: tomar o subir una en el detalle y verla tras recargar.
+- [x] Escáner QR: abre la cámara y lee una etiqueta real.
+- [x] Inspección completa con foto y **PDF** al finalizar; volver a descargarlo desde Informes, en una organización **con logo** (el logo debe salir en el PDF).
+- [x] **Etiquetas QR** (lote e individual): se descargan y se leen.
+- [x] Usuarios: crear, desactivar y eliminar uno de prueba (Cloud Functions).
+- [x] Aceptar las notificaciones: en la consola aparece `FCM token registered`.
+- [x] Sin señal: la app abre y deja inspeccionar; al volver la señal se suben las fotos.
 
 La vista previa usa los **mismos datos de producción**: prueba con datos que puedas borrar (los informes no se pueden editar).
 
