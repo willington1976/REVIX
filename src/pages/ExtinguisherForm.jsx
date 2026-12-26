@@ -80,8 +80,7 @@ export default function ExtinguisherForm() {
     pdf.setFontSize(7); pdf.setFont('helvetica','bold')
     pdf.text(form.serial,40,70,{align:'center'})
     pdf.text(form.zone,40,74,{align:'center'})
-    pdf.text(orgId,40,78,{align:'center'})
-    pdf.save(`QR_${form.serial}_${orgId}.pdf`)
+    pdf.save(`QR_${form.placa || form.serial}.pdf`)
   }
 
   const qrValue = savedId ? encodeQRPayload(orgId, savedId) : ''

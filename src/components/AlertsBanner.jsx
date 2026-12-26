@@ -7,7 +7,7 @@ import { Icon, Num, PlatePicture, StatusPlate } from './ui'
 import { formatDate } from '../utils/formatDate'
 
 export default function AlertsBanner() {
-  const { orgId } = useAuth()
+  const { orgId, orgName } = useAuth()
   const [alerts, setAlerts] = useState([])
   const [expanded, setExpanded] = useState(false)
   const [dismissed, setDismissed] = useState(false)
@@ -26,7 +26,7 @@ export default function AlertsBanner() {
       extSnap.docs.forEach(d => {
         const ext = d.data()
         alertChecks(ext, now).forEach(c => found.push({
-          serial: ext.serial,
+          name: ext.placa || ext.serial,
           zone: ext.zone,
           type: c.label,
           date: c.date,
@@ -46,8 +46,8 @@ export default function AlertsBanner() {
         if (vencidos > 0 || criticos > 0) {
           new Notification('REVIX — Alerta de vencimiento', {
             body: vencidos > 0
-              ? `${vencidos} extintor(es) VENCIDO(S) en ${orgId}`
-              : `${criticos} extintor(es) por vencer en ${orgId}`,
+              ? `${vencidos} extintor(es) VENCIDO(S) en ${orgName || 'tu organización'}`
+              : `${criticos} extintor(es) por vencer en ${orgName || 'tu organización'}`,
             icon: '/pwa-192x192.png',
             tag: 'revix-expiry'
           })
@@ -84,7 +84,7 @@ export default function AlertsBanner() {
                 : `${advertencias} EXTINTOR${advertencias>1?'ES':''} PRÓXIMOS A VENCER`
               }
             </p>
-            <p className="text-[14px] text-ink-2">{orgId} · Toca para ver detalles</p>
+            <p className="text-[14px] text-ink-2">{orgName ? `${orgName} · ` : ''}Toca para ver detalles</p>
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -99,7 +99,7 @@ export default function AlertsBanner() {
           {alerts.map((a, i) => (
             <div key={i} className="flex items-center justify-between gap-3 px-3.5 py-2.5 border-b border-rule">
               <div className="min-w-0">
-                <p className="font-cond font-bold text-[20px] leading-tight tabular-nums">{a.serial}</p>
+                <p className="font-cond font-bold text-[20px] leading-tight tabular-nums">{a.name}</p>
                 <p className="text-[14px] text-ink-2">{a.zone} · {a.type}</p>
                 <p className="text-[14px] text-ink-2">Vence: <Num>{formatDate(a.date)}</Num></p>
               </div>

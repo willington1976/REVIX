@@ -20,7 +20,7 @@ export async function runExpiryAlerts({ db, messaging, now = new Date(), log = c
     const alerts = collectAlerts(extSnap.docs.map(d => d.data()), now)
     summary.alerts += alerts.length
 
-    const message = buildMessage(org.name || orgDoc.id, alerts)
+    const message = buildMessage(org.name || 'tu organización', alerts)
     const recipients = message ? recipientsFor(orgDoc.id, users) : []
     summary.orgs.push({ orgId: orgDoc.id, name: org.name || orgDoc.id, alerts, message, recipients: recipients.map(u => u.id) })
     if (!message) continue

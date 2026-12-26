@@ -10,7 +10,7 @@ import { ROLE_CFG } from '../utils/roles'
 import { ActionButton, EmptyState, ErrorNote, Icon, PlatePicture, Sheet, SheetAction, inputCls, labelCls } from '../components/ui'
 
 export default function UserManagement() {
-  const { user, profile, orgId } = useAuth()
+  const { user, profile, orgId, orgName } = useAuth()
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
@@ -41,7 +41,7 @@ export default function UserManagement() {
     setLoading(false)
   }
 
-  const orgNameOf = (id) => orgs.find(o=>o.id===id)?.name || id
+  const orgNameOf = (id) => orgs.find(o=>o.id===id)?.name || (id===orgId && orgName) || 'Organización sin nombre'
 
   // Si la acción falla, la hoja queda abierta con el mensaje.
   const run = async (action) => {

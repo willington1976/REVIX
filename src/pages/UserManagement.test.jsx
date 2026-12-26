@@ -25,4 +25,8 @@ describe('Gestión de usuarios', () => {
     const label = [...el.querySelectorAll('p')].find(p => p.textContent.startsWith('Usuarios activos'))
     expect(label.previousElementSibling.textContent).toBe('2')
   })
+  it('el encabezado de la organización es su nombre, no el id', async () => {
+    const el = await mount(<UserManagement />)
+    expect(el.querySelector('h2').textContent).toBe('Aeropuerto El Alcaraván')
+  })
 })

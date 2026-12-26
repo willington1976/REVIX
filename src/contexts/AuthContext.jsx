@@ -61,7 +61,7 @@ export function AuthProvider({ children }) {
     return () => { alive = false }
   }, [orgId, orgVersion])
   const refreshOrg = () => setOrgVersion(v => v + 1)
-  const orgName = org?.name ?? profile?.airportName ?? orgId
+  const orgName = org?.name ?? profile?.airportName ?? ''   // nunca el id interno en pantalla
 
   const login = (e,p) => signInWithEmailAndPassword(auth,e,p)
   const logout = () => { setSupportOrgId(null); return signOut(auth) }

@@ -10,6 +10,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import { Html5Qrcode } from 'html5-qrcode'
 import { TopBar, AppFooter } from '../components/AppShell'
+import { reportTitle } from '../utils/reportMeta'
 import { decodeQRPayload } from '../utils/qrHelpers'
 import { loadOrgBranding } from '../utils/branding'
 import { useSiteSelection } from '../hooks/useSiteSelection'
@@ -287,10 +288,10 @@ export default function InspectSession() {
         // jsPDF y las fuentes del PDF se descargan solo ahora
         const { generateInspectionPDF } = await import('../utils/generatePDF')
         const pdfDoc = generateInspectionPDF(data,items,omitidos,await loadOrgBranding(org))
-        const fileName = `REVIX_Inspeccion_${orgId}_${sessionDate}.pdf`
+        const { file: fileName, title } = reportTitle(data)
         const file = new File([pdfDoc.output('blob')], fileName, { type:'application/pdf' })
         if (navigator.canShare && navigator.canShare({ files:[file] })) {
-          await navigator.share({ files:[file], title:`Inspección REVIX ${orgId} ${sessionDate}` })
+          await navigator.share({ files:[file], title })
         } else {
           pdfDoc.save(fileName)
         }

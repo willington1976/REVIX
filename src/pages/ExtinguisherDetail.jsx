@@ -140,8 +140,7 @@ export default function ExtinguisherDetail() {
     pdf.setFont('helvetica', 'bold')
     pdf.text(ext.serial, 40, 70, { align: 'center' })
     pdf.text(ext.zone, 40, 74, { align: 'center' })
-    pdf.text(orgId, 40, 78, { align: 'center' })
-    pdf.save(`QR_${ext.serial}_${orgId}.pdf`)
+    pdf.save(`QR_${ext.placa || ext.serial}.pdf`)
   }
 
   const handleDelete = async () => {
@@ -407,7 +406,6 @@ export default function ExtinguisherDetail() {
               <QRCode value={qrValue} size={200} level="H"/>
             </div>
             <p className="mt-3 text-[16px] font-bold"><span className="num">{ext.serial}</span> · {orgName}</p>
-            <p className="text-[14px] text-ink-2 mt-1">ID: <span className="num">{id.slice(0,12)}</span>...</p>
           </div>
           <div className="border-2 border-rule bg-card rounded-md px-4 py-3 text-left">
             <p className="text-[15px] text-ink-2">

@@ -2,7 +2,7 @@ import { useState, useEffect, Fragment } from 'react'
 import LoadingNote from '../components/LoadingNote'
 import { getDocs, query, orderBy } from 'firebase/firestore'
 import { reportsCol } from '../lib/paths'
-import { reportOrgId } from '../utils/reportMeta'
+import { reportTitle } from '../utils/reportMeta'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
 import { useAuth } from '../contexts/AuthContext'
@@ -55,11 +55,11 @@ export default function Reports() {
       // jsPDF y las fuentes del PDF se descargan solo ahora, al generar el informe
       const { generateInspectionPDF } = await import('../utils/generatePDF')
       const pdf = generateInspectionPDF(r, items, r.omitidos||[], await loadOrgBranding(org))
-      const fileName = `REVIX_Inspeccion_${reportOrgId(r)}_${r.date}.pdf`
+      const { file: fileName, title } = reportTitle(r)
       const blob = pdf.output('blob')
       const file = new File([blob], fileName, {type:'application/pdf'})
       if (navigator.canShare && navigator.canShare({files:[file]})) {
-        await navigator.share({files:[file], title:`Inspección REVIX ${reportOrgId(r)} ${r.date}`})
+        await navigator.share({files:[file], title})
       } else { pdf.save(fileName) }
     } catch(err) { setFailed({ id: r.id, message: 'Error: '+err.message }) } finally { setGeneratingId(null) }
   }
