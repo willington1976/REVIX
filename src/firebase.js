@@ -1,6 +1,8 @@
 import { initializeApp } from 'firebase/app'
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check'
-import { getAuth, connectAuthEmulator } from 'firebase/auth'
+import {
+  initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, connectAuthEmulator,
+} from 'firebase/auth'
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, connectFirestoreEmulator,
 } from 'firebase/firestore'
@@ -33,7 +35,11 @@ if (siteKey) {
   if (import.meta.env.DEV) self.FIREBASE_APPCHECK_DEBUG_TOKEN = import.meta.env.VITE_APPCHECK_DEBUG_TOKEN || true
   initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(siteKey), isTokenAutoRefreshEnabled: true })
 }
-export const auth = getAuth(app)
+// initializeAuth sin popupRedirectResolver (solo hay correo y contraseña): así no se carga el iframe de
+// Google y la CSP no necesita esos orígenes. Mismas persistencias que getAuth: las sesiones se conservan.
+export const auth = initializeAuth(app, {
+  persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
+})
 // Caché persistente (IndexedDB): lecturas y escrituras funcionan sin conexión y se sincronizan solas.
 export const db = initializeFirestore(app, {
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),

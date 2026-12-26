@@ -139,3 +139,23 @@ gcloud monitoring policies create --policy-from-file=revix-alerta.json
 - [ ] Comprobar que el filtro encuentra tus functions: en **Logging → Logs Explorer**, pegar el filtro sin `AND severity>=ERROR` (deben salir registros).
 
 Llega como máximo un correo por hora. Si agregas una function, añade su nombre (en minúsculas) al filtro.
+
+## 4. Probar la vista previa antes del merge
+
+La CSP (`vercel.json`) ya no está en modo reporte: el navegador **bloquea** lo que no esté en la lista. En `revix-pruebas.vercel.app`, con las herramientas del navegador abiertas (F12 → Consola, filtrar `Content Security Policy`), en computador y en un celular:
+
+- [ ] Iniciar sesión, cerrar, volver a entrar; recargar y seguir dentro. Cambiar la contraseña en Mi cuenta.
+- [ ] Inventario: lista, filtros, detalle de un extintor, crear y editar.
+- [ ] Fotos: tomar o subir una en el detalle y verla tras recargar.
+- [ ] Escáner QR: abre la cámara y lee una etiqueta real.
+- [ ] Inspección completa con foto y **PDF** al finalizar; volver a descargarlo desde Informes, en una organización **con logo** (el logo debe salir en el PDF).
+- [ ] **Etiquetas QR** (lote e individual): se descargan y se leen.
+- [ ] Usuarios: crear, desactivar y eliminar uno de prueba (Cloud Functions).
+- [ ] Aceptar las notificaciones: en la consola aparece `FCM token registered`.
+- [ ] Sin señal: la app abre y deja inspeccionar; al volver la señal se suben las fotos.
+
+La vista previa usa los **mismos datos de producción**: prueba con datos que puedas borrar (los informes no se pueden editar).
+
+Es normal ver bloqueado `vercel.live` (la barra de comentarios de Vercel en las vistas previas). Cualquier otro bloqueo: anota la línea completa de la consola antes del merge.
+
+**Si hay que corregir la CSP después:** las apps instaladas guardan `index.html` con sus cabeceras. Un cambio solo en `vercel.json` no lo renueva; hace falta que el mismo despliegue cambie algo del código.

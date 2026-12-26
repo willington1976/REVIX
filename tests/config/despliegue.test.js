@@ -12,9 +12,9 @@ describe('cabeceras de seguridad (vercel.json)', () => {
     expect(headers['X-Frame-Options']).toBe('DENY')
     expect(headers['Permissions-Policy']).toContain('camera=(self)') // escáner QR
   })
-  it('la CSP solo está en modo reporte (no puede romper Firebase)', () => {
-    expect(headers['Content-Security-Policy']).toBeUndefined()
-    expect(headers['Content-Security-Policy-Report-Only']).toContain('firebaseio.com')
+  it('la CSP se aplica, no solo se reporta (orígenes: csp.test.js)', () => {
+    expect(headers['Content-Security-Policy']).toBeTruthy()
+    expect(headers['Content-Security-Policy-Report-Only']).toBeUndefined()
   })
 })
 
