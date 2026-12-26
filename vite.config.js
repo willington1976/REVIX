@@ -15,8 +15,8 @@ export default defineConfig({
         name: 'REVIX - Inspección de Extintores',
         short_name: 'REVIX',
         description: 'Sistema de inspección y control de extintores para organizaciones y sedes',
-        theme_color: '#EEE9DD',
-        background_color: '#EEE9DD',
+        theme_color: '#16181B',
+        background_color: '#F4F5F6',
         display: 'standalone',
         orientation: 'portrait',
         icons: [
