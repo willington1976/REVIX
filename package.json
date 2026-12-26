@@ -8,7 +8,7 @@
     "build": "vite build",
     "lint": "oxlint",
     "test": "vitest run --exclude tests/rules/**",
-    "test:rules": "firebase emulators:exec --only firestore,storage,auth --project demo-revix-rules \"vitest run tests/rules --no-file-parallelism\"",
+    "test:rules": "firebase emulators:exec --only firestore,storage,auth,functions --project demo-revix-rules \"vitest run tests/rules --no-file-parallelism\"",
     "preview": "vite preview",
     "sync:functions": "node scripts/sync-functions-shared.mjs",
     "emu": "node scripts/emu.mjs",
@@ -43,6 +43,7 @@
     "fake-indexeddb": "^6.2.7",
     "firebase-admin": "^14.7.0",
     "firebase-tools": "^15.40.0",
+    "jsdom": "^29.1.1",
     "oxlint": "^1.81.0",
     "vite": "^8.3.0",
     "vitest": "^5.1.0"
