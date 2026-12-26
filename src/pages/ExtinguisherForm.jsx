@@ -81,18 +81,18 @@ export default function ExtinguisherForm() {
   const qrValue = savedId ? encodeQRPayload(orgId, savedId) : ''
 
   if (savedId) return (
-    <div className="min-h-dvh bg-paper pb-20">
+    <div className="min-h-dvh bg-page pb-20">
       <TopBar title="Extintor registrado" back/>
       <div className="px-4 py-5 flex flex-col gap-4 items-center">
-        <div className="w-full text-center bg-card border-2 border-ink rounded-md p-5">
-          <span className="inline-flex"><PlatePicture status="ok" className="size-10" /></span>
-          <p className="font-bold text-[16px] text-green mt-2">Registrado correctamente</p>
-          <p className="font-cond-x font-black text-[44px] leading-none tabular-nums mt-1 break-words">{form.serial}</p>
+        <div className="w-full text-center bg-surface border border-line rounded-xl p-5">
+          <span className="inline-flex"><PlatePicture status="ok" className="size-8" /></span>
+          <p className="font-medium text-green mt-2">Registrado correctamente</p>
+          <p className="font-cond text-[36px] leading-none mt-1 break-words">{form.serial}</p>
           <p className="text-[15px] text-ink-2 mt-1.5">{orgName}{sel.site ? ` · ${sel.site.name}` : ''} · {form.zone}</p>
         </div>
 
         {/* QR */}
-        <div className="bg-white p-4 border-2 border-ink">
+        <div className="bg-white p-4 border border-line rounded-xl">
           <QRCode value={qrValue} size={200} level="H"/>
         </div>
         <p className="text-[15px] text-ink-2 text-center">Imprime y pega este QR en el extintor físico</p>
@@ -111,7 +111,7 @@ export default function ExtinguisherForm() {
   )
 
   return (
-    <div className="min-h-dvh bg-paper pb-20">
+    <div className="min-h-dvh bg-page pb-20">
       <TopBar title="Registrar extintor" back/>
       <div className="px-4 py-5 flex flex-col gap-6">
 

@@ -179,14 +179,14 @@ export default function ExtinguisherDetail() {
   }
 
   if (loading) return (
-    <div className="min-h-dvh bg-paper flex items-center justify-center" role="status">
-      <LoadingNote className="text-[17px] text-ink-2" label="Cargando..." />
+    <div className="min-h-dvh bg-page flex items-center justify-center" role="status">
+      <LoadingNote className="text-ink-2" label="Cargando..." />
     </div>
   )
 
   if (!ext) return (
-    <div className="min-h-dvh bg-paper flex items-center justify-center">
-      <p className="text-[17px] font-bold">Extintor no encontrado</p>
+    <div className="min-h-dvh bg-page flex items-center justify-center">
+      <p className="font-medium">Extintor no encontrado</p>
     </div>
   )
 
@@ -196,13 +196,13 @@ export default function ExtinguisherDetail() {
 
   const photoSlot = ({ type, field, title, help, emptyTitle, emptyHint, alt }) => (
     <div>
-      <p className="font-cond font-bold text-[19px] mb-1">{title}</p>
+      <p className="font-title text-[17px] mb-1">{title}</p>
       <p className="text-[15px] text-ink-2 mb-3">{help}</p>
       {ext[field] ? (
         <div className="relative">
-          <img src={ext[field]} alt={alt} className="w-full rounded-md border-2 border-ink object-cover" style={{maxHeight:240}}/>
+          <img src={ext[field]} alt={alt} className="w-full rounded-xl border border-line object-cover" style={{maxHeight:240}}/>
           {!readOnly && (
-            <label className="absolute bottom-3 right-3 min-h-14 px-4 flex items-center bg-card border-2 border-ink rounded-md font-cond font-bold uppercase text-[17px] cursor-pointer">
+            <label className="absolute bottom-3 right-3 min-h-12 px-4 flex items-center bg-surface border border-border rounded-md font-medium text-[15px] cursor-pointer">
               Actualizar
               <input type="file" accept="image/*" capture="environment"
                 onChange={e => handlePhotoUpload(e,type)} disabled={readOnly} className="hidden"/>
@@ -210,13 +210,13 @@ export default function ExtinguisherDetail() {
           )}
         </div>
       ) : (
-        <label className="flex flex-col items-center justify-center gap-1 w-full min-h-36 bg-card border-2 border-dashed border-rule rounded-md cursor-pointer text-center px-4">
+        <label className="flex flex-col items-center justify-center gap-1 w-full min-h-36 bg-surface border border-dashed border-border rounded-xl cursor-pointer text-center px-4">
           {uploadingPhoto === type ? (
-            <span role="status" className="font-bold">Guardando foto...</span>
+            <span role="status" className="font-medium">Guardando foto...</span>
           ) : (
             <>
-              <Icon name="camera" size={32} />
-              <span className="font-cond font-bold uppercase tracking-wide text-[18px]">{emptyTitle}</span>
+              <Icon name="camera" size={24} className="text-ink-3" />
+              <span className="font-medium">{emptyTitle}</span>
               <span className="text-[14px] text-ink-2">{emptyHint}</span>
             </>
           )}
@@ -228,20 +228,20 @@ export default function ExtinguisherDetail() {
   )
 
   return (
-    <div className="min-h-dvh bg-paper pb-16">
+    <div className="min-h-dvh bg-page pb-16">
       <TopBar title="Detalle del extintor" back/>
 
       {/* Tarjeta del extintor */}
       <div className="px-4 pt-4 pb-3">
-        <InspectionTag serial={ext.serial} subtitle={orgName} icon={<Icon name="ext" size={30} />}>
+        <InspectionTag serial={ext.serial} subtitle={orgName} icon={<Icon name="ext" size={28} />}>
           <TagFields>
             <TagField label="Zona" left>{ext.zone}</TagField>
             <TagField label="Estado">
               {badge.plate
-                ? <StatusPlate status={badge.plate} size="md" label={badge.label} className="mt-0.5 !text-[17px]" />
-                : badge.label}
+                ? <StatusPlate status={badge.plate} size="md" label={badge.label} className="mt-0.5" />
+                : <span className="sentence inline-block">{badge.label}</span>}
             </TagField>
-            <TagField label="Ubicación" wide body>{ext.exactLocation}</TagField>
+            <TagField label="Ubicación" wide>{ext.exactLocation}</TagField>
             <TagField label="Tipo" left>{ext.type}</TagField>
             <TagField label="Capacidad">{`${ext.capacity} ${ext.capacityUnit}`}</TagField>
           </TagFields>
@@ -249,13 +249,13 @@ export default function ExtinguisherDetail() {
       </div>
 
       {/* Pestañas */}
-      <div className="flex border-b-2 border-ink px-1 mb-4" role="tablist">
+      <div className="flex border-b border-border px-1 mb-4" role="tablist">
         {TABS.map(([v,l,ic]) => (
           <button key={v} role="tab" aria-selected={tab===v} onClick={() => { setTab(v); if(v==='history') loadHistory() }}
-            className={`relative flex-1 min-h-14 flex flex-col items-center justify-center gap-0.5 text-[14px] ${tab===v ? 'font-extrabold text-ink' : 'text-ink-2'}`}>
+            className={`relative flex-1 min-h-14 flex flex-col items-center justify-center gap-0.5 text-[14px] ${tab===v ? 'font-medium text-ink' : 'text-ink-3'}`}>
             <Icon name={ic} size={20} />
             {l}
-            {tab===v && <span aria-hidden="true" className="absolute inset-x-2 -bottom-0.5 h-[5px] bg-ink" />}
+            {tab===v && <span aria-hidden="true" className="absolute inset-x-3 -bottom-px h-0.5 bg-ink" />}
           </button>
         ))}
       </div>
@@ -322,8 +322,8 @@ export default function ExtinguisherDetail() {
                 <DateField label="Última recarga" value={form.lastRecharge} onChange={e=>set('lastRecharge',e.target.value)}/>
               </div>
 
-              <div className="w-full h-0.5 bg-ink"/>
-              <p className="font-cond font-bold text-[19px]">Datos institucionales</p>
+              <div className="w-full h-px bg-border"/>
+              <p className="font-title text-[18px]">Datos institucionales</p>
 
               <Field label="# Placa de inventario">
                 <input value={form.placa||''} onChange={e=>set('placa',e.target.value)}
@@ -335,7 +335,7 @@ export default function ExtinguisherDetail() {
                 <Field label="Intervalo hidrostático (años)">
                   <input type="number" min="1" value={form.hydroIntervalYears ?? hydroIntervalYears(form)}
                     onChange={e=>set('hydroIntervalYears',e.target.value)} className={`${inputCls} num`}/>
-                  <p className="text-[14px] text-ink-2 mt-1">5 años si es de cartucho o cilindro de acero inoxidable</p>
+                  <p className="text-[14px] text-ink-2 mt-1.5">5 años si es de cartucho o cilindro de acero inoxidable</p>
                 </Field>
                 <Field label="Homolograma">
                   <select value={form.homolograma||''} onChange={e=>set('homolograma',e.target.value)} className={inputCls}>
@@ -359,7 +359,7 @@ export default function ExtinguisherDetail() {
             </>
           ) : (
             <>
-              <div className="border-t border-rule">
+              <div className="bg-surface border border-line rounded-xl px-4">
                 {[
                   ...(sites.length>1 ? [{ l:'Sede', v: sites.find(s=>s.id===ext.siteId)?.name || '—' }] : []),
                   { l:'Recarga', v: formatDate(ext.expiryDate) || '—' },
@@ -367,12 +367,12 @@ export default function ExtinguisherDetail() {
                   { l:'# Placa inventario', v: ext.placa || '—' },
                   { l:'Último test hidrostático', v: formatDate(ext.lastHydroTest) || '—' },
                   { l:'Intervalo hidrostático', v: `${hydroIntervalYears(ext)} ${plural(hydroIntervalYears(ext), 'año', 'años')}${hydroExpiryDate(ext) ? ' · vence ' + formatDate(hydroExpiryDate(ext)) : ''}` },
-                  { l:'Homolograma', v: ext.homolograma ? ext.homolograma.replace('_',' ').toUpperCase() : '—' },
+                  { l:'Homolograma', v: ext.homolograma ? ext.homolograma.replace('_',' ').replace(/^./, c => c.toUpperCase()) : '—' },
                   { l:'Registrado por', v: ext.createdBy || '—' },
                 ].map(row => (
-                  <div key={row.l} className="flex items-start justify-between gap-4 py-3 border-b border-rule">
+                  <div key={row.l} className="flex items-start justify-between gap-4 py-3 border-b border-line last:border-b-0">
                     <span className="text-[15px] text-ink-2 shrink-0">{row.l}</span>
-                    <span className="text-[17px] font-bold text-right min-w-0 break-words"><Num>{String(row.v)}</Num></span>
+                    <span className="font-medium text-right min-w-0 break-words"><Num>{String(row.v)}</Num></span>
                   </div>
                 ))}
               </div>
@@ -394,14 +394,14 @@ export default function ExtinguisherDetail() {
       {/* ── TAB: QR ── */}
       {tab === 'qr' && (
         <div className="px-4 text-center space-y-4">
-          <div className="bg-card border-2 border-ink rounded-md p-5">
-            <p className="font-cond font-bold text-[19px] mb-4">QR original, permanente</p>
-            <div className="inline-block bg-white p-3 border-2 border-ink">
+          <div className="bg-surface border border-line rounded-xl p-5">
+            <p className="font-title text-[17px] mb-4">QR original, permanente</p>
+            <div className="inline-block bg-white p-3 border border-line rounded-md">
               <QRCode value={qrValue} size={200} level="H"/>
             </div>
-            <p className="mt-3 text-[16px] font-bold"><span className="num">{ext.serial}</span> · {orgName}</p>
+            <p className="mt-3 font-medium"><span className="font-cond">{ext.serial}</span> · {orgName}</p>
           </div>
-          <div className="border-2 border-rule bg-card rounded-md px-4 py-3 text-left">
+          <div className="border border-line bg-surface rounded-xl px-4 py-3 text-left">
             <p className="text-[15px] text-ink-2">
               Este QR es idéntico al original. El ID del extintor nunca cambia, por lo que puedes reimprimir este QR cuantas veces necesites sin perder el historial de inspecciones.
             </p>
@@ -426,34 +426,34 @@ export default function ExtinguisherDetail() {
       {tab === 'history' && (
         <div className="pb-4">
           {!historyLoaded ? (
-            <LoadingNote className="px-4 py-10 text-center text-[17px] text-ink-2" label="Cargando historial..." />
+            <LoadingNote className="px-4 py-10 text-center text-ink-2" label="Cargando historial..." />
           ) : history.length === 0 ? (
             <div className="text-center py-12 px-4">
-              <p className="font-cond font-bold text-[22px]">Sin historial</p>
-              <p className="text-[16px] text-ink-2 mt-1">Este extintor aún no ha sido inspeccionado</p>
+              <p className="font-title text-[20px]">Sin historial</p>
+              <p className="text-ink-2 mt-1">Este extintor aún no ha sido inspeccionado</p>
             </div>
           ) : (
             history.map((h, i) => (
-              <div key={i} className="bg-card border-b border-rule px-4 py-3">
+              <div key={i} className="bg-surface border-b border-line px-4 py-3">
                 <div className="flex items-start justify-between gap-3 mb-2">
                   <div>
-                    <p className="num font-bold text-[20px] leading-tight">{formatDate(h.date)}</p>
+                    <p className="num font-medium leading-tight">{formatDate(h.date)}</p>
                     <p className="text-[14px] text-ink-2">{h.inspectorName}</p>
                   </div>
-                  <StatusPlate status={h.item.result==='ok' ? 'ok' : 'nov'} label={h.item.result==='ok' ? 'OK' : 'NOV'} />
+                  <StatusPlate status={h.item.result==='ok' ? 'ok' : 'nov'} label={h.item.result==='ok' ? 'OK' : undefined} />
                 </div>
                 {/* Resumen del checklist */}
                 <div className="flex gap-1.5 flex-wrap mb-2">
                   {Object.entries(h.item.checks||{}).map(([k,v]) => (
-                    <span key={k} className={`inline-flex items-center gap-1 text-[13px] font-bold px-1.5 py-0.5 rounded-xs border-2 ${v ? 'bg-green border-green text-white' : 'border-red text-red bg-card'}`}>
+                    <span key={k} className={`inline-flex items-center gap-1 text-[13px] font-medium px-1.5 py-0.5 rounded-xs border ${v ? 'bg-green-soft border-green text-green' : 'bg-red-soft border-red text-red'}`}>
                       <Icon name={v ? 'check' : 'x'} size={12} strokeWidth={3} />
                       {k.charAt(0).toUpperCase()+k.slice(1,4)}
                     </span>
                   ))}
                 </div>
                 {h.item.novedad && (
-                  <p className="flex items-start gap-1.5 text-[15px] font-bold">
-                    <PlatePicture status="nov" className="size-5 mt-0.5" />
+                  <p className="flex items-start gap-1.5 text-[15px] font-medium">
+                    <PlatePicture status="nov" className="size-4 mt-0.5" />
                     <span>{h.item.novedad}</span>
                   </p>
                 )}
@@ -467,7 +467,7 @@ export default function ExtinguisherDetail() {
       {showDeleteModal && (
         <Sheet onClose={() => { setShowDeleteModal(false); setDeleteConfirm('') }} title="Eliminar extintor">
           <div className="px-4 pb-1">
-            <p className="text-[16px] mb-1">Esta acción es <b>permanente e irreversible.</b></p>
+            <p className="mb-1">Esta acción es <b>permanente e irreversible.</b></p>
             <p className="text-[15px] text-ink-2 mb-4">Se eliminará el extintor <b className="num text-ink">{ext?.serial}</b> y todo su registro. El historial de inspecciones pasadas que lo incluyen no se verá afectado.</p>
 
             <label className={labelCls}>Escribe el serial para confirmar</label>
@@ -479,7 +479,7 @@ export default function ExtinguisherDetail() {
               <ActionButton variant="secondary" onClick={() => { setShowDeleteModal(false); setDeleteConfirm('') }}>
                 Cancelar
               </ActionButton>
-              <ActionButton variant="primary" onClick={handleDelete} disabled={deleteConfirm !== ext?.serial || deleting} className="!text-[16px]">
+              <ActionButton variant="danger" onClick={handleDelete} disabled={deleteConfirm !== ext?.serial || deleting}>
                 {deleting ? 'Eliminando...' : 'Eliminar definitivamente'}
               </ActionButton>
             </div>
