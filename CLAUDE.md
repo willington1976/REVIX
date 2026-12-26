@@ -7,6 +7,14 @@ Existe una auditoría de producción en [`AUDITORIA.md`](AUDITORIA.md) (2026-12-
 Estado actual: corregidas en el repo la inspección en curso (IndexedDB), el aviso de actualización, el borrador por usuario, los informes íntegros, los usuarios por Cloud Functions, errores visibles, estado offline honesto, rutas antiguas cerradas, dependencias, CI y cabeceras. **Siguen pendientes (consola, no código):** respaldos/PITR, monitoreo externo y desactivar el registro público de Auth.
 Las pruebas de ataque a las reglas están en `tests/rules/auditoria-ataques.test.js` (se ejecutan con `npm run test:rules`).
 
+## Seguridad (rama `seguridad`, 2026-12-26)
+Pasos de consola del usuario, en orden y con casillas: [`docs/SEGURIDAD.md`](docs/SEGURIDAD.md). Claude no los ejecuta.
+- **App Check** (`src/firebase.js`): solo si existe `VITE_RECAPTCHA_SITE_KEY`. Las callable lo exigen solo con `ENFORCE_APP_CHECK=true` en `functions/.env` (apagado).
+- **Sentry** (`src/lib/monitoring.js`): solo si existe `VITE_SENTRY_DSN`. Sin usuario, sin migas y con `scrubEvent`: no agregar datos personales. Se queda en `@sentry/react` 10.x (la 11 quita `sendDefaultPii`).
+- **CSP aplicada** (`vercel.json`): un origen o SDK nuevo se agrega allí y en `tests/config/csp.test.js`. Un cambio solo de `vercel.json` no llega a las PWA instaladas (cachean `index.html` con sus cabeceras) si no cambia también el build.
+- **Auth** usa `initializeAuth` sin `popupRedirectResolver`: si algún día hay login con Google u otro popup, hay que pasarlo y abrir la CSP (`apis.google.com`, iframe de `authDomain`).
+- `tests/rules/compilador.test.js` falla si `firestore.rules` compila con avisos.
+
 ## Convenciones de interfaz (correcciones de pruebas reales, 2026-12-26)
 - Sin `alert()` ni `confirm()` (lo vigila `src/test/no-dialogs.test.js`): error de campo con `FieldError` / `Field error=`, error de una acción con `ErrorNote` junto al botón, éxito con `toast()`.
 - Nunca mostrar ids internos (extintor ni organización): usar placa (o serial), zona y `orgName` (queda `''` mientras carga, nunca el id). Nombres de PDF con `reportTitle()`.

@@ -3,6 +3,17 @@
 El código ya está listo. Sin estos pasos la app funciona igual que antes: App Check no se activa sin su variable.
 Marca cada casilla al terminar. Proyecto de Firebase: `revix-bc8c4`.
 
+**Orden:**
+
+| Cuándo | Secciones |
+|---|---|
+| Antes del merge | 0 (dominios) → 1.1 a 1.4 (App Check) → 3.1 (Sentry) → volver a desplegar la vista previa → 4 (pruebas) |
+| Merge a `main` | Vercel despliega producción. No requiere `firebase deploy`: las reglas solo pierden funciones sin uso y functions queda igual de abierto (pueden ir en tu próximo despliegue) |
+| Después del merge | 2 (clave de API) → 3.2 (alerta de functions) |
+| Una semana o más después | 1.5 (pasar App Check a "Aplicar") |
+
+Las casillas pendientes de antes (registro público de Auth, borrar `airports/EYP`, desplegar reglas y functions) siguen en `CLAUDE.md`.
+
 ## 0. Antes de empezar: dominios
 
 Revisado en Vercel (proyecto `revix`) el 2026-12-26: tiene `revix-sei.vercel.app` y `revix-sooty.vercel.app`.
