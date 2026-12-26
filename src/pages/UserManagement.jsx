@@ -7,7 +7,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { TopBar, AppFooter } from '../components/AppShell'
 import NewUserForm from '../components/NewUserForm'
 import { ROLE_CFG } from '../utils/roles'
-import { ActionButton, EmptyState, Icon, PlatePicture, Sheet, SheetAction, inputCls, labelCls } from '../components/ui'
+import { ActionButton, EmptyState, ErrorNote, Icon, PlatePicture, Sheet, SheetAction, inputCls, labelCls } from '../components/ui'
 
 export default function UserManagement() {
   const { user, profile, orgId } = useAuth()
@@ -17,6 +17,7 @@ export default function UserManagement() {
   const [sheet, setSheet] = useState(null) // user object for bottom sheet
   const [confirmDelete, setConfirmDelete] = useState(null)
   const [orgs, setOrgs] = useState([]) // solo superadmin
+  const [actionError, setActionError] = useState('')
 
   const isSuperAdmin = profile?.role === 'superadmin'
   const isAdmin = profile?.role === 'admin' || isSuperAdmin
@@ -42,27 +43,17 @@ export default function UserManagement() {
 
   const orgNameOf = (id) => orgs.find(o=>o.id===id)?.name || id
 
-  const handleTransfer = async (userId, newOrgId) => {
-    await updateDoc(userDoc(userId), { orgId:newOrgId })
-    setSheet(null); loadUsers()
-  }
-
-  const handleChangeRole = async (userId, newRole) => {
-    await updateDoc(userDoc(userId), { role:newRole })
-    setSheet(null); loadUsers()
-  }
-
-  const handleToggleActive = async (u) => {
-    try { await setOrgUserDisabled({ uid:u.id, disabled: u.active!==false }) }
-    catch (err) { alert('Error: '+err.message) }
-    setSheet(null); loadUsers()
-  }
-
-  const handleDeleteUser = async (u) => {
-    try { await deleteOrgUser({ uid:u.id }) }   // también borra la cuenta de Auth
-    catch (err) { alert('Error: '+err.message) }
+  // Si la acción falla, la hoja queda abierta con el mensaje.
+  const run = async (action) => {
+    setActionError('')
+    try { await action() }
+    catch (err) { setActionError('Error: '+err.message); return }
     setConfirmDelete(null); setSheet(null); loadUsers()
   }
+  const handleTransfer = (userId, newOrgId) => run(() => updateDoc(userDoc(userId), { orgId:newOrgId }))
+  const handleChangeRole = (userId, newRole) => run(() => updateDoc(userDoc(userId), { role:newRole }))
+  const handleToggleActive = (u) => run(() => setOrgUserDisabled({ uid:u.id, disabled: u.active!==false }))
+  const handleDeleteUser = (u) => run(() => deleteOrgUser({ uid:u.id }))   // también borra la cuenta de Auth
 
   const grouped = users.reduce((acc,u) => {
     const k = u.orgId||'__none'
@@ -133,7 +124,7 @@ export default function UserManagement() {
                     </div>
                     {/* Acciones: solo admin y no sobre sí mismo */}
                     {isAdmin && !isMe && (
-                      <button onClick={()=>setSheet(u)} aria-label={`Acciones de ${u.name}`}
+                      <button onClick={()=>{ setActionError(''); setSheet(u) }} aria-label={`Acciones de ${u.name}`}
                         className="size-14 shrink-0 flex items-center justify-center border-2 border-ink rounded-md">
                         <Icon name="more" size={28} strokeWidth={3} />
                       </button>
@@ -153,6 +144,8 @@ export default function UserManagement() {
       {sheet && (
         <Sheet onClose={()=>setSheet(null)} title={sheet.name}
           subtitle={`${sheet.email} · ${sheet.orgId ? orgNameOf(sheet.orgId) : 'Plataforma'} · ${ROLE_CFG[sheet.role]?.label}`}>
+          <ErrorNote className="mx-4 mb-3">{actionError}</ErrorNote>
+
           {/* Cambiar rol */}
           {isSuperAdmin && (
             <div className="px-4 py-3 border-t border-rule">
@@ -203,6 +196,7 @@ export default function UserManagement() {
           <div className="px-4 pb-1">
             <p className="text-[17px] mb-1">¿Eliminar a <b>{confirmDelete.name}</b>?</p>
             <p className="text-[15px] text-ink-2 mb-4">Esta acción es permanente. Los informes generados no se ven afectados.</p>
+            <ErrorNote className="mb-3">{actionError}</ErrorNote>
             <div className="grid grid-cols-2 gap-3">
               <ActionButton variant="secondary" onClick={()=>setConfirmDelete(null)}>Cancelar</ActionButton>
               <ActionButton variant="primary" onClick={()=>handleDeleteUser(confirmDelete)}>Eliminar</ActionButton>

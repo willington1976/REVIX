@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { createOrgUser } from '../lib/userAdmin'
 import { TopBar, AppFooter } from './AppShell'
 import { ROLE_CFG } from '../utils/roles'
-import { ActionButton, inputCls, labelCls } from './ui'
+import { ActionButton, ErrorNote, FieldError, inputCls, labelCls } from './ui'
 
 // Pantalla de creación de usuario, compartida por Gestión de usuarios y Organizaciones.
 // lockedRole / lockedOrgId (opcionales) fijan el rol y la organización y los muestran bloqueados.
@@ -10,21 +10,26 @@ import { ActionButton, inputCls, labelCls } from './ui'
 export default function NewUserForm({ title = 'Nuevo usuario', isSuperAdmin, ownOrgId, orgs = [], lockedRole, lockedOrgId, onCancel, onCreated }) {
   const [creating, setCreating] = useState(false)
   const [form, setForm] = useState({ name:'', email:'', password:'', role: lockedRole || 'inspector', orgId: lockedOrgId || '' })
-  const set = (k,v) => setForm(p=>({...p,[k]:v}))
+  const [errors, setErrors] = useState({})
+  const set = (k,v) => { setForm(p=>({...p,[k]:v})); setErrors(p=>({...p,[k]:'',action:''})) }
 
   const handleCreate = async () => {
     // El admin siempre crea usuarios en SU organización y nunca superadmin.
     const targetRole = (!isSuperAdmin && form.role==='superadmin') ? 'inspector' : form.role
     const targetOrg = targetRole==='superadmin' ? null : (isSuperAdmin ? form.orgId : ownOrgId)
-    if (!form.name||!form.email||!form.password||(targetRole!=='superadmin'&&!targetOrg)) { alert('Completa todos los campos'); return }
-    if (form.password.length < 10) { alert('La contraseña debe tener mínimo 10 caracteres'); return }
+    const found = {}
+    for (const k of ['name','email','password']) if (!form[k]) found[k] = 'Campo obligatorio'
+    if (targetRole!=='superadmin' && !targetOrg) found.orgId = 'Selecciona la organización'
+    if (form.password && form.password.length < 10) found.password = 'La contraseña debe tener mínimo 10 caracteres'
+    setErrors(found)
+    if (Object.keys(found).length) return
     setCreating(true)
     try {
       // La cuenta y el perfil se crean en el servidor (Cloud Function createOrgUser)
       await createOrgUser({ name:form.name, email:form.email, password:form.password, role:targetRole, orgId:targetOrg })
       onCreated?.()
     } catch(err) {
-      alert(err.code==='functions/already-exists' ? 'Correo ya registrado' : 'Error: '+err.message)
+      setErrors(err.code==='functions/already-exists' ? { email: err.message } : { action: 'Error: '+err.message })
     } finally { setCreating(false) }
   }
 
@@ -62,7 +67,8 @@ export default function NewUserForm({ title = 'Nuevo usuario', isSuperAdmin, own
           <div key={f.key}>
             <label className={labelCls}>{f.label}</label>
             <input type={f.type} value={form[f.key]} onChange={e=>set(f.key,e.target.value)}
-              placeholder={f.placeholder} className={inputCls}/>
+              placeholder={f.placeholder} aria-invalid={!!errors[f.key]} className={inputCls}/>
+            <FieldError>{errors[f.key]}</FieldError>
           </div>
         ))}
 
@@ -73,6 +79,7 @@ export default function NewUserForm({ title = 'Nuevo usuario', isSuperAdmin, own
               <option value="">Selecciona organización</option>
               {orgs.filter(o=>lockedOrgId ? o.id===lockedOrgId : o.active!==false).map(o=><option key={o.id} value={o.id}>{o.name}</option>)}
             </select>
+            <FieldError>{errors.orgId}</FieldError>
           </div>
         )}
 
@@ -89,6 +96,8 @@ export default function NewUserForm({ title = 'Nuevo usuario', isSuperAdmin, own
             <span className="font-cond font-bold uppercase text-[13px] tracking-wide border-2 border-ink px-1.5 py-0.5">{ROLE_CFG[form.role].label}</span>
           </div>
         )}
+
+        <ErrorNote>{errors.action}</ErrorNote>
 
         <div className="grid grid-cols-2 gap-3 mt-1">
           <ActionButton variant="secondary" onClick={onCancel}>Cancelar</ActionButton>

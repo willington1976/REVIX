@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, Fragment } from 'react'
 import LoadingNote from '../components/LoadingNote'
 import { getDocs, query, orderBy } from 'firebase/firestore'
 import { reportsCol } from '../lib/paths'
@@ -8,7 +8,7 @@ import SiteSelect from '../components/SiteSelect'
 import { useAuth } from '../contexts/AuthContext'
 import { loadOrgBranding } from '../utils/branding'
 import { TopBar } from '../components/AppShell'
-import { BottomNav, EmptyState, Icon, Num, PlatePicture } from '../components/ui'
+import { BottomNav, EmptyState, ErrorNote, Icon, Num, PlatePicture } from '../components/ui'
 import { formatDate } from '../utils/formatDate'
 
 const MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
@@ -20,6 +20,7 @@ export default function Reports() {
   const [loading, setLoading] = useState(true)
   const [collapsedYears, setCollapsedYears] = useState({})
   const [generatingId, setGeneratingId] = useState(null)
+  const [failed, setFailed] = useState(null) // { id, message }
 
   useEffect(() => {
     getDocs(query(reportsCol(orgId),orderBy('createdAt','desc')))
@@ -38,6 +39,7 @@ export default function Reports() {
 
   const handleOpen = async (r) => {
     if (generatingId) return
+    setFailed(null)
     setGeneratingId(r.id)
     try {
       const items = (r.items||[]).map(item=>({
@@ -59,7 +61,7 @@ export default function Reports() {
       if (navigator.canShare && navigator.canShare({files:[file]})) {
         await navigator.share({files:[file], title:`Inspección REVIX ${reportOrgId(r)} ${r.date}`})
       } else { pdf.save(fileName) }
-    } catch(err) { alert('Error: '+err.message) } finally { setGeneratingId(null) }
+    } catch(err) { setFailed({ id: r.id, message: 'Error: '+err.message }) } finally { setGeneratingId(null) }
   }
 
   const toggleYear = (y) => setCollapsedYears(p=>({...p,[y]:!p[y]}))
@@ -136,7 +138,8 @@ export default function Reports() {
                       const hasNov = (r.totalNovedad||0)>0
                       const hasOmit = (r.totalOmitidos||0)>0
                       return (
-                        <div key={r.id} className="flex items-stretch bg-card border-b border-rule">
+                        <Fragment key={r.id}>
+                        <div className="flex items-stretch bg-card border-b border-rule">
                           <button onClick={()=>handleOpen(r)} disabled={!!generatingId} className="flex-1 min-w-0 text-left px-4 py-3 min-h-[88px]">
                             <span className="flex items-baseline gap-2 flex-wrap">
                               <span className="num font-bold text-[20px]">{formatDate(r.date)}</span>
@@ -163,6 +166,8 @@ export default function Reports() {
                               : <Icon name="download" />}
                           </button>
                         </div>
+                        {failed?.id===r.id && <ErrorNote className="mx-4 my-2">{failed.message}</ErrorNote>}
+                        </Fragment>
                       )
                     })}
                   </div>

@@ -11,7 +11,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { QRCodeCanvas as QRCode } from 'qrcode.react'
 import { encodeQRPayload } from '../utils/qrHelpers'
 import { TopBar, AppFooter } from '../components/AppShell'
-import { ActionButton, DateField, Icon, InspectionTag, Num, PlatePicture, Sheet, StatusPlate, TagField, TagFields, inputCls, labelCls } from '../components/ui'
+import { ActionButton, DateField, ErrorNote, FieldError, Icon, InspectionTag, Num, PlatePicture, Sheet, StatusPlate, TagField, TagFields, inputCls, labelCls } from '../components/ui'
 import { worstStatus, LEVEL_LABEL, hydroIntervalYears, hydroExpiryDate } from '../utils/expiry'
 import SiteSelect from '../components/SiteSelect'
 import { EXTINGUISHER_TYPES, defaultHydroYears } from '../utils/extinguisherTypes'
@@ -20,11 +20,12 @@ import { formatDate } from '../utils/formatDate'
 
 const TYPES = EXTINGUISHER_TYPES
 
-function Field({ label, children }) {
+function Field({ label, error, children }) {
   return (
     <div>
       <label className={labelCls}>{label}</label>
       {children}
+      <FieldError>{error}</FieldError>
     </div>
   )
 }
@@ -55,6 +56,7 @@ export default function ExtinguisherDetail() {
   const [deleting, setDeleting] = useState(false)
   const [history, setHistory] = useState([])
   const [historyLoaded, setHistoryLoaded] = useState(false)
+  const [errors, setErrors] = useState({})
 
   const loadHistory = async () => {
     if (historyLoaded) return
@@ -97,7 +99,8 @@ export default function ExtinguisherDetail() {
     if (readOnly) return
     // Si el usuario no tocó el tipo, se conserva exactamente el guardado.
     const finalType = fromOptionState(typeSel) || ext.type
-    if (!String(form.zone || '').trim()) { alert('Indica la zona'); return }
+    setErrors({})
+    if (!String(form.zone || '').trim()) { setErrors({ zone: 'Indica la zona', save: 'Indica la zona' }); return }
     setSaving(true)
     try {
       await commit(updateDoc(extinguisherDoc(orgId, id), {
@@ -119,7 +122,7 @@ export default function ExtinguisherDetail() {
       setExt(f => ({ ...f, ...form, type: finalType, hydroIntervalYears: Number(form.hydroIntervalYears) || defaultHydroYears(finalType) }))
       setEditing(false)
     } catch (err) {
-      alert('Error al guardar: ' + err.message)
+      setErrors({ save: 'Error al guardar: ' + err.message })
     } finally {
       setSaving(false)
     }
@@ -143,13 +146,14 @@ export default function ExtinguisherDetail() {
 
   const handleDelete = async () => {
     if (readOnly) return
-    if (deleteConfirm !== ext.serial) { alert('El serial no coincide'); return }
+    if (deleteConfirm !== ext.serial) return   // el botón ya está deshabilitado
+    setErrors({})
     setDeleting(true)
     try {
       await commit(deleteDoc(extinguisherDoc(orgId, id)), { ref: extinguisherDoc(orgId, id) })
       navigate('/extinguishers')
     } catch(err) {
-      alert('Error al eliminar: ' + err.message)
+      setErrors({ delete: 'Error al eliminar: ' + err.message })
     } finally {
       setDeleting(false)
     }
@@ -161,6 +165,7 @@ export default function ExtinguisherDetail() {
     const file = e.target.files[0]
     e.target.value = ''
     if (!file || readOnly) return
+    setErrors({})
     setUploadingPhoto(type)
     try {
       const blob = await compressImage(file)
@@ -174,7 +179,7 @@ export default function ExtinguisherDetail() {
       toast(navigator.onLine === false ? 'Foto guardada — se subirá al recuperar conexión' : 'Subiendo foto…')
       syncPhotos(user.uid).catch(() => {})
     } catch (err) {
-      alert('No se pudo guardar la foto: ' + err.message)
+      setErrors({ photo: 'No se pudo guardar la foto: ' + err.message })
     } finally {
       setUploadingPhoto(null)
     }
@@ -272,11 +277,11 @@ export default function ExtinguisherDetail() {
               </Field>
               <SiteSelect sites={sites} value={form.siteId||''} onChange={v=>set('siteId',v)}/>
               {zm.freeOnly ? (
-                <Field label="Zona">
+                <Field label="Zona" error={errors.zone}>
                   <input value={form.zone||''} onChange={e=>set('zone',e.target.value)} className={inputCls}/>
                 </Field>
               ) : (
-                <Field label="Zona">
+                <Field label="Zona" error={errors.zone}>
                   <select value={zm.choice} onChange={e=>set('zone', zoneValue(zm,{choice:e.target.value}))} className={inputCls}>
                     <option value="">Selecciona zona</option>
                     {zm.options.map(z=><option key={z} value={z}>{z}</option>)}
@@ -349,6 +354,7 @@ export default function ExtinguisherDetail() {
                 </Field>
               </div>
 
+              <ErrorNote>{errors.save}</ErrorNote>
               <div className="grid grid-cols-2 gap-3 pt-2">
                 <ActionButton variant="secondary" onClick={() => { setEditing(false); setForm(ext); setTypeSel(toOptionState(ext.type, TYPES)) }}>
                   Cancelar
@@ -383,7 +389,7 @@ export default function ExtinguisherDetail() {
                 </ActionButton>
               )}
               {!readOnly && (
-                <ActionButton variant="danger" icon="trash" onClick={() => { setShowDeleteModal(true); setDeleteConfirm('') }} className="mt-2">
+                <ActionButton variant="danger" icon="trash" onClick={() => { setShowDeleteModal(true); setDeleteConfirm(''); setErrors({}) }} className="mt-2">
                   Dar de baja o eliminar extintor
                 </ActionButton>
               )}
@@ -417,6 +423,7 @@ export default function ExtinguisherDetail() {
       {/* ── TAB: FOTOS ── */}
       {tab === 'photos' && (
         <div className="px-4 space-y-6">
+          <ErrorNote>{errors.photo}</ErrorNote>
           {photoSlot({ type: 'context', field: 'photoContext', alt: 'contexto', title: 'Foto 1 — Entorno / Contexto', help: 'Vista amplia del área. Muestra el pasillo, sala o zona donde está el extintor.', emptyTitle: 'Foto de entorno', emptyHint: 'Vista desde 3-4 metros' })}
           {photoSlot({ type: 'close', field: 'photoClose', alt: 'primer plano', title: 'Foto 2 — Identificación directa', help: 'Primer plano del extintor con el QR visible. Confirma que es el equipo correcto.', emptyTitle: 'Foto de extintor', emptyHint: 'Primer plano con QR visible' })}
         </div>
@@ -474,6 +481,7 @@ export default function ExtinguisherDetail() {
             <input value={deleteConfirm} onChange={e => setDeleteConfirm(e.target.value)} placeholder={ext?.serial}
               className={`${inputCls} num mb-4 ${deleteConfirm === ext?.serial ? '!border-red' : ''}`} />
 
+            <ErrorNote className="mb-3">{errors.delete}</ErrorNote>
             <div className="grid grid-cols-2 gap-3">
               <ActionButton variant="secondary" onClick={() => { setShowDeleteModal(false); setDeleteConfirm('') }}>
                 Cancelar

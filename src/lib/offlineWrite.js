@@ -18,7 +18,7 @@ const watchPending = (ref, cb) =>
 // ref (opcional): documento escrito; permite confirmar con hasPendingWrites. onSynced: al confirmar el servidor.
 export async function commit(writePromise, { timeoutMs = ACK_TIMEOUT_MS, isOnline = () => navigator.onLine !== false, notify = toast, ref, watch = watchPending, onSynced } = {}) {
   let queued = false, done = false, stopWatch
-  const confirm = () => {
+  const ack = () => {
     if (done) return
     done = true
     stopWatch?.()
@@ -26,7 +26,7 @@ export async function commit(writePromise, { timeoutMs = ACK_TIMEOUT_MS, isOnlin
     if (queued) notify(SYNCED_MESSAGE)
   }
   // Evita "unhandled rejection" cuando no esperamos el resultado
-  const settled = writePromise.then(() => { confirm(); return 'synced' })
+  const settled = writePromise.then(() => { ack(); return 'synced' })
   settled.catch(err => {
     console.error('La escritura fue rechazada al sincronizar:', err)
     if (!done) { done = true; stopWatch?.(); if (queued) notify('No se pudo guardar: ' + (err?.message || 'error desconocido'), { ms: 8000 }) }
@@ -34,7 +34,7 @@ export async function commit(writePromise, { timeoutMs = ACK_TIMEOUT_MS, isOnlin
   const markQueued = () => {
     queued = true
     notify(OFFLINE_MESSAGE)
-    if (ref && !done) { try { stopWatch = watch(ref, pending => { if (!pending) confirm() }) } catch { /* sin vigilante: confirma la promesa */ } }
+    if (ref && !done) { try { stopWatch = watch(ref, pending => { if (!pending) ack() }) } catch { /* sin vigilante: confirma la promesa */ } }
   }
 
   if (!isOnline()) { markQueued(); return 'queued' }

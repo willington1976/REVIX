@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { updateDoc, serverTimestamp } from 'firebase/firestore'
 import { uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage'
 import { orgDoc, brandingLogoRef } from '../lib/paths'
+import { toast } from '../lib/toast'
 import { DEFAULT_SIGNATURE_LABELS, SIGNATURE_LIMITS, validateSignatureLabels } from '../utils/signatureLabels'
-import { ActionButton, Field, inputCls } from './ui'
+import { ActionButton, ErrorNote, Field, inputCls } from './ui'
 
 const SECTORS = ['Empresa','Aeropuerto','Colegio','Hospital','Conjunto residencial','Otro']
 const MAX_LOGO_BYTES = 1024 * 1024
@@ -31,15 +32,21 @@ export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
   const [logoUrl, setLogoUrl] = useState(org.logoUrl || '')
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
-  const set = (k, v) => setForm(p => ({ ...p, [k]: v }))
+  const [errors, setErrors] = useState({})
+  const set = (k, v) => { setForm(p => ({ ...p, [k]: v })); setErrors({}) }
   const sigErrors = validateSignatureLabels({
     inspector: form.sigInspector, responsable: form.sigResponsable, supervisor: form.sigSupervisor, column: form.sigColumn,
   })
   const resetSignatures = () => setForm(p => ({ ...p, sigInspector: '', sigResponsable: '', sigSupervisor: '', sigColumn: '' }))
 
   const handleSave = async () => {
-    if (!form.name.trim() || !form.nit.trim()) { alert('Nombre y NIT son obligatorios'); return }
-    if (Object.keys(sigErrors).length) { alert('Revisa los cargos que firman: ' + Object.values(sigErrors).join(' ')); return }
+    const found = {}
+    if (!form.name.trim()) found.name = 'El nombre es obligatorio'
+    if (!form.nit.trim()) found.nit = 'El NIT es obligatorio'
+    if (Object.keys(sigErrors).length) found.save = 'Revisa los cargos que firman'
+    else if (found.name || found.nit) found.save = 'Nombre y NIT son obligatorios'
+    setErrors(found)
+    if (found.save) return
     setSaving(true)
     try {
       const data = {
@@ -55,8 +62,8 @@ export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
       }
       await updateDoc(orgDoc(org.id), data)
       onSaved?.({ ...org, ...data, logoUrl })
-      alert('Organización actualizada')
-    } catch (err) { alert('Error al guardar: ' + err.message) } finally { setSaving(false) }
+      toast('Organización actualizada')
+    } catch (err) { setErrors({ save: 'Error al guardar: ' + err.message }) } finally { setSaving(false) }
   }
 
   const handleLogo = async (e) => {
@@ -64,8 +71,9 @@ export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
     e.target.value = ''
     if (!file) return
     const ext = LOGO_TYPES[file.type]
-    if (!ext) { alert('El logo debe ser PNG o JPG'); return }
-    if (file.size > MAX_LOGO_BYTES) { alert('El logo no puede pesar más de 1 MB'); return }
+    setErrors({})
+    if (!ext) { setErrors({ logo: 'El logo debe ser PNG o JPG' }); return }
+    if (file.size > MAX_LOGO_BYTES) { setErrors({ logo: 'El logo no puede pesar más de 1 MB' }); return }
     setUploading(true)
     try {
       const r = brandingLogoRef(org.id, ext)
@@ -77,14 +85,14 @@ export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
       try { await deleteObject(brandingLogoRef(org.id, other)) } catch { /* no existía */ }
       setLogoUrl(url)
       onSaved?.({ ...org, ...form, logoUrl: url })
-    } catch (err) { alert('Error al subir el logo: ' + err.message) } finally { setUploading(false) }
+    } catch (err) { setErrors({ logo: 'Error al subir el logo: ' + err.message }) } finally { setUploading(false) }
   }
 
   return (
     <div className="flex flex-col gap-3.5">
-      <Field label="Nombre *"><input value={form.name} onChange={e=>set('name',e.target.value)} className={inputCls}/></Field>
+      <Field label="Nombre *" error={errors.name}><input value={form.name} onChange={e=>set('name',e.target.value)} className={inputCls}/></Field>
       <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5">
-        <Field label="NIT *"><input value={form.nit} onChange={e=>set('nit',e.target.value)} className={`${inputCls} num`}/></Field>
+        <Field label="NIT *" error={errors.nit}><input value={form.nit} onChange={e=>set('nit',e.target.value)} className={`${inputCls} num`}/></Field>
         <Field label="Ciudad"><input value={form.city} onChange={e=>set('city',e.target.value)} className={inputCls}/></Field>
       </div>
       {canEditStatus && (
@@ -114,6 +122,7 @@ export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
         </label>
       </div>
       <p className="text-[14px] text-ink-2">PNG o JPG, máximo 1 MB. Sin logo se usa el de REVIX.</p>
+      <ErrorNote>{errors.logo}</ErrorNote>
       <div className="grid grid-cols-1 min-[480px]:grid-cols-3 gap-3">
         <Field label="Código"><input value={form.formCode} onChange={e=>set('formCode',e.target.value)} placeholder="MSER 5.0-12-006" className={`${inputCls} num`}/></Field>
         <Field label="Versión"><input value={form.formVersion} onChange={e=>set('formVersion',e.target.value)} placeholder="04" className={`${inputCls} num`}/></Field>
@@ -134,6 +143,7 @@ export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
       ))}
       <ActionButton variant="secondary" size="md" onClick={resetSignatures}>Restablecer textos del formato</ActionButton>
 
+      <ErrorNote>{errors.save}</ErrorNote>
       <ActionButton variant="primary" size="lg" onClick={handleSave} disabled={saving}>
         {saving ? 'Guardando...' : 'Guardar organización'}
       </ActionButton>

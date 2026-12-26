@@ -7,7 +7,7 @@ import { TopBar, AppFooter } from '../components/AppShell'
 import NewUserForm from '../components/NewUserForm'
 import OrgEditor from '../components/OrgEditor'
 import SitesManager from '../components/SitesManager'
-import { ActionButton, EmptyState, Field, Icon, Num, PlatePicture, inputCls } from '../components/ui'
+import { ActionButton, EmptyState, ErrorNote, Field, Icon, Num, PlatePicture, inputCls } from '../components/ui'
 
 const SECTORS = ['Empresa','Aeropuerto','Colegio','Hospital','Conjunto residencial','Otro']
 
@@ -22,7 +22,8 @@ export default function Organizations() {
   const [openId, setOpenId] = useState(null)
   const [adminFor, setAdminFor] = useState(null) // organización a la que se crea el administrador
   const [justCreated, setJustCreated] = useState(null) // organización recién creada
-  const set = (k, v) => setForm(p => ({ ...p, [k]: v }))
+  const [errors, setErrors] = useState({})
+  const set = (k, v) => { setForm(p => ({ ...p, [k]: v })); setErrors({}) }
 
   const load = async () => {
     try {
@@ -35,9 +36,10 @@ export default function Organizations() {
   const toggleOrg = (orgId) => setOpenId(openId === orgId ? null : orgId)
 
   const handleCreate = async () => {
-    if (!form.name.trim() || !form.nit.trim() || !form.siteName.trim()) {
-      alert('Nombre, NIT y nombre de la primera sede son obligatorios'); return
-    }
+    const found = {}
+    for (const k of ['name', 'nit', 'siteName']) if (!form[k].trim()) found[k] = 'Campo obligatorio'
+    setErrors(found)
+    if (Object.keys(found).length) return
     setSaving(true)
     try {
       const ref = doc(orgsCol())              // id automático
@@ -53,7 +55,7 @@ export default function Organizations() {
       setJustCreated({ id: ref.id, name: form.name.trim() })
       setForm(EMPTY); setShowForm(false)
       await load()
-    } catch (err) { alert('Error al crear la organización: ' + err.message) } finally { setSaving(false) }
+    } catch (err) { setErrors({ action: 'Error al crear la organización: ' + err.message }) } finally { setSaving(false) }
   }
 
   if (adminFor) return (
@@ -77,9 +79,9 @@ export default function Organizations() {
         {showForm && (
           <section className="bg-card border-2 border-ink rounded-md p-4 flex flex-col gap-3.5">
             <h2 className={h2}>Nueva organización</h2>
-            <Field label="Nombre *"><input value={form.name} onChange={e=>set('name',e.target.value)} className={inputCls}/></Field>
+            <Field label="Nombre *" error={errors.name}><input value={form.name} onChange={e=>set('name',e.target.value)} className={inputCls}/></Field>
             <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5">
-              <Field label="NIT *"><input value={form.nit} onChange={e=>set('nit',e.target.value)} placeholder="900.123.456-7" className={`${inputCls} num`}/></Field>
+              <Field label="NIT *" error={errors.nit}><input value={form.nit} onChange={e=>set('nit',e.target.value)} placeholder="900.123.456-7" className={`${inputCls} num`}/></Field>
               <Field label="Ciudad"><input value={form.city} onChange={e=>set('city',e.target.value)} className={inputCls}/></Field>
             </div>
             <Field label="Sector">
@@ -88,8 +90,9 @@ export default function Organizations() {
               </select>
             </Field>
             <h3 className="font-cond font-bold text-[19px] leading-tight pt-2">Primera sede</h3>
-            <Field label="Nombre de la sede *"><input value={form.siteName} onChange={e=>set('siteName',e.target.value)} placeholder="Sede principal" className={inputCls}/></Field>
+            <Field label="Nombre de la sede *" error={errors.siteName}><input value={form.siteName} onChange={e=>set('siteName',e.target.value)} placeholder="Sede principal" className={inputCls}/></Field>
             <Field label="Dirección"><input value={form.siteAddress} onChange={e=>set('siteAddress',e.target.value)} className={inputCls}/></Field>
+            <ErrorNote>{errors.action}</ErrorNote>
             <ActionButton variant="primary" size="lg" onClick={handleCreate} disabled={saving}>
               {saving ? 'Creando...' : 'Crear organización'}
             </ActionButton>

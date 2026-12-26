@@ -11,7 +11,7 @@ import { EXTINGUISHER_TYPES, defaultHydroYears } from '../utils/extinguisherType
 import { fromOptionState, zoneModel, zoneValue } from '../utils/otherOption'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
-import { ActionButton, DateField, Field, PlatePicture, Section, inputCls } from '../components/ui'
+import { ActionButton, DateField, ErrorNote, Field, FieldError, PlatePicture, Section, inputCls } from '../components/ui'
 
 const TYPES = EXTINGUISHER_TYPES
 
@@ -28,14 +28,22 @@ export default function ExtinguisherForm() {
     capacity:'', capacityUnit:'kg', expiryDate:'', lastRecharge:'',
     lastHydroTest:'', hydroIntervalYears:'', homolograma:''
   })
-  const set = (k,v) => setForm(p=>({...p,[k]:v}))
+  const [errors, setErrors] = useState({})
+  const set = (k,v) => { setForm(p=>({...p,[k]:v})); setErrors({}) }
   const zm = zoneModel(sel.site?.zones, form.zone) // zonas de la sede elegida
 
   const handleSave = async () => {
     const finalType = fromOptionState({choice:form.type, custom:customType})
     const finalZone = form.zone.trim()
-    if (!form.serial||!finalZone||!finalType||!form.capacity) { alert('Completa los campos obligatorios'); return }
-    if (sel.sites.length>0 && !sel.siteId) { alert('Selecciona la sede'); return }
+    const found = {}
+    if (!form.serial) found.serial = 'Campo obligatorio'
+    if (!finalZone) found.zone = 'Campo obligatorio'
+    if (!finalType) found.type = 'Campo obligatorio'
+    if (!form.capacity) found.capacity = 'Campo obligatorio'
+    if (sel.sites.length>0 && !sel.siteId) found.site = 'Selecciona la sede'
+    if (Object.keys(found).length) found.save = 'Completa los campos obligatorios'
+    setErrors(found)
+    if (found.save) return
     setSaving(true)
     try {
       // Check for duplicate serial
@@ -44,7 +52,8 @@ export default function ExtinguisherForm() {
         where('serial','==',form.serial.trim())
       ))
       if (!dupSnap.empty) {
-        alert(`Ya existe un extintor con serial "${form.serial}" en el inventario.`)
+        const msg = `Ya existe un extintor con serial "${form.serial}" en el inventario.`
+        setErrors({ serial: msg, save: msg })
         setSaving(false); return
       }
       const ref = doc(extinguishersCol(orgId)) // id local: el QR se puede generar sin conexión
@@ -58,7 +67,7 @@ export default function ExtinguisherForm() {
         createdAt:serverTimestamp(), createdBy:profile.name||'admin', active:true,
       }), { ref })
       setSavedId(ref.id)
-    } catch(err) { alert('Error: '+err.message) } finally { setSaving(false) }
+    } catch(err) { setErrors({ save: 'Error: '+err.message }) } finally { setSaving(false) }
   }
 
   const downloadQR = async () => {
@@ -114,27 +123,27 @@ export default function ExtinguisherForm() {
         {/* Sección: Identificación */}
         <Section title="Identificación">
           <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5">
-            <Field label="Serial *">
+            <Field label="Serial *" error={errors.serial}>
               <input value={form.serial} onChange={e=>set('serial',e.target.value)} placeholder="EXT-001" className={`${inputCls} num`}/>
             </Field>
             <Field label="# Placa inventario">
               <input value={form.placa} onChange={e=>set('placa',e.target.value)} placeholder="PLACA-001" className={`${inputCls} num`}/>
             </Field>
           </div>
-          <Field label="Tipo *">
+          <Field label="Tipo *" error={form.type==='Otro' ? '' : errors.type}>
             <select value={form.type} onChange={e=>setForm(p=>({...p,type:e.target.value,hydroIntervalYears:defaultHydroYears(e.target.value)}))} className={inputCls}>
               <option value="">Selecciona tipo</option>
               {TYPES.map(t=><option key={t} value={t}>{t}</option>)}
             </select>
           </Field>
           {form.type==='Otro' && (
-            <Field label="Especifica el tipo">
+            <Field label="Especifica el tipo" error={errors.type}>
               <input value={customType} onChange={e=>setCustomType(e.target.value)}
                 placeholder="Ej: Halón 1301, Agua nebulizada..." className={inputCls}/>
             </Field>
           )}
           <div className="grid grid-cols-[1fr_7rem] gap-3.5">
-            <Field label="Capacidad *">
+            <Field label="Capacidad *" error={errors.capacity}>
               <input type="number" value={form.capacity} onChange={e=>set('capacity',e.target.value)} placeholder="5" className={`${inputCls} num`}/>
             </Field>
             <Field label="Unidad">
@@ -150,14 +159,15 @@ export default function ExtinguisherForm() {
         {/* Sección: Ubicación */}
         <Section title="Ubicación">
           <SiteSelect sites={sel.sites} value={sel.siteId} onChange={sel.setSiteId} label="Sede *"/>
+          <FieldError>{errors.site}</FieldError>
           {zm.freeOnly ? (
-            <Field label="Zona *">
+            <Field label="Zona *" error={errors.zone}>
               <input value={form.zone} onChange={e=>set('zone',e.target.value)}
                 placeholder="Ej: Bodega norte, Sala técnica..." className={inputCls}/>
             </Field>
           ) : (
             <>
-              <Field label="Zona *">
+              <Field label="Zona *" error={errors.zone}>
                 <select value={zm.choice} onChange={e=>set('zone', zoneValue(zm,{choice:e.target.value}))} className={inputCls}>
                   <option value="">Selecciona zona</option>
                   {zm.options.map(z=><option key={z} value={z}>{z}</option>)}
@@ -200,6 +210,7 @@ export default function ExtinguisherForm() {
           </div>
         </Section>
 
+        <ErrorNote>{errors.save}</ErrorNote>
         <ActionButton variant="primary" size="lg" icon="check" onClick={handleSave} disabled={saving}>
           {saving ? 'Guardando...' : 'Guardar y generar QR'}
         </ActionButton>

@@ -3,7 +3,7 @@ import { getDocs, addDoc, updateDoc } from 'firebase/firestore'
 import { sitesCol, siteDoc } from '../lib/paths'
 import { ZONES } from '../utils/extinguisherTypes'
 import { OTHER } from '../utils/otherOption'
-import { ActionButton, Icon, Num, PlatePicture, inputCls, labelCls } from './ui'
+import { ActionButton, ErrorNote, FieldError, Icon, Num, PlatePicture, inputCls, labelCls } from './ui'
 
 const SUGGESTED_ZONES = ZONES.filter(z => z !== OTHER)
 
@@ -15,35 +15,39 @@ function SiteCard({ orgId, site, activeCount, onChanged }) {
   const [zones, setZones] = useState(site.zones || [])
   const [newZone, setNewZone] = useState('')
   const [saving, setSaving] = useState(false)
+  const [errors, setErrors] = useState({})
   const isActive = site.active !== false
 
   const addZone = () => {
     const z = newZone.trim()
+    setErrors({})
     if (!z) return
-    if (zones.some(x => x.toLowerCase() === z.toLowerCase())) { alert('Esa zona ya existe'); return }
+    if (zones.some(x => x.toLowerCase() === z.toLowerCase())) { setErrors({ newZone: 'Esa zona ya existe' }); return }
     setZones(p => [...p, z]); setNewZone('')
   }
   const renameZone = (i, v) => setZones(p => p.map((z, j) => (j === i ? v : z)))
   const removeZone = (i) => setZones(p => p.filter((_, j) => j !== i))
 
   const save = async () => {
-    if (!name.trim()) { alert('La sede necesita un nombre'); return }
+    setErrors({})
+    if (!name.trim()) { setErrors({ name: 'La sede necesita un nombre' }); return }
     const clean = zones.map(z => z.trim()).filter(Boolean)
-    if (new Set(clean.map(z => z.toLowerCase())).size !== clean.length) { alert('Hay zonas repetidas'); return }
+    if (new Set(clean.map(z => z.toLowerCase())).size !== clean.length) { setErrors({ zones: 'Hay zonas repetidas' }); return }
     setSaving(true)
     try {
       await updateDoc(siteDoc(orgId, site.id), { name: name.trim(), address: address.trim(), zones: clean })
       setZones(clean)
       await onChanged()
-    } catch (err) { alert('Error al guardar la sede: ' + err.message) } finally { setSaving(false) }
+    } catch (err) { setErrors({ action: 'Error al guardar la sede: ' + err.message }) } finally { setSaving(false) }
   }
 
   const toggleActive = async () => {
-    if (isActive && activeCount <= 1) { alert('La organización necesita al menos una sede activa'); return }
+    setErrors({})
+    if (isActive && activeCount <= 1) { setErrors({ action: 'La organización necesita al menos una sede activa' }); return }
     try {
       await updateDoc(siteDoc(orgId, site.id), { active: !isActive })
       await onChanged()
-    } catch (err) { alert('Error: ' + err.message) }
+    } catch (err) { setErrors({ action: 'Error: ' + err.message }) }
   }
 
   return (
@@ -64,7 +68,7 @@ function SiteCard({ orgId, site, activeCount, onChanged }) {
       {open && (
         <div className="px-3.5 pb-3.5 pt-1 flex flex-col gap-3.5 border-t border-rule">
           <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
-            <div><label className={labelCls}>Nombre</label><input value={name} onChange={e=>setName(e.target.value)} className={inputCls}/></div>
+            <div><label className={labelCls}>Nombre</label><input value={name} onChange={e=>setName(e.target.value)} className={inputCls}/><FieldError>{errors.name}</FieldError></div>
             <div><label className={labelCls}>Dirección</label><input value={address} onChange={e=>setAddress(e.target.value)} className={inputCls}/></div>
           </div>
 
@@ -94,6 +98,7 @@ function SiteCard({ orgId, site, activeCount, onChanged }) {
                 </button>
               </div>
             </div>
+            <FieldError>{errors.newZone || errors.zones}</FieldError>
             {zones.length === 0 && (
               <ActionButton variant="secondary" onClick={()=>setZones(SUGGESTED_ZONES)} className="mt-2.5 !text-[17px]">
                 Cargar zonas sugeridas
@@ -104,6 +109,7 @@ function SiteCard({ orgId, site, activeCount, onChanged }) {
             </p>
           </div>
 
+          <ErrorNote>{errors.action}</ErrorNote>
           <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
             <ActionButton variant="secondary" onClick={toggleActive} className="!text-[17px]">{isActive ? 'Desactivar sede' : 'Activar sede'}</ActionButton>
             <ActionButton variant="primary" onClick={save} disabled={saving} className="!text-[17px]">
@@ -120,6 +126,8 @@ function SiteCard({ orgId, site, activeCount, onChanged }) {
 export default function SitesManager({ orgId, onChanged }) {
   const [sites, setSites] = useState(null)
   const [newSite, setNewSite] = useState({ name: '', address: '' })
+  const [nameError, setNameError] = useState('')
+  const [createError, setCreateError] = useState('')
 
   const load = async () => {
     const snap = await getDocs(sitesCol(orgId))
@@ -130,12 +138,13 @@ export default function SitesManager({ orgId, onChanged }) {
   const changed = async () => { await load(); onChanged?.() }
 
   const create = async () => {
-    if (!newSite.name.trim()) { alert('Escribe el nombre de la sede'); return }
+    setNameError(''); setCreateError('')
+    if (!newSite.name.trim()) { setNameError('Escribe el nombre de la sede'); return }
     try {
       await addDoc(sitesCol(orgId), { name: newSite.name.trim(), address: newSite.address.trim(), active: true, zones: [] })
       setNewSite({ name: '', address: '' })
       await changed()
-    } catch (err) { alert('Error al crear la sede: ' + err.message) }
+    } catch (err) { setCreateError('Error al crear la sede: ' + err.message) }
   }
 
   if (!sites) return <p className="text-[16px] text-ink-2" role="status">Cargando sedes...</p>
@@ -153,6 +162,8 @@ export default function SitesManager({ orgId, onChanged }) {
           <Icon name="plus" />
         </button>
       </div>
+      <FieldError>{nameError}</FieldError>
+      <ErrorNote>{createError}</ErrorNote>
     </div>
   )
 }

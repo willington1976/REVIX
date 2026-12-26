@@ -14,7 +14,7 @@ import { decodeQRPayload } from '../utils/qrHelpers'
 import { loadOrgBranding } from '../utils/branding'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
-import { ActionButton, DateField, GaugeIllustration, HoseIllustration, Icon, Logo, Num, PlatePicture, ProgressBoxes, Sheet, StatusPlate, labelCls, textareaCls } from '../components/ui'
+import { ActionButton, DateField, ErrorNote, FieldError, GaugeIllustration, HoseIllustration, Icon, Logo, Num, PlatePicture, ProgressBoxes, Sheet, StatusPlate, labelCls, textareaCls } from '../components/ui'
 import { formatDate } from '../utils/formatDate'
 
 const CHECKS = [
@@ -71,6 +71,8 @@ export default function InspectSession() {
   const [editandoLast, setEditandoLast] = useState(false)
   const [draftExists, setDraftExists] = useState(false)
   const [savingDraft, setSavingDraft] = useState(false)
+  const [actionError, setActionError] = useState('')
+  const [novedadError, setNovedadError] = useState('')
   const [showDraftModal, setShowDraftModal] = useState(false)
   // Inspección en curso guardada en el dispositivo: null = aún no se revisó · false = no hay · objeto = hay
   const [localDraft, setLocalDraft] = useState(null)
@@ -162,8 +164,9 @@ export default function InspectSession() {
   }, [phase])
 
   const handleSaveCheck = () => {
-    if (!allChecked) { alert('Completa los 9 ítems del checklist'); return }
-    if (hasNovedad && !novedad.trim()) { alert('Describe la novedad encontrada'); return }
+    if (!allChecked) return   // el botón ya está deshabilitado y el pie dice cuántos faltan
+    if (hasNovedad && !novedad.trim()) { setNovedadError('Describe la novedad encontrada'); return }
+    setNovedadError(''); setActionError('')
     setInspected(prev => [...prev, {
       extinguisherId:currentExt.id, serial:currentExt.serial, placa:currentExt.placa||'',
       zone:currentExt.zone, exactLocation:currentExt.exactLocation, type:currentExt.type,
@@ -203,6 +206,7 @@ export default function InspectSession() {
 
   const handleSaveDraft = async () => {
     if (inspected.length === 0) return
+    setActionError('')
     setSavingDraft(true)
     try {
       const out = await commit(setDoc(draftDoc(orgId, user.uid), {
@@ -214,13 +218,14 @@ export default function InspectSession() {
         savedAt: serverTimestamp(),
       }), { ref: draftDoc(orgId, user.uid), onSynced: () => clearInspection(orgId, user.uid).catch(console.error) })
       setDraftExists(true)
-      alert(`Sesión ${out==='queued'?'pendiente de sincronizar':'guardada'}. Llevas ${inspected.length} extintor${inspected.length!==1?'es':''} inspeccionado${inspected.length!==1?'s':''}. Puedes retomar mañana.`)
+      toast(`Sesión ${out==='queued'?'pendiente de sincronizar':'guardada'}. Llevas ${inspected.length} extintor${inspected.length!==1?'es':''} inspeccionado${inspected.length!==1?'s':''}. Puedes retomar mañana.`, { ms:8000 })
       navigate('/')
-    } catch(err) { alert('Error al guardar: '+err.message) }
+    } catch(err) { setActionError('Error al guardar: '+err.message) }
     finally { setSavingDraft(false) }
   }
 
   const handleResumeDraft = async () => {
+    setActionError('')
     try {
       const snap = await getDoc(draftDoc(orgId, user.uid))
       if (!snap.exists()) return
@@ -229,7 +234,7 @@ export default function InspectSession() {
       setInspected(draft.inspected || [])
       setDraftExists(false)
       setShowDraftModal(false)
-    } catch(err) { alert('Error al retomar: '+err.message) }
+    } catch(err) { setActionError('Error al retomar: '+err.message) }
   }
 
   const handleDiscardDraft = async () => {
@@ -240,6 +245,7 @@ export default function InspectSession() {
 
   const handleFinish = async () => {
     if (!inspected.length) return
+    setActionError('')
     setSaving(true)
     try {
       // Id del informe local: sirve para rutas de fotos deterministas y funciona sin conexión.
@@ -294,7 +300,7 @@ export default function InspectSession() {
       // 4) Borrador, si existía (la copia local se borra al confirmar el servidor el informe)
       try { await commit(deleteDoc(draftDoc(orgId, user.uid)), { ref: draftDoc(orgId, user.uid) }) } catch { /* el borrador sobrante no es crítico */ }
       navigate('/reports')
-    } catch(err) { alert('Error: '+err.message) } finally { setSaving(false); setGenPdf(false) }
+    } catch(err) { setActionError('Error: '+err.message) } finally { setSaving(false); setGenPdf(false) }
   }
 
   const itemResults = CHECKS.map(c => checks[c.key]===true ? 'ok' : checks[c.key]===false ? 'no' : null)
@@ -361,6 +367,7 @@ export default function InspectSession() {
       {showDraftModal && (
         <Sheet onClose={()=>setShowDraftModal(false)} title="Sesión guardada encontrada">
           <p className="px-4 pb-4 text-[16px]">Tienes una inspección en progreso. ¿Deseas retomar donde la dejaste?</p>
+          <ErrorNote className="mx-4 mb-3">{actionError}</ErrorNote>
           <div className="grid grid-cols-2 gap-3 px-4">
             <ActionButton variant="secondary" onClick={handleDiscardDraft} className="!text-[16px]">
               Descartar y empezar de nuevo
@@ -453,6 +460,7 @@ export default function InspectSession() {
           </div>
         </div>
 
+        <ErrorNote>{actionError}</ErrorNote>
         {inspected.length > 0 && (
           <ActionButton variant="secondary" icon="history" onClick={handleSaveDraft} disabled={savingDraft} className="!text-[17px]">
             {savingDraft ? 'Guardando...' : `Pausar y guardar (${inspected.length} listos)`}
@@ -597,9 +605,10 @@ export default function InspectSession() {
             <label className={labelCls} htmlFor="obs-novedad">
               Observaciones {hasNovedad?<span className="text-red">· requerida</span>:'· opcional'}
             </label>
-            <textarea id="obs-novedad" value={novedad} onChange={e=>setNovedad(e.target.value)} rows={3}
+            <textarea id="obs-novedad" value={novedad} onChange={e=>{setNovedad(e.target.value); setNovedadError('')}} rows={3}
               placeholder="Describe la novedad encontrada..."
               className={`${textareaCls} ${hasNovedad&&!novedad ? '!border-red' : ''}`}/>
+            <FieldError>{novedadError}</FieldError>
           </div>
 
           <div className="bg-card border-2 border-ink rounded-md p-4">
@@ -679,6 +688,7 @@ export default function InspectSession() {
         </div>
       </div>
       <div className="fixed bottom-0 inset-x-0 z-20 bg-paper border-t-2 border-ink px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <ErrorNote className="mb-2">{actionError}</ErrorNote>
         <ActionButton variant="primary" size="lg" icon="download" onClick={handleFinish} disabled={saving}>
           {genPdf ? 'Generando PDF…' : saving ? 'Guardando...' : 'Finalizar y generar PDF'}
         </ActionButton>

@@ -18,7 +18,6 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 let el, root
 beforeEach(() => {
   vi.clearAllMocks()
-  window.alert = vi.fn()
   el = document.body.appendChild(document.createElement('div'))
   root = createRoot(el)
 })
@@ -43,9 +42,16 @@ describe('NewUserForm', () => {
     expect(callable).toHaveBeenCalledWith({ name: 'Pedro García', email: 'pedro@empresa.com', password: '1234567890', role: 'inspector', orgId: 'orgA' })
     expect(createUserWithEmailAndPassword).not.toHaveBeenCalled()
   })
+  it('si el servidor falla, muestra el mensaje y el botón vuelve a su estado normal', async () => {
+    callable.mockRejectedValueOnce(Object.assign(new Error('Ese correo ya pertenece a un usuario de REVIX'), { code: 'functions/already-exists' }))
+    await submit('1234567890')
+    expect(el.querySelector('[role="alert"]').textContent).toBe('Ese correo ya pertenece a un usuario de REVIX')
+    const button = [...el.querySelectorAll('button')].find(b => b.textContent === 'Crear usuario')
+    expect(button.disabled).toBe(false)
+  })
   it('con 9 caracteres avisa y no llama a nada', async () => {
     await submit('123456789')
-    expect(window.alert).toHaveBeenCalledWith('La contraseña debe tener mínimo 10 caracteres')
+    expect(el.querySelector('[role="alert"]').textContent).toBe('La contraseña debe tener mínimo 10 caracteres')
     expect(callable).not.toHaveBeenCalled()
     expect(createUserWithEmailAndPassword).not.toHaveBeenCalled()
   })
