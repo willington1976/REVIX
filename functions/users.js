@@ -47,22 +47,34 @@ export async function createUserCore({ db, auth, caller, data }) {
     if (!org.exists) throw new HttpsError('not-found', 'La organización no existe')
   }
 
-  let rec
+  const { uid, reused } = await createOrReuseAccount({ db, auth, email, password, name })
   try {
-    rec = await auth.createUser({ email, password, displayName: name })
-  } catch (err) {
-    if (err.code === 'auth/email-already-exists') throw new HttpsError('already-exists', 'Correo ya registrado')
-    throw new HttpsError('invalid-argument', 'No se pudo crear la cuenta: ' + err.message)
-  }
-  try {
-    await db.collection('users').doc(rec.uid).set({
+    // create() falla si el perfil ya existe: nunca se sobrescribe el de otro
+    await db.collection('users').doc(uid).create({
       name, email, role, ...(orgId ? { orgId } : {}), active: true, createdAt: new Date().toISOString(),
     })
   } catch (err) {
-    await auth.deleteUser(rec.uid).catch(() => {}) // sin perfil no debe quedar una cuenta huérfana
+    if (!reused) await auth.deleteUser(uid).catch(() => {}) // sin perfil no debe quedar una cuenta huérfana
     throw err
   }
-  return { uid: rec.uid }
+  return { uid }
+}
+
+// Crea la cuenta de Auth; si el correo ya existe sin perfil (huérfana), la reutiliza.
+async function createOrReuseAccount({ db, auth, email, password, name }) {
+  try {
+    const rec = await auth.createUser({ email, password, displayName: name })
+    return { uid: rec.uid, reused: false }
+  } catch (err) {
+    if (err.code !== 'auth/email-already-exists') throw new HttpsError('invalid-argument', 'No se pudo crear la cuenta: ' + err.message)
+  }
+  const { uid } = await auth.getUserByEmail(email)
+  if ((await db.collection('users').doc(uid).get()).exists) {
+    throw new HttpsError('already-exists', 'Ese correo ya pertenece a un usuario de REVIX')
+  }
+  await auth.updateUser(uid, { password, displayName: name, disabled: false })
+  await auth.revokeRefreshTokens(uid) // quien tuviera la sesión abierta de la cuenta vieja la pierde
+  return { uid, reused: true }
 }
 
 // Comprueba que quien llama puede actuar sobre el usuario `uid` (desactivar o eliminar).

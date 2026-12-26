@@ -56,10 +56,33 @@ describe('createOrgUser', () => {
     await call(createUserCore, U.sa, newUser({ role: 'superadmin', orgId: undefined }))
     await call(createUserCore, U.sa, newUser({ role: 'admin', orgId: 'orgB' }))
   })
-  it('correo repetido -> already-exists', async () => {
+  it('correo con perfil -> already-exists y no se toca la cuenta', async () => {
     const d = newUser()
-    await call(createUserCore, U.adminA, d)
-    await rejects(call(createUserCore, U.adminA, { ...d }), 'already-exists')
+    const { uid } = await call(createUserCore, U.adminA, d)
+    const before = (await auth.getUser(uid)).passwordHash
+    await expect(call(createUserCore, U.adminA, { ...d, password: 'otra-clave-123' })).rejects.toMatchObject({
+      code: 'already-exists', message: 'Ese correo ya pertenece a un usuario de REVIX',
+    })
+    expect((await auth.getUser(uid)).passwordHash).toBe(before)
+  })
+  it('correo huérfano (en Auth, sin perfil) -> reutiliza la cuenta, la activa y crea el perfil', async () => {
+    const d = newUser()
+    const old = await auth.createUser({ email: d.email, password: 'clave-vieja-123', disabled: true })
+    const { uid } = await call(createUserCore, U.adminA, d)
+    expect(uid).toBe(old.uid)
+    const rec = await auth.getUser(uid)
+    expect(rec).toMatchObject({ disabled: false, displayName: d.name })
+    const login = await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: d.email, password: d.password }),
+    })
+    expect(login.status).toBe(200)
+    expect((await db.collection('users').doc(uid).get()).data()).toMatchObject({ orgId: 'orgA', role: 'inspector', active: true })
+  })
+  it('el huérfano no salta los permisos: el admin de A no lo reclama para B', async () => {
+    const d = newUser({ orgId: 'orgB' })
+    await auth.createUser({ email: d.email, password: 'clave-vieja-123', disabled: true })
+    await rejects(call(createUserCore, U.adminA, d), 'permission-denied')
+    expect((await auth.getUserByEmail(d.email)).disabled).toBe(true)
   })
   it('un admin de una empresa inactiva no crea usuarios', async () => {
     await rejects(call(createUserCore, U.adminOff, newUser({ orgId: 'orgOff' })), 'permission-denied')
