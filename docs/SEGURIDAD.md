@@ -89,3 +89,53 @@ Hazlo **después** de la sección 0 (dominios), y anota las restricciones actual
 - [ ] Guardar, esperar 5 minutos y probar en producción: iniciar sesión, ver el inventario, subir una foto, aceptar las notificaciones.
 
 Si algo responde `403` con `API_KEY_SERVICE_BLOCKED` o `API_KEY_HTTP_REFERRER_BLOCKED`, el mensaje dice qué API o dominio falta. La [tabla oficial](https://firebase.google.com/docs/projects/api-keys) lista además *Firebase Management API* y *Cloud Logging API* para todos los productos; el SDK que usa la app no las llama, agrégalas solo si aparece ese error.
+
+## 3. Monitoreo de errores
+
+### 3.1 Sentry (frontend)
+
+El código no envía correos, nombres ni fotos: no identifica al usuario, no guarda migas de navegación, borra correos, imágenes y tokens de las URLs, y muestrea el 5 % de las trazas.
+
+- [ ] Crear cuenta gratis en [sentry.io/signup](https://sentry.io/signup/) (plan **Developer**). Elegir la región de datos **US** o **EU**: no se puede cambiar después.
+- [ ] **Create Project** → plataforma **React** → nombre `revix-web`. No sigas el asistente de instalación: ya está hecho.
+- [ ] Copiar el **DSN** (Settings → Projects → revix-web → Client Keys).
+- [ ] Vercel → `revix` → **Settings → Environment Variables**: `VITE_SENTRY_DSN` en **Production** y **Preview**, y volver a desplegar.
+- [ ] En Sentry, Settings → Security & Privacy: activar **Prevent Storing of IP Addresses** y **Data Scrubber**.
+- [ ] En Settings → Projects → revix-web → **Client Keys → Allowed Domains**: `revix-sei.vercel.app`, `revix-pruebas.vercel.app`.
+- [ ] Alertas → confirmar que existe la regla de correo para errores nuevos.
+
+Las pilas de error se verán minificadas (no se suben *source maps*).
+
+### 3.2 Alerta de errores en Cloud Functions
+
+Abrir [Cloud Shell](https://shell.cloud.google.com/?project=revix-bc8c4), cambiar `TU_CORREO` y pegar todo el bloque:
+
+```bash
+CORREO="TU_CORREO"
+gcloud config set project revix-bc8c4
+CANAL=$(gcloud beta monitoring channels create \
+  --display-name="REVIX alertas" --type=email \
+  --channel-labels=email_address="$CORREO" --format="value(name)")
+
+cat > revix-alerta.json <<JSON
+{
+  "displayName": "REVIX: errores en Cloud Functions",
+  "combiner": "OR",
+  "conditions": [{
+    "displayName": "Una function registró un error",
+    "conditionMatchedLog": {
+      "filter": "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=(\"checkextinguisherexpiry\" OR \"createorguser\" OR \"setorguserdisabled\" OR \"deleteorguser\") AND severity>=ERROR"
+    }
+  }],
+  "alertStrategy": { "notificationRateLimit": { "period": "3600s" }, "autoClose": "86400s" },
+  "notificationChannels": ["$CANAL"]
+}
+JSON
+
+gcloud monitoring policies create --policy-from-file=revix-alerta.json
+```
+
+- [ ] Ejecutado. Verificar en **Monitoring → Alerting** que aparece la política.
+- [ ] Comprobar que el filtro encuentra tus functions: en **Logging → Logs Explorer**, pegar el filtro sin `AND severity>=ERROR` (deben salir registros).
+
+Llega como máximo un correo por hora. Si agregas una function, añade su nombre (en minúsculas) al filtro.

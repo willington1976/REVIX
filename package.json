@@ -20,6 +20,7 @@
     "emu:smoke": "cross-env FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 GCLOUD_PROJECT=demo-revix node scripts/smoke-emulator.mjs"
   },
   "dependencies": {
+    "@sentry/react": "^10.78.2",
     "@tailwindcss/vite": "^4.3.3",
     "firebase": "^13.5.1",
     "html5-qrcode": "^2.3.8",
