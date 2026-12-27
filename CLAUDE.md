@@ -33,8 +33,11 @@ Pasos de consola del usuario, en orden y con casillas: [`docs/SEGURIDAD.md`](doc
 
 Desactivar y eliminar se validan en `functions/users.js` (la fuente de verdad); las reglas impiden que el admin cambie desde el navegador el perfil de otro admin. Con la empresa inactiva sus usuarios no escriben nada. Las `functions` y las reglas de Firestore de este cambio (rama `admin-eliminar`) **ya están desplegadas en producción** (26/12/2026).
 
-## Recuperar contraseña (rama `recuperar-clave`)
-En `src/pages/Login.jsx`. La respuesta es la misma exista o no el correo (protección de enumeración): no distinguirlos. Plantilla del correo y política de contraseñas, pasos de consola del usuario: [`docs/AUTH.md`](docs/AUTH.md).
+## Recuperar contraseña
+En `src/pages/Login.jsx`. La respuesta es la misma exista o no el correo (protección de enumeración): no distinguirlos. Probada el 26/12/2026 (correo recibido, enlace y nueva contraseña funcionando). Detalle en [`docs/AUTH.md`](docs/AUTH.md).
+- Firebase tiene bloqueada la edición de plantillas de correo en este proyecto ("Por el momento, no se pueden actualizar las plantillas"). Queda la estándar en español (Latinoamérica), con remitente `noreply@revix-bc8c4.firebaseapp.com`. `%APP_NAME%` toma el "Nombre público" del proyecto (Configuración del proyecto → General).
+- A futuro, para remitente y texto propios: SMTP personalizado (Authentication → Plantillas → Configuración del SMTP) con un servicio como Resend y un dominio propio de REVIX, o pedir el desbloqueo al soporte de Firebase.
+- **Pendiente en la consola (usuario):** política de contraseñas en "Exigir", mínimo 10, sin forzar la actualización al iniciar sesión.
 
 ## Convenciones de interfaz (correcciones de pruebas reales, 2026-12-26)
 - Sin `alert()` ni `confirm()` (lo vigila `src/test/no-dialogs.test.js`): error de campo con `FieldError` / `Field error=`, error de una acción con `ErrorNote` junto al botón, éxito con `toast()`.
