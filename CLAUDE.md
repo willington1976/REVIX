@@ -33,6 +33,9 @@ Pasos de consola del usuario, en orden y con casillas: [`docs/SEGURIDAD.md`](doc
 
 Desactivar y eliminar se validan en `functions/users.js` (la fuente de verdad); las reglas impiden que el admin cambie desde el navegador el perfil de otro admin. Con la empresa inactiva sus usuarios no escriben nada. Las `functions` y las reglas de Firestore de este cambio (rama `admin-eliminar`) **ya están desplegadas en producción** (26/12/2026).
 
+## Recuperar contraseña (rama `recuperar-clave`)
+En `src/pages/Login.jsx`. La respuesta es la misma exista o no el correo (protección de enumeración): no distinguirlos. Plantilla del correo y política de contraseñas, pasos de consola del usuario: [`docs/AUTH.md`](docs/AUTH.md).
+
 ## Convenciones de interfaz (correcciones de pruebas reales, 2026-12-26)
 - Sin `alert()` ni `confirm()` (lo vigila `src/test/no-dialogs.test.js`): error de campo con `FieldError` / `Field error=`, error de una acción con `ErrorNote` junto al botón, éxito con `toast()`.
 - Nunca mostrar ids internos (extintor ni organización): usar placa (o serial), zona y `orgName` (queda `''` mientras carga, nunca el id). Nombres de PDF con `reportTitle()`.
