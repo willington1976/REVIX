@@ -159,6 +159,10 @@ Llega como máximo un correo por hora. Si agregas una function, añade su nombre
 
 - [x] 26/12/2026: la copia diaria de las 19:44 UTC se restauró en una base aparte (`prueba-restauracion`), se verificaron los datos (`organizations/EYP/extinguishers` y la colección antigua `airports`) y se eliminó la base.
 
+### 3.4 Política de contraseñas
+
+- [x] 26/12/2026: **Authentication → Configuración → Política de contraseñas** en modo **Exigir**, mínimo 10, sin forzar la actualización al iniciar sesión. El correo de recuperación llega con el nombre REVIX (detalle en [`AUTH.md`](AUTH.md)).
+
 ## 4. Probar la vista previa antes del merge
 
 La CSP (`vercel.json`) ya no está en modo reporte: el navegador **bloquea** lo que no esté en la lista. En `revix-pruebas.vercel.app`, con las herramientas del navegador abiertas (F12 → Consola, filtrar `Content Security Policy`), en computador y en un celular:
