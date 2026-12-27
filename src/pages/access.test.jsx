@@ -6,6 +6,7 @@ import { mount, cleanup, type, click, button } from '../test/dom'
 const login = vi.fn()
 const updatePassword = vi.fn(async () => {})
 vi.mock('firebase/auth', () => ({ updatePassword, reauthenticateWithCredential: vi.fn(async () => {}), EmailAuthProvider: { credential: vi.fn() } }))
+vi.mock('../firebase', () => ({ auth: {} }))
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ login, user: { email: 'a@x.com' }, profile: { name: 'Ana', role: 'admin' }, orgName: 'Org' }) }))
 vi.mock('../components/AppShell', () => ({ TopBar: () => null, AppFooter: () => null }))
 
