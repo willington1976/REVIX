@@ -151,9 +151,13 @@ gcloud monitoring policies create --policy-from-file=revix-alerta.json
 ```
 
 - [x] Ejecutado (26/12/2026). Verificar en **Monitoring → Alerting** que aparece la política.
-- [ ] Comprobar que el filtro encuentra tus functions: en **Logging → Logs Explorer**, pegar el filtro sin `AND severity>=ERROR` (deben salir registros).
+- [x] (26/12/2026, las cuatro) Comprobar que el filtro encuentra tus functions: en **Logging → Logs Explorer**, pegar el filtro sin `AND severity>=ERROR` (deben salir registros).
 
 Llega como máximo un correo por hora. Si agregas una function, añade su nombre (en minúsculas) al filtro.
+
+### 3.3 Prueba de restauración del respaldo
+
+- [x] 26/12/2026: la copia diaria de las 19:44 UTC se restauró en una base aparte (`prueba-restauracion`), se verificaron los datos (`organizations/EYP/extinguishers` y la colección antigua `airports`) y se eliminó la base.
 
 ## 4. Probar la vista previa antes del merge
 

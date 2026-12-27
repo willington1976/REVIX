@@ -212,10 +212,10 @@ Evidencia (CLI de Firebase, solo lectura, proyecto de producción):
 
 | # | Gravedad | Falla | Referencia | Estado tras corrección |
 |---|---|---|---|---|
-| 1 | **Crítica** | Sin respaldos: PITR apagado, 0 copias programadas, retención 1 h, sin protección de borrado | §6 | **HECHO EN CONSOLA** (25/12/2026): PITR de 7 días, copia diaria con retención de 7 días y protección contra borrado; Storage ya tenía papelera de 7 días |
+| 1 | **Crítica** | Sin respaldos: PITR apagado, 0 copias programadas, retención 1 h, sin protección de borrado | §6 | **HECHO EN CONSOLA** (25/12/2026): PITR de 7 días, copia diaria con retención de 7 días y protección contra borrado; Storage ya tenía papelera de 7 días. **Restauración probada** (26/12/2026): copia diaria de las 19:44 UTC restaurada en `prueba-restauracion`, datos verificados y base eliminada |
 | 2 | **Alta** | La inspección en curso vive solo en memoria y la app se recarga sola al actualizarse | §3g, §4a | **CORREGIDO** (`20a31bd` IndexedDB, `4ff234a` aviso de versión) |
 | 3 | **Alta** | Borrador único por organización: los inspectores se pisan; se retoma/borra el de otro | §3f | **CORREGIDO** (`0db29f7`) — `drafts/{uid}` |
-| 4 | **Alta** | Sin monitoreo de errores (cliente ni función); función sin aislamiento por org | §7 | **PARCIAL** — `runAlerts` aísla por organización (`aa89c79`). **HECHO EN CONSOLA** (26/12/2026): alerta por correo de errores en Cloud Functions. **PENDIENTE (opcional)**: Sentry en el cliente |
+| 4 | **Alta** | Sin monitoreo de errores (cliente ni función); función sin aislamiento por org | §7 | **PARCIAL** — `runAlerts` aísla por organización (`aa89c79`). **HECHO EN CONSOLA** (26/12/2026): alerta por correo de errores en Cloud Functions, con el filtro verificado sobre las cuatro functions. **PENDIENTE (opcional)**: Sentry en el cliente |
 | 5 | **Alta** | Producción corre `main`, no la rama auditada; reglas desplegadas desconocidas | transversal, §1h | **PENDIENTE EN CONSOLA** — hacer merge a `main` y desplegar (ver orden en CLAUDE.md) |
 | 6 | Media | Informes forjables/alterables/borrables; `inspectorUid` siempre vacío | §1b | **CORREGIDO** (`42b24d3`). **NO APLICADO**: B6 (el inspector puede cambiar su `name`); la identidad del informe la fija `inspectorUid` |
 | 7 | Media | Rutas legadas de Storage y `airports/` abiertas (también a usuarios desactivados) | §1c | **CORREGIDO en el repo** (`0a67b02`); las reglas se despliegan **después** del merge a `main` |
