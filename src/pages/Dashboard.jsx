@@ -3,7 +3,8 @@ import { useAuth } from '../contexts/AuthContext'
 import { Link, useNavigate } from 'react-router-dom'
 import { getDoc, getDocs, query, where } from 'firebase/firestore'
 import { draftDoc, extinguishersCol, reportsCol, orgsCol } from '../lib/paths'
-import { loadInspection } from '../lib/inspectionStore'
+import { loadPending } from '../lib/pendingInspection'
+import { NO_INVENTORY, notDownloaded } from '../lib/offlineCache'
 import { notifyExpiry } from '../lib/expiryNotification'
 import { withTimeout } from '../lib/withTimeout'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
@@ -11,7 +12,6 @@ import { useNotifications } from '../hooks/useNotifications'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import { useDesktop } from '../hooks/useDesktop'
 import SiteSelect from '../components/SiteSelect'
-import { LoadingView, useLoadTimeout } from '../components/LoadingNote'
 import Skeletons from '../components/Skeletons'
 import { ActionButton, BottomNav, Icon, SiteSelector, labelCls } from '../components/ui'
 import { coverage, daysLeftLabel, monthInfo } from '../utils/month'
@@ -46,15 +46,16 @@ export default function Dashboard() {
       const { firstDay, lastDay } = monthInfo()
       // La inspección sin terminar usa lo que ya existe: la copia del dispositivo y drafts/{uid}.
       const [extSnap, reportsSnap, local, cloud] = await Promise.all([
-        getDocs(extinguishersCol(orgId)),
-        getDocs(query(reportsCol(orgId), where('date','>=',firstDay), where('date','<=',lastDay))),
-        readOnly ? null : loadInspection(orgId, user.uid).catch(() => null),
+        getDocs(extinguishersCol(orgId)).catch(() => null),
+        getDocs(query(reportsCol(orgId), where('date','>=',firstDay), where('date','<=',lastDay))).catch(() => ({ docs: [] })),
+        readOnly ? null : loadPending(orgId, user.uid).catch(() => null),
         readOnly ? null : withTimeout(getDoc(draftDoc(orgId, user.uid)), 5000)
           .then(s => (s.exists() ? s.data() : null)).catch(() => null),
       ])
       if (!alive) return
-      const extinguishers = extSnap.docs.map(d => ({ id:d.id, ...d.data() }))
-      setData({ orgId, extinguishers, reports: reportsSnap.docs.map(d => d.data()), local, cloud })
+      const missing = !extSnap || notDownloaded(extSnap)
+      const extinguishers = extSnap ? extSnap.docs.map(d => ({ id:d.id, ...d.data() })) : []
+      setData({ orgId, missing, extinguishers, reports: reportsSnap.docs.map(d => d.data()), local, cloud })
       notifyExpiry(extinguishers, orgName)
     }
     load().catch(console.error)
@@ -111,7 +112,11 @@ export default function Dashboard() {
               Entrar en modo soporte
             </ActionButton>
           </div>
-        ) : !ready ? <Skeletons /> : (
+        ) : !ready ? <Skeletons /> : data.missing ? (
+          <div role="alert" className="alert-warn px-4 py-3 flex items-start gap-2.5">
+            <Icon name="cloudoff" size={20} /><p className="font-medium">{NO_INVENTORY}</p>
+          </div>
+        ) : (
           // En escritorio: mes a la izquierda, estados a la derecha y "Continuar" debajo a todo el ancho.
           <div className="lg:grid lg:grid-cols-2 lg:gap-4">
             {data.extinguishers.length === 0 ? (

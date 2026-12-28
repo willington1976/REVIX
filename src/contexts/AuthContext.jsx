@@ -7,6 +7,8 @@ import Splash from '../pages/Splash'
 import ErrorScreen from '../components/ErrorScreen'
 import { withTimeout } from '../lib/withTimeout'
 import { startPhotoSync } from '../lib/photoSync'
+import { formatSource } from '../lib/templates'
+import { loadOrgBranding } from '../utils/branding'
 const AuthContext = createContext()
 export const useAuth = () => useContext(AuthContext)
 export function AuthProvider({ children }) {
@@ -49,15 +51,24 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     let alive = true
     if (!orgId) { setOrg(null); setSites([]); return }
-    Promise.all([getDoc(orgDoc(orgId)), getDocs(sitesCol(orgId))])
-      .then(([o, s]) => {
+    // Lecturas independientes: sin conexión, que falte una en la caché no puede tumbar la otra.
+    getDoc(orgDoc(orgId))
+      .then(o => {
         if (!alive) return
-        setOrg(o.exists() ? { id: o.id, ...o.data() } : null)
+        const data = o.exists() ? { id: o.id, ...o.data() } : null
+        setOrg(data)
+        // Plantilla y logo oficiales quedan en el dispositivo para emitir sin conexión.
+        if (data) formatSource(data).then(loadOrgBranding).catch(() => {})
+      })
+      .catch(err => { console.error('Error cargando organización:', err); if (alive) setOrg(null) })
+    getDocs(sitesCol(orgId))
+      .then(s => {
+        if (!alive) return
         setSites(s.docs.map(d => ({ id: d.id, ...d.data() }))
           .filter(x => x.active !== false)
           .sort((a, b) => (a.name || '').localeCompare(b.name || '')))
       })
-      .catch(err => { console.error('Error cargando organización:', err); if (alive) { setOrg(null); setSites([]) } })
+      .catch(err => { console.error('Error cargando sedes:', err); if (alive) setSites([]) })
     return () => { alive = false }
   }, [orgId, orgVersion])
   const refreshOrg = () => setOrgVersion(v => v + 1)

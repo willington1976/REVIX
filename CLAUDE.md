@@ -146,6 +146,12 @@ La rama `ajustes-admin` (ubicación de las acciones, eliminar sede vacía y conf
 ## Reglas de Storage: nada de leer null
 `firestore.get()` de un documento que no existe devuelve `null`. Comprobar `!= null` antes de leer `.data` (como `userProfile` y `orgIsActive` en `storage.rules`) y leer campos con `.get('campo', valor)`; el caso sin documento debe negar. `request.auth` y `resource` se comprueban igual antes de leer sus campos.
 
+## Sin conexión
+- **Las lecturas no dependen unas de otras:** nada de `Promise.all` con lecturas; cada una con su `catch`. `getDoc` falla sin conexión si el documento no está en caché (un borrador ausente cuenta como inexistente).
+- **Siempre hay un mensaje claro:** `getDocs` sin caché no falla, devuelve vacío; usar `notDownloaded(snap)` (`src/lib/offlineCache.js`) antes de decir que no hay datos, y nunca mostrar 0/0 ni una carga sin fin.
+- La inspección sin terminar se lee con `loadPending` (`src/lib/pendingInspection.js`), no con `loadInspection`: descarta la que ya salió como informe en cola. Las confirmaciones del servidor borran la copia solo con `clearInspectionIf`.
+- Plantilla y logo oficiales se descargan al cargar la organización (`AuthContext`). Sin el logo guardado no se genera el PDF sin conexión (`pdfBranding`).
+
 ## Diseño
 Producción usa el diseño "Grafito neutro" (fusionado a `main` en `160062b`, 2026-12-26). [`docs/design/DESIGN.md`](docs/design/DESIGN.md) describe el sistema vigente; cobertura y antes/después en `docs/design/COBERTURA.md` y `docs/design/grafito/comparacion.html`. Además de las convenciones de arriba: solo colores de `tokens.css`, sin `uppercase` ni pesos mayores de 600.
 

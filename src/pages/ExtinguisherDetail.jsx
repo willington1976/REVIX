@@ -94,6 +94,7 @@ export default function ExtinguisherDetail() {
         }
         setLoading(false)
       })
+      .catch(err => { setErrors({ load: 'No se pudo cargar el extintor: ' + errorText(err) }); setLoading(false) })
   }, [id, orgId])
 
   const set = (k, v) => setForm(p => ({ ...p, [k]: v }))
@@ -192,7 +193,7 @@ export default function ExtinguisherDetail() {
 
   if (!ext) return (
     <div className="min-h-dvh bg-page flex items-center justify-center">
-      <p className="font-medium">Extintor no encontrado</p>
+      <p className="font-medium px-4 text-center">{errors.load || 'Extintor no encontrado'}</p>
     </div>
   )
 

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import LoadingNote from '../components/LoadingNote'
+import { NO_INVENTORY, notDownloaded } from '../lib/offlineCache'
 import { getDocs, query, orderBy } from 'firebase/firestore'
 import { extinguishersCol } from '../lib/paths'
 import { worstStatus, LEVEL_LABEL } from '../utils/expiry'
@@ -45,13 +46,18 @@ export default function ExtinguisherList() {
   const sel = useSiteSelection()
   const [extinguishers, setExtinguishers] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [search, setSearch] = useState('')
   const [params] = useSearchParams() // las tarjetas de Hoy entran con ?filter=
   const [filter, setFilter] = useState(() => FILTER_TABS.find(t => t.v === params.get('filter'))?.v ?? 'all')
 
   useEffect(() => {
     getDocs(query(extinguishersCol(orgId),orderBy('createdAt','desc')))
-      .then(snap=>{setExtinguishers(snap.docs.map(d=>({id:d.id,...d.data()}))); setLoading(false)})
+      .then(snap=>{
+        if (notDownloaded(snap)) setLoadError(NO_INVENTORY)
+        setExtinguishers(snap.docs.map(d=>({id:d.id,...d.data()}))); setLoading(false)
+      })
+      .catch(err => { setLoadError('No se pudo cargar el inventario: ' + errorText(err)); setLoading(false) })
   }, [orgId])
 
   const filtered = extinguishers.filter(sel.matches).filter(e => {
@@ -159,6 +165,8 @@ export default function ExtinguisherList() {
       {/* Lista */}
       {loading ? (
         <LoadingNote className="px-4 py-6 text-[16px] text-ink-2" label="Cargando inventario..." />
+      ) : loadError ? (
+        <ErrorNote className="mx-4 mt-2">{loadError}</ErrorNote>
       ) : (
         <div className={filtered.length ? 'list-card mx-4 mt-2' : ''}>
           {filtered.map(ext => {

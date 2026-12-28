@@ -14,3 +14,9 @@ export const saveInspection = (orgId, uid, state) =>
 export const loadInspection = (orgId, uid) => get(inspectionKey(orgId, uid), store())
 
 export const clearInspection = (orgId, uid) => del(inspectionKey(orgId, uid), store())
+
+// Para las confirmaciones que llegan tarde: borra la copia solo si sigue siendo la que se envió.
+export async function clearInspectionIf(orgId, uid, matches) {
+  const saved = await loadInspection(orgId, uid)
+  if (saved && matches(saved)) await clearInspection(orgId, uid)
+}

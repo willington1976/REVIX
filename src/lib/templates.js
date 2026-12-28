@@ -51,5 +51,14 @@ export function trackTemplateUse(batch, orgId, before, after) {
   if (after) batch.set(templateUsageDoc(after), { orgIds: arrayUnion(orgId) }, { merge: true })
 }
 
+// Sin conexión y sin el logo guardado no se genera un PDF con otro logo: se pide reintentar.
+export async function pdfBranding(source) {
+  const branding = await loadOrgBranding(source)
+  if (source?.logoUrl && !branding.logo && navigator.onLine === false) {
+    throw new Error('El logo oficial no está en este dispositivo. Genera el PDF cuando vuelva la conexión.')
+  }
+  return branding
+}
+
 // Encabezado del PDF de un informe: su copia guardada; los anteriores usan los datos actuales.
-export const reportBranding = async (report, org) => loadOrgBranding(report.printed ?? await formatSource(org))
+export const reportBranding = async (report, org) => pdfBranding(report.printed ?? await formatSource(org))
