@@ -1,16 +1,16 @@
 import { useState, useEffect } from 'react'
-import { getDocs, addDoc, updateDoc } from 'firebase/firestore'
-import { sitesCol, siteDoc } from '../lib/paths'
+import { getDocs, addDoc, updateDoc, deleteDoc, getCountFromServer, query, where } from 'firebase/firestore'
+import { sitesCol, siteDoc, extinguishersCol, reportsCol } from '../lib/paths'
 import { ZONES } from '../utils/extinguisherTypes'
 import { OTHER } from '../utils/otherOption'
 import { plural } from '../utils/plural'
-import { ActionButton, ErrorNote, FieldError, Icon, Num, PlatePicture, inputCls, labelCls } from './ui'
+import { ActionButton, ConfirmSheet, ErrorNote, FieldError, Icon, Num, PlatePicture, inputCls, labelCls } from './ui'
 import { errorText } from '../lib/errorText'
 
 const SUGGESTED_ZONES = ZONES.filter(z => z !== OTHER)
 
 // Edición de una sede: nombre, dirección y zonas (ubicaciones dentro de la sede).
-function SiteCard({ orgId, site, activeCount, onChanged }) {
+function SiteCard({ orgId, site, siteCount, activeCount, onChanged }) {
   const [open, setOpen] = useState(false)
   const [name, setName] = useState(site.name || '')
   const [address, setAddress] = useState(site.address || '')
@@ -18,6 +18,9 @@ function SiteCard({ orgId, site, activeCount, onChanged }) {
   const [newZone, setNewZone] = useState('')
   const [saving, setSaving] = useState(false)
   const [errors, setErrors] = useState({})
+  const [inUse, setInUse] = useState(null) // { extinguishers, reports }: la sede no se puede eliminar
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [checking, setChecking] = useState(false)
   const isActive = site.active !== false
 
   const addZone = () => {
@@ -50,6 +53,27 @@ function SiteCard({ orgId, site, activeCount, onChanged }) {
       await updateDoc(siteDoc(orgId, site.id), { active: !isActive })
       await onChanged()
     } catch (err) { setErrors({ action: 'Error: ' + errorText(err) }) }
+  }
+
+  // "Vacía" se comprueba aquí: las reglas de Firestore no pueden contar documentos.
+  // getCountFromServer exige conexión; así la caché local nunca hace pasar por vacía una sede.
+  const askDelete = async () => {
+    setErrors({}); setInUse(null)
+    if (siteCount <= 1) { setErrors({ action: 'No se puede eliminar la última sede de la organización' }); return }
+    if (isActive && activeCount <= 1) { setErrors({ action: 'La organización necesita al menos una sede activa' }); return }
+    setChecking(true)
+    try {
+      const [extinguishers, reports] = await Promise.all([extinguishersCol(orgId), reportsCol(orgId)]
+        .map(async col => (await getCountFromServer(query(col, where('siteId', '==', site.id)))).data().count))
+      if (extinguishers || reports) setInUse({ extinguishers, reports })
+      else setConfirmDelete(true)
+    } catch (err) { setErrors({ action: 'No se pudo revisar la sede (se necesita conexión): ' + errorText(err) }) }
+    finally { setChecking(false) }
+  }
+  const remove = async () => {
+    await deleteDoc(siteDoc(orgId, site.id))
+    setConfirmDelete(false)
+    await onChanged()
   }
 
   return (
@@ -118,7 +142,25 @@ function SiteCard({ orgId, site, activeCount, onChanged }) {
               {saving ? 'Guardando...' : 'Guardar sede'}
             </ActionButton>
           </div>
+
+          {inUse && (
+            <div className="flex flex-col gap-2">
+              <ErrorNote>{`Esta sede tiene ${inUse.extinguishers} ${plural(inUse.extinguishers, 'extintor', 'extintores')} y ${inUse.reports} ${plural(inUse.reports, 'informe', 'informes')}. Traslada los extintores a otra sede o desactívala.`}</ErrorNote>
+              {isActive && <ActionButton variant="danger" onClick={toggleActive}>Desactivar sede</ActionButton>}
+            </div>
+          )}
+          <ActionButton variant="secondary" icon="trash" className="!text-red" onClick={askDelete} disabled={checking}>
+            {checking ? 'Revisando...' : 'Eliminar sede'}
+          </ActionButton>
         </div>
+      )}
+
+      {confirmDelete && (
+        <ConfirmSheet title={`¿Eliminar la sede ${site.name}?`} confirmLabel="Eliminar sede"
+          requireText={site.name} requireLabel="Escribe el nombre de la sede"
+          onConfirm={remove} onCancel={()=>setConfirmDelete(false)}>
+          <p>No tiene extintores ni informes. Se elimina con sus zonas y no se puede deshacer.</p>
+        </ConfirmSheet>
       )}
     </div>
   )
@@ -155,7 +197,7 @@ export default function SitesManager({ orgId, onChanged }) {
   return (
     <div className="flex flex-col gap-2.5">
       <h3 className="font-title text-[18px] leading-tight pb-2 border-b border-border">Sedes</h3>
-      {sites.map(s => <SiteCard key={s.id} orgId={orgId} site={s} activeCount={activeCount} onChanged={changed}/>)}
+      {sites.map(s => <SiteCard key={s.id} orgId={orgId} site={s} siteCount={sites.length} activeCount={activeCount} onChanged={changed}/>)}
       <div className="flex flex-col min-[480px]:flex-row gap-2 mt-1">
         <input value={newSite.name} onChange={e=>setNewSite(p=>({...p,name:e.target.value}))} placeholder="Nueva sede" aria-label="Nueva sede" className={inputCls}/>
         <input value={newSite.address} onChange={e=>setNewSite(p=>({...p,address:e.target.value}))} placeholder="Dirección" aria-label="Dirección de la nueva sede" className={inputCls}/>

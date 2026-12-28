@@ -38,6 +38,9 @@ Desactivar y eliminar se validan en `functions/users.js` (la fuente de verdad); 
 - **Inventario:** "Registrar extintor" en la barra superior (solo admin, nunca en modo soporte). "Etiquetas QR (PDF)" sigue sobre la lista.
 - **Cuenta → Administración:** "Usuarios" y "Organización y sedes" (admin) u "Organizaciones" (superadmin; en modo soporte sin "Usuarios"). El inspector no ve el bloque.
 
+## Sedes: eliminar
+"Eliminar sede" (tarjeta de la sede; admin de la organización y superadmin) solo procede con 0 extintores y 0 informes con ese `siteId`, y nunca con la última sede ni con la última activa. **La comprobación de "vacía" se hace en el cliente** (`SitesManager`, con `getCountFromServer`, que exige conexión): las reglas de Firestore no pueden contar documentos y permiten `delete` de `sites` a quien pueda escribirlas (`canAdminWrite`). Quien use el SDK por fuera de la app puede borrar una sede con datos.
+
 ## Recuperar contraseña
 En `src/pages/Login.jsx`. La respuesta es la misma exista o no el correo (protección de enumeración): no distinguirlos. Probada el 26/12/2026 (correo recibido, enlace y nueva contraseña funcionando). Detalle en [`docs/AUTH.md`](docs/AUTH.md).
 - Firebase tiene bloqueada la edición de plantillas de correo en este proyecto ("Por el momento, no se pueden actualizar las plantillas"). Queda la estándar en español (Latinoamérica), con remitente `noreply@revix-bc8c4.firebaseapp.com`. `%APP_NAME%` toma el "Nombre público" del proyecto (Configuración del proyecto → General).
