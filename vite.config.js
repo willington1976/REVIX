@@ -4,6 +4,21 @@ import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
+  build: {
+    rolldownOptions: {
+      output: {
+        // Firebase aparte: cambia poco y el navegador lo conserva entre versiones. Messaging sigue diferido.
+        codeSplitting: {
+          // Firestore va separado del resto: juntos pasan de 500 kB.
+          groups: [
+            { name: 'webchannel', test: /node_modules[\\/]@firebase[\\/]webchannel-wrapper/ },
+            { name: 'firestore', test: /node_modules[\\/]@?firebase[\\/]firestore/, maxSize: 450 * 1024 },
+            { name: 'firebase', test: /node_modules[\\/]@?firebase[\\/](?!messaging|firestore|webchannel-wrapper)/ },
+          ],
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     tailwindcss(),

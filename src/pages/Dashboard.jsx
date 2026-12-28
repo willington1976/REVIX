@@ -12,6 +12,7 @@ import { useSiteSelection } from '../hooks/useSiteSelection'
 import { useDesktop } from '../hooks/useDesktop'
 import SiteSelect from '../components/SiteSelect'
 import { LoadingView, useLoadTimeout } from '../components/LoadingNote'
+import Skeletons from '../components/Skeletons'
 import { ActionButton, BottomNav, Icon, SiteSelector, labelCls } from '../components/ui'
 import { coverage, daysLeftLabel, monthInfo } from '../utils/month'
 import { inTab } from '../utils/inventoryTabs'
@@ -24,25 +25,6 @@ const STATUS_CARDS = [
   { tab:'warning', one:'Por vencer', many:'Por vencer', icon:'clock', border:'border-yellow-line', color:'text-yellow-num' },
   { tab:'ok', one:'Al día', many:'Al día', icon:'check', border:'border-green-line', color:'text-green-num' },
 ]
-
-// Marcadores del mismo tamaño que las tarjetas, para que la pantalla no salte al cargar.
-function Skeletons() {
-  const late = useLoadTimeout(true)
-  return (
-    <div role="status" aria-label="Cargando">
-      <div aria-hidden="true" className="card px-4 py-(--hoy-pad)">
-        <div className="h-6 w-2/3 rounded-xs bg-line" />
-        <div className="h-11 w-1/3 mt-3 rounded-xs bg-line" />
-        <div className="h-2 mt-7 rounded-xs bg-line" />
-      </div>
-      <div aria-hidden="true" className="h-5 w-1/2 mt-(--hoy-section) mb-2 rounded-xs bg-line" />
-      <div aria-hidden="true" className="grid gap-(--hoy-row-gap)">
-        {STATUS_CARDS.map(s => <div key={s.tab} className="h-(--hoy-row) rounded-xl bg-line" />)}
-      </div>
-      {late && <LoadingView className="mt-3 text-ink-2" timedOut onRetry={() => window.location.reload()} />}
-    </div>
-  )
-}
 
 export default function Dashboard() {
   const { user, profile, orgId, org, orgName, isSuperAdmin, readOnly, setSupportOrgId } = useAuth()
