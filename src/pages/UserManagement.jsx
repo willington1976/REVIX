@@ -110,7 +110,7 @@ export default function UserManagement() {
         back
         right={
           <button onClick={()=>setShowForm(true)} aria-label="Nuevo usuario"
-            className="size-12 shrink-0 flex items-center justify-center bg-ink text-white rounded-md">
+            className="size-12 shrink-0 flex items-center justify-center btn-primary pressable rounded-md">
             <Icon name="plus" size={24} />
           </button>
         }
@@ -140,9 +140,10 @@ export default function UserManagement() {
         <div>
           {Object.entries(grouped).map(([code, orgUsers]) => (
             <section key={code}>
-              <h2 className="px-4 pt-4 pb-2 font-title text-[15px] text-ink-2 border-b border-border bg-page">
+              <h2 className="px-4 pt-4 pb-2 font-title text-[15px] text-ink-2">
                 {code==='__none' ? 'Plataforma (sin organización)' : orgNameOf(code)}
               </h2>
+              <div className="list-card mx-4">
               {orgUsers.map(u => {
                 const cfg = ROLE_CFG[u.role]||ROLE_CFG.inspector
                 const isMe = u.id === user?.uid
@@ -172,6 +173,7 @@ export default function UserManagement() {
                   </div>
                 )
               })}
+              </div>
             </section>
           ))}
           {shown.length===0&&(

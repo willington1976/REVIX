@@ -365,7 +365,7 @@ export default function ExtinguisherDetail() {
             </>
           ) : (
             <>
-              <div className="bg-surface border border-line rounded-xl px-4">
+              <div className="card px-4">
                 {[
                   ...(sites.length>1 ? [{ l:'Sede', v: sites.find(s=>s.id===ext.siteId)?.name || '—' }] : []),
                   { l:'Recarga', v: formatDate(ext.expiryDate) || '—' },
@@ -400,14 +400,14 @@ export default function ExtinguisherDetail() {
       {/* ── TAB: QR ── */}
       {tab === 'qr' && (
         <div className="px-4 text-center space-y-4">
-          <div className="bg-surface border border-line rounded-xl p-5">
+          <div className="card p-5">
             <p className="font-title text-[17px] mb-4">QR original, permanente</p>
             <div className="inline-block bg-white p-3 border border-line rounded-md">
               <QRCode value={qrValue} size={200} level="H"/>
             </div>
             <p className="mt-3 font-medium"><span className="font-cond">{ext.serial}</span> · {orgName}</p>
           </div>
-          <div className="border border-line bg-surface rounded-xl px-4 py-3 text-left">
+          <div className="card px-4 py-3 text-left">
             <p className="text-[15px] text-ink-2">
               Este QR es idéntico al original. El ID del extintor nunca cambia, por lo que puedes reimprimir este QR cuantas veces necesites sin perder el historial de inspecciones.
             </p>
@@ -451,7 +451,7 @@ export default function ExtinguisherDetail() {
                 {/* Resumen del checklist */}
                 <div className="flex gap-1.5 flex-wrap mb-2">
                   {Object.entries(h.item.checks||{}).map(([k,v]) => (
-                    <span key={k} className={`inline-flex items-center gap-1 text-[13px] font-medium px-1.5 py-0.5 rounded-xs border ${v ? 'bg-green-soft border-green text-green' : 'bg-red-soft border-red text-red'}`}>
+                    <span key={k} className={`inline-flex items-center gap-1 text-[13px] font-medium px-1.5 py-0.5 rounded-xs ${v ? 'alert-ok' : 'alert-danger'}`}>
                       <Icon name={v ? 'check' : 'x'} size={12} strokeWidth={3} />
                       {CHECK_NAMES[k] || k}
                     </span>

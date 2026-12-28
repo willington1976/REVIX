@@ -39,14 +39,14 @@ export function PlatePicture({ status, className = 'size-4' }) {
 const TEXT = { ok: 'text-green', due: 'text-yellow-ink', exp: 'text-red', nov: 'text-ink' }
 // size="md": placa completa (solo en la ficha); "sm": pictograma + texto, para listas.
 const PLATE = {
-  ok: 'bg-green-soft border-green', due: 'bg-yellow-soft border-yellow-ink',
-  exp: 'bg-red-soft border-red', nov: 'bg-page border-border',
+  ok: 'alert-ok', due: 'alert-warn',
+  exp: 'alert-danger', nov: 'border rounded-md bg-page border-border text-ink',
 }
 
 export function StatusPlate({ status, size = 'sm', label, className = '' }) {
-  const box = size === 'md' ? `border rounded-md px-2.5 py-1 gap-2 text-[15px] ${PLATE[status]}` : 'gap-1.5 text-[14px]'
+  const box = size === 'md' ? `px-2.5 py-1 gap-2 text-[15px] ${PLATE[status]}` : `gap-1.5 text-[14px] ${TEXT[status]}`
   return (
-    <span className={`inline-flex items-center font-medium leading-tight whitespace-nowrap ${box} ${TEXT[status]} ${className}`}>
+    <span className={`inline-flex items-center font-medium leading-tight whitespace-nowrap ${box} ${className}`}>
       <PlatePicture status={status} />
       {/* "OK" es sigla: no se pasa a "Ok" */}
       <span className={label === 'OK' ? '' : 'sentence'}>{label || PLATE_LABEL[status]}</span>

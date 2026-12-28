@@ -2,7 +2,7 @@
 export const inputCls = 'w-full h-12 px-3.5 bg-surface border border-border rounded-md text-[16px] text-ink disabled:bg-page disabled:text-ink-2'
 export const textareaCls = 'w-full min-h-24 px-3.5 py-3 bg-surface border border-border rounded-md text-[16px] text-ink leading-snug resize-none'
 export const labelCls = 'block font-medium text-[14px] text-ink mb-1.5'
-export const cardCls = 'bg-surface border border-line rounded-xl p-4'
+export const cardCls = 'card p-4'
 
 // Ayuda del teclado del celular según el tipo de dato (ver utils/normalize.js). No fuerza nada: se normaliza al guardar.
 export const typed = {

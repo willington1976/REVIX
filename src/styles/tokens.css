@@ -29,18 +29,28 @@
   --color-page:    #F4F5F6;  /* fondo de página */
   --color-surface: #FFFFFF;  /* tarjetas, listas, barras */
   --color-line:    #ECEEF1;  /* divisorias */
-  --color-border:  #888E97;  /* borde de controles */
+  --color-border:  #888E97;  /* borde de controles (contraste 3:1) */
+  --color-card:    #E6E8EB;  /* borde de tarjetas y barras */
   --color-ink:     #16181B;  /* texto principal y botón primario */
   --color-ink-2:   #5F656D;  /* texto secundario */
   --color-ink-3:   #6B7178;  /* texto terciario */
   /* Estados (ISO 7010): solo con significado normativo, nunca decorativos */
   --color-red:         #B7121F;  /* vencido, peligro, acción destructiva */
-  --color-red-soft:    #FCECEE;
   --color-yellow:      #F3B800;  /* por vencer (señal) */
-  --color-yellow-ink:  #8A5A00;
-  --color-yellow-soft: #FFF6DB;
   --color-green:       #1A6B3C;  /* conforme */
-  --color-green-soft:  #E9F4EE;
+  /* Cajas de estado: borde fino (-line), fondo (-soft), texto (-ink) y cifra (-num) */
+  --color-red-line:    #E07B7B;
+  --color-red-soft:    #FDF3F2;
+  --color-red-ink:     #8A1C12;
+  --color-red-num:     #B42318;
+  --color-yellow-line: #EBAE62;
+  --color-yellow-soft: #FEF7EC;
+  --color-yellow-ink:  #7A4405;
+  --color-yellow-num:  #A15C07;
+  --color-green-line:  #7CC49A;
+  --color-green-soft:  #F0F8F3;
+  --color-green-ink:   #145A32;
+  --color-green-num:   #1E7A45;
   --color-white:   #FFFFFF;
   --color-scrim:   rgb(22 24 27 / 0.55);
 
@@ -51,25 +61,84 @@
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
 
-  /* Radios: 8px en controles, 12px en tarjetas y hojas */
+  /* Radios: 10px en botones, alertas y campos; 12px en tarjetas y hojas; 4px en casillas */
   --radius-*: initial;
   --radius-xs: 4px;
-  --radius-md: 8px;
+  --radius-md: 10px;
   --radius-xl: 12px;
 
-  /* Única sombra: separa las barras fijas del contenido */
+  /* Elevación: solo dos niveles (card y sheet). Las de botón son el relieve del primario. */
   --shadow-*: initial;
-  --shadow-bar: 0 -1px 8px rgb(22 24 27 / 0.06);
+  --shadow-card: 0 1px 2px rgb(16 18 22 / .06), 0 4px 12px rgb(16 18 22 / .05);
+  --shadow-sheet: 0 8px 24px rgb(16 18 22 / .12), 0 2px 6px rgb(16 18 22 / .08);
+  --shadow-button: inset 0 1px 0 rgb(255 255 255 / .10), 0 1px 2px rgb(16 18 22 / .25), 0 2px 6px rgb(16 18 22 / .12);
+  --shadow-button-press: inset 0 1px 0 rgb(255 255 255 / .06), 0 0 1px rgb(16 18 22 / .3);
+
+  /* Movimiento: 150 ms ease-out (se apaga con prefers-reduced-motion, al final del archivo) */
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: cubic-bezier(0, 0, .2, 1);
 
   --animate-stamp-in: stamp-in .4s cubic-bezier(.3,.7,.3,1) both;
 }
 
-@utility font-title { font-family: 'Archivo', 'Arial Narrow', sans-serif; font-weight: 600; }
+/* Títulos y cifras grandes: Archivo (cero sin barra) con cifras tabulares */
+@utility font-title { font-family: 'Archivo', 'Arial Narrow', sans-serif; font-weight: 600; font-variant-numeric: tabular-nums lining-nums; }
 /* Placas y seriales */
 @utility font-cond { font-family: 'Archivo Narrow', 'Arial Narrow', sans-serif; font-weight: 600; font-variant-numeric: tabular-nums lining-nums; }
 @utility num { font-variant-numeric: tabular-nums lining-nums; }
 /* Solo la inicial en mayúscula para textos que llegan en mayúsculas desde los datos (sin cambiar el texto) */
 @utility sentence { text-transform: lowercase; &::first-letter { text-transform: uppercase; } }
+
+/* Tarjeta y lista en tarjeta (las filas llevan divisor, sin sombra propia) */
+@utility card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-card);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-card);
+}
+@utility list-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-card);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  & > :last-child { border-bottom-width: 0; }
+  & :focus-visible { outline-offset: -2px; } /* el recorte no puede tapar el anillo de foco */
+}
+
+/* Alertas, banners e insignias de estado con caja */
+@utility alert-danger {
+  border: 1px solid var(--color-red-line);
+  background-color: var(--color-red-soft);
+  color: var(--color-red-ink);
+  border-radius: var(--radius-md);
+}
+@utility alert-warn {
+  border: 1px solid var(--color-yellow-line);
+  background-color: var(--color-yellow-soft);
+  color: var(--color-yellow-ink);
+  border-radius: var(--radius-md);
+}
+@utility alert-ok {
+  border: 1px solid var(--color-green-line);
+  background-color: var(--color-green-soft);
+  color: var(--color-green-ink);
+  border-radius: var(--radius-md);
+}
+
+/* Al presionar, los botones bajan 1px. El primario además reduce su relieve. */
+@utility pressable {
+  transition: transform var(--default-transition-duration) var(--default-transition-timing-function),
+    box-shadow var(--default-transition-duration) var(--default-transition-timing-function);
+  &:active:not(:disabled) { transform: translateY(1px); }
+}
+@utility btn-primary {
+  background-color: var(--color-ink);
+  color: var(--color-white);
+  box-shadow: var(--shadow-button);
+  &:active:not(:disabled) { box-shadow: var(--shadow-button-press); }
+  &:disabled { box-shadow: none; }
+}
 
 /* Espacio inferior de las páginas con BottomNav: su altura (60 px + 1 px) + zona segura + aire */
 @utility pb-nav { padding-bottom: calc(61px + env(safe-area-inset-bottom) + 24px); }

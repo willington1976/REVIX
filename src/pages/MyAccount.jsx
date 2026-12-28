@@ -118,7 +118,7 @@ export default function MyAccount() {
 
             {msg && (
               <div role={msg.t==='ok' ? 'status' : 'alert'}
-                className={`flex items-start gap-2.5 border rounded-md px-3.5 py-2.5 text-[15px] font-medium ${msg.t==='ok' ? 'bg-green-soft border-green text-green' : 'bg-red-soft border-red text-red'}`}>
+                className={`flex items-start gap-2.5 px-3.5 py-2.5 text-[15px] font-medium ${msg.t==='ok' ? 'alert-ok' : 'alert-danger'}`}>
                 {msg.t==='ok' ? <PlatePicture status="ok" className="size-4 mt-0.5" /> : <Icon name="alert" size={20} />}
                 <p>{msg.v}</p>
               </div>

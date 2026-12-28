@@ -9,13 +9,13 @@ const as = (role, over = {}) => {
   auth = { user: { uid: 'u', email: 'a@x.com' }, profile: { name: 'Ana', role }, orgId: 'EYP', orgName: 'Org',
     isSuperAdmin: role === 'superadmin', readOnly: false, ...over }
 }
-vi.mock('firebase/firestore', () => ({ getDocs: vi.fn(async () => ({ docs: [], size: 0, empty: true })), query: vi.fn(), where: vi.fn(), orderBy: vi.fn() }))
+vi.mock('firebase/firestore', () => ({ getDocs: vi.fn(async () => ({ docs: [{ id: 'e', data: () => ({}) }] })), getDoc: vi.fn(async () => ({ exists: () => false })), query: vi.fn(), where: vi.fn(), orderBy: vi.fn() }))
 vi.mock('firebase/auth', () => ({ updatePassword: vi.fn(), reauthenticateWithCredential: vi.fn(), EmailAuthProvider: {} }))
-vi.mock('../lib/paths', () => ({ extinguishersCol: vi.fn(), reportsCol: vi.fn(), orgsCol: vi.fn() }))
+vi.mock('../lib/paths', () => ({ extinguishersCol: vi.fn(), reportsCol: vi.fn(), orgsCol: vi.fn(), draftDoc: vi.fn() }))
+vi.mock('../lib/inspectionStore', () => ({ loadInspection: async () => null }))
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth }))
-vi.mock('../hooks/useSiteSelection', () => ({ useSiteSelection: () => ({ matches: () => true, multiple: false }) }))
+vi.mock('../hooks/useSiteSelection', () => ({ useSiteSelection: () => ({ matches: () => true, multiple: false, sites: [] }) }))
 vi.mock('../hooks/useNotifications', () => ({ useNotifications: () => {} }))
-vi.mock('../components/AlertsBanner', () => ({ default: () => null }))
 vi.mock('../components/AppShell', () => ({ TopBar: ({ right }) => right || null }))
 vi.mock('../components/ui/BottomNav', () => ({ BottomNav: () => null }))
 
@@ -26,10 +26,10 @@ const render = (Page) => mount(<MemoryRouter><Page /></MemoryRouter>)
 afterEach(cleanup)
 
 describe('Hoy', () => {
-  it.each(['admin', 'inspector'])('%s: estado del mes y "Nueva inspección", sin Acciones', async (role) => {
+  it.each(['admin', 'inspector'])('%s: inspección del mes y "Nueva inspección", sin Acciones', async (role) => {
     as(role)
     const el = await render(Dashboard)
-    expect(el.textContent).toContain('Estado del mes')
+    expect(el.textContent).toContain('Inspección de ')
     expect(button(el, 'Nueva inspección')).toBeTruthy()
     for (const t of ['Acciones', 'Registrar extintor', 'Usuarios', 'Organización y sedes']) expect(el.textContent).not.toContain(t)
   })

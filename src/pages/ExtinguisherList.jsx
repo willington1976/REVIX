@@ -10,6 +10,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { TopBar } from '../components/AppShell'
 import { ActionButton, BottomNav, EmptyState, ErrorNote, Icon, Num, PlatePicture, StatusPlate, inputCls } from '../components/ui'
 import { formatDate } from '../utils/formatDate'
+import { inTab } from '../utils/inventoryTabs'
 import { byPlaca } from '../utils/byPlaca'
 import { matchKey } from '../utils/normalize'
 import { plural } from '../utils/plural'
@@ -42,7 +43,7 @@ export default function ExtinguisherList() {
   const [extinguishers, setExtinguishers] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
-  const [params] = useSearchParams() // la alerta de Hoy entra con ?filter=expired
+  const [params] = useSearchParams() // las tarjetas de Hoy entran con ?filter=
   const [filter, setFilter] = useState(() => FILTER_TABS.find(t => t.v === params.get('filter'))?.v ?? 'all')
 
   useEffect(() => {
@@ -54,12 +55,7 @@ export default function ExtinguisherList() {
     const q = matchKey(search)
     const match = [e.serial, e.placa, e.zone, e.type].some(v => matchKey(v).includes(q))
     if (!match) return false
-    if (filter==='all') return true
-    const b = statusBadge(e)
-    if (filter==='expired') return b.level==='vencido'
-    if (filter==='warning') return b.level==='critico'||b.level==='advertencia'
-    if (filter==='ok')      return b.level==='ok'||b.level==='none'
-    return true
+    return inTab(e, filter)
   }).sort(byPlaca)
 
   // Una etiqueta por extintor de la lista visible (búsqueda, filtro, sede y orden)
@@ -72,8 +68,8 @@ export default function ExtinguisherList() {
     finally { setPrinting(false) }
   }
 
-  const expired = extinguishers.filter(e=>statusBadge(e).level==='vencido').length
-  const warning = extinguishers.filter(e=>['critico','advertencia'].includes(statusBadge(e).level)).length
+  const expired = extinguishers.filter(e=>inTab(e,'expired')).length
+  const warning = extinguishers.filter(e=>inTab(e,'warning')).length
 
   return (
     <div className="min-h-dvh bg-page pb-nav">
@@ -145,13 +141,13 @@ export default function ExtinguisherList() {
       {loading ? (
         <LoadingNote className="px-4 py-6 text-[16px] text-ink-2" label="Cargando inventario..." />
       ) : (
-        <div>
+        <div className={filtered.length ? 'list-card mx-4 mt-2' : ''}>
           {filtered.map(ext => {
             const badge = statusBadge(ext)
             const Row = isInspector ? 'div' : 'button'
             return (
               <Row key={ext.id} {...(isInspector ? {} : { onClick:()=>navigate(`/extinguishers/${ext.id}`) })}
-                className="w-full flex items-start gap-3 min-h-[72px] px-4 py-3 bg-surface border-b border-line text-left">
+                className="w-full flex items-start gap-3 min-h-[72px] px-4 py-3 border-b border-line text-left">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-baseline gap-2">
                     <span className="font-cond text-[20px] leading-tight">{ext.serial}</span>
