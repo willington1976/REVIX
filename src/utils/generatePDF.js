@@ -3,6 +3,7 @@ import autoTable from 'jspdf-autotable'
 import { REVIX_LOGO } from './revixLogo'
 import { resolveSignatureLabels } from './signatureLabels'
 import { formatDate } from './formatDate'
+import { titleName } from './signers'
 
 // Réplica del formato oficial MSER 5.0-12-006 v04 (docs/formatos/MSER-5.0-12-006-v04.docx).
 // La estructura no se modifica: por organización solo cambian el logo, los tres valores de
@@ -179,6 +180,9 @@ export function generateInspectionPDF(inspection, extinguishers, omitidos=[], br
   void omitidos
   const doc = new jsPDF({ orientation:'landscape', unit:'mm', format:'letter' })
   const sig = resolveSignatureLabels(branding?.signatureLabels)
+  // Firmantes: los de la copia guardada en el informe; los informes anteriores solo tienen inspector.
+  const signers = inspection.printed?.signers || {}
+  const inspectors = [signers.inspector || inspection.inspectorName, signers.second].map(titleName).filter(Boolean).join(' – ')
 
   const rows = extinguishers.map((e,i) => {
     const tb  = tipoBucket(e.type)
@@ -200,7 +204,7 @@ export function generateInspectionPDF(inspection, extinguishers, omitidos=[], br
       formatDate(e.lastHydroTest),
       e.homolograma&&e.homolograma!=='sin_homolograma'?e.homolograma.replace(/_/g,' ').toUpperCase():'',
       e.novedad||'',
-      inspection.inspectorName,
+      inspectors,
     ]
   })
   // La plantilla tiene 7 filas como mínimo: se completan con filas en blanco.
@@ -244,9 +248,9 @@ export function generateInspectionPDF(inspection, extinguishers, omitidos=[], br
   }
   doc.setTextColor(...BLACK)
   signatureLine(doc, 'Fecha', y, { tab: true, count: 29 }, formatDate(inspection.date))
-  signatureLine(doc, sig.inspector, y + 2 * LINE, { tab: false, count: 61 }, inspection.inspectorName)
-  signatureLine(doc, sig.responsable, y + 4 * LINE, { tab: true, count: 61 })
-  signatureLine(doc, sig.supervisor, y + 6 * LINE, { tab: true, count: 61 })
+  signatureLine(doc, sig.inspector, y + 2 * LINE, { tab: false, count: 61 }, inspectors)
+  signatureLine(doc, sig.responsable, y + 4 * LINE, { tab: true, count: 61 }, titleName(signers.officer))
+  signatureLine(doc, sig.supervisor, y + 6 * LINE, { tab: true, count: 61 }, titleName(signers.leader))
 
   // ── Pie: "Página: X de Y" abajo a la derecha, en todas las páginas ──
   const total = doc.getNumberOfPages()
