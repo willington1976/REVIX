@@ -84,6 +84,22 @@
 /* Ancho máximo de la app en pantallas grandes (en el celular no cambia nada) */
 :root { --app-width: 640px; }
 
+/* Hoy crece con la altura de la pantalla (hasta 640px queda en el mínimo). La suma de pendientes es ~1:
+   lo que gana la pantalla lo absorben la tarjeta del mes y las filas, sin agrandar el hueco sobre el botón. */
+:root {
+  --hoy-extra: (100dvh - 640px);
+  --hoy-pad:     clamp(16px, 16px + var(--hoy-extra) * .12,  48px);
+  --hoy-done:    clamp(44px, 44px + var(--hoy-extra) * .1,   72px);
+  --hoy-bar-gap: clamp(12px, 12px + var(--hoy-extra) * .05,  24px);
+  --hoy-section: clamp(20px, 20px + var(--hoy-extra) * .06,  36px);
+  --hoy-row:     clamp(48px, 48px + var(--hoy-extra) * .18,  96px);
+  --hoy-row-gap: clamp(10px, 10px + var(--hoy-extra) * .02,  16px);
+  --hoy-num:     clamp(24px, 24px + var(--hoy-extra) * .03,  32px);
+  --hoy-icon:    clamp(20px, 20px + var(--hoy-extra) * .025, 26px);
+}
+/* "Continuar inspección" ocupa unos 100px: con ella se crece menos. */
+:root:has([aria-label="Continuar inspección"]) { --hoy-extra: (100dvh - 740px); }
+
 /* Títulos y cifras grandes: Archivo (cero sin barra) con cifras tabulares */
 @utility font-title { font-family: 'Archivo', 'Arial Narrow', sans-serif; font-weight: 600; font-variant-numeric: tabular-nums lining-nums; }
 /* Placas y seriales */

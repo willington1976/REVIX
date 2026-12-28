@@ -31,6 +31,8 @@ Cajas de estado (alertas e insignias con caja). Las filas de estado de Hoy usan 
 - Cuerpo: Atkinson Hyperlegible Next 400 y 500, 16 px. No hay pesos mayores de 600.
 - Solo la inicial en mayúscula. Para textos que llegan en mayúsculas desde los datos se usa `sentence` (no se cambia el texto).
 
+Hoy crece con la altura de la pantalla: las variables `--hoy-*` de `tokens.css` van de su mínimo (640px de alto o menos) a un tope, y crecen menos cuando está "Continuar inspección".
+
 ## Forma, elevación y movimiento
 **Los cambios visuales se hacen solo en `tokens.css` o en los componentes compartidos**, nunca con estilos sueltos por pantalla.
 Prohibido: degradados, brillos, vidrio o blur, sombras de color o grandes y difusas, neumorfismo y animaciones con rebote.

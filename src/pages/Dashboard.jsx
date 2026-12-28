@@ -29,14 +29,14 @@ function Skeletons() {
   const late = useLoadTimeout(true)
   return (
     <div role="status" aria-label="Cargando">
-      <div aria-hidden="true" className="card p-4">
+      <div aria-hidden="true" className="card px-4 py-(--hoy-pad)">
         <div className="h-6 w-2/3 rounded-xs bg-line" />
         <div className="h-11 w-1/3 mt-3 rounded-xs bg-line" />
         <div className="h-2 mt-7 rounded-xs bg-line" />
       </div>
-      <div aria-hidden="true" className="h-5 w-1/2 mt-5 mb-2 rounded-xs bg-line" />
-      <div aria-hidden="true" className="grid gap-2.5">
-        {STATUS_CARDS.map(s => <div key={s.tab} className="h-12 rounded-xl bg-line" />)}
+      <div aria-hidden="true" className="h-5 w-1/2 mt-(--hoy-section) mb-2 rounded-xs bg-line" />
+      <div aria-hidden="true" className="grid gap-(--hoy-row-gap)">
+        {STATUS_CARDS.map(s => <div key={s.tab} className="h-(--hoy-row) rounded-xl bg-line" />)}
       </div>
       {late && <LoadingView className="mt-3 text-ink-2" timedOut onRetry={() => window.location.reload()} />}
     </div>
@@ -132,17 +132,17 @@ export default function Dashboard() {
                 <ActionButton as={Link} to="/extinguishers" variant="secondary" icon="ext" className="mt-3">Ir al Inventario</ActionButton>
               </section>
             ) : (
-              <section className="card p-4" aria-label={`Inspección de ${month.name}`}>
+              <section className="card px-4 py-(--hoy-pad)" aria-label={`Inspección de ${month.name}`}>
                 <div className="flex items-baseline justify-between gap-3">
                   <h2 className="font-medium">Inspección de {month.name}</h2>
                   <p className="shrink-0 text-[12px] text-ink-2 num">{daysLeftLabel(month.daysLeft)}</p>
                 </div>
                 <SiteSelect sites={sel.sites} value={siteId} onChange={sel.setSiteId} label="" />
                 <p className="mt-3 num text-ink-3">
-                  <b className="font-title font-medium text-[44px] leading-none text-ink">{progress.done}</b> <span className="text-[22px]">/ {progress.total}</span>
+                  <b className="font-title font-medium text-(length:--hoy-done) leading-none text-ink">{progress.done}</b> <span className="text-[length:calc(var(--hoy-done)/2)]">/ {progress.total}</span>
                 </p>
                 <p className="mt-1 text-[12px] text-ink-2">{plural(progress.total, 'equipo inspeccionado', 'equipos inspeccionados')} este mes</p>
-                <div className="h-2 mt-3 rounded-xs bg-line overflow-hidden" role="progressbar" aria-label="Equipos inspeccionados este mes"
+                <div className="h-2 mt-(--hoy-bar-gap) rounded-xs bg-line overflow-hidden" role="progressbar" aria-label="Equipos inspeccionados este mes"
                   aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done}>
                   <div className="h-full bg-ink" style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }} />
                 </div>
@@ -164,17 +164,17 @@ export default function Dashboard() {
             )}
 
             {data.extinguishers.length > 0 && (
-              <section className="mt-5" aria-label="Estado del inventario">
-                <h2 className="font-medium mb-2">Estado del inventario</h2>
-                <div className="grid gap-2.5">
+              <section className="mt-(--hoy-section)" aria-label="Estado del inventario">
+                <h2 className="text-[13px] font-medium mb-2">Estado del inventario</h2>
+                <div className="grid gap-(--hoy-row-gap)">
                   {STATUS_CARDS.map(s => {
                     const n = data.extinguishers.filter(e => inTab(e, s.tab)).length
                     return (
                       <Link key={s.tab} to={`/extinguishers?filter=${s.tab}`}
-                        className={`card ${s.border} pressable min-h-12 px-4 py-2 flex items-center gap-3`}>
-                        <Icon name={s.icon} size={20} className={s.color} />
-                        <span className="flex-1 min-w-0 text-[14px]">{plural(n, s.one, s.many)}</span>
-                        <span className={`font-title text-[24px] leading-none ${s.color}`}>{n}</span>
+                        className={`card ${s.border} pressable min-h-(--hoy-row) px-4 py-2 flex items-center gap-3`}>
+                        <Icon name={s.icon} className={`size-(--hoy-icon) ${s.color}`} />
+                        <span className="flex-1 min-w-0 text-[15px]">{plural(n, s.one, s.many)}</span>
+                        <span className={`font-title text-(length:--hoy-num) leading-none ${s.color}`}>{n}</span>
                         <Icon name="right" size={20} className="text-ink-3" />
                       </Link>
                     )
