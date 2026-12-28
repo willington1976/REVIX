@@ -8,6 +8,7 @@ import { TopBar, AppFooter } from '../components/AppShell'
 import NewUserForm from '../components/NewUserForm'
 import { ROLE_CFG } from '../utils/roles'
 import { plural } from '../utils/plural'
+import { matchKey } from '../utils/normalize'
 import { ActionButton, ConfirmSheet, EmptyState, ErrorNote, Icon, PlatePicture, Sheet, SheetAction, inputCls, labelCls } from '../components/ui'
 import { errorText } from '../lib/errorText'
 
@@ -20,6 +21,7 @@ export default function UserManagement() {
   const [confirm, setConfirm] = useState(null) // { type: 'delete'|'disable'|'role'|'transfer', user, value }
   const [orgs, setOrgs] = useState([]) // solo superadmin
   const [actionError, setActionError] = useState('')
+  const [search, setSearch] = useState('')
 
   const isSuperAdmin = profile?.role === 'superadmin'
   const isAdmin = profile?.role === 'admin' || isSuperAdmin
@@ -85,12 +87,16 @@ export default function UserManagement() {
   }
   const c = confirm && confirmation()
 
-  const grouped = users.reduce((acc,u) => {
+  const byOrg = (list) => list.reduce((acc,u) => {
     const k = u.orgId||'__none'
     if (!acc[k]) acc[k]=[]
     acc[k].push(u)
     return acc
   }, {})
+  const q = matchKey(search)
+  const shown = users.filter(u => matchKey(u.name).includes(q) || matchKey(u.email).includes(q))
+  const grouped = byOrg(shown)
+  const orgCount = Object.keys(byOrg(users)).length // el resumen cuenta todos, no solo los buscados
 
   if (showForm) return (
     <NewUserForm isSuperAdmin={isSuperAdmin} ownOrgId={orgId} orgs={orgs}
@@ -117,9 +123,14 @@ export default function UserManagement() {
           <p className="text-[15px] text-ink-2">{plural(users.filter(u=>u.active!==false).length, 'Usuario activo', 'Usuarios activos')}</p>
         </div>
         <div className="pb-2 pl-4">
-          <p className="font-title text-[28px] leading-none num">{Object.keys(grouped).length}</p>
-          <p className="text-[15px] text-ink-2">{plural(Object.keys(grouped).length, 'Organización', 'Organizaciones')}</p>
+          <p className="font-title text-[28px] leading-none num">{orgCount}</p>
+          <p className="text-[15px] text-ink-2">{plural(orgCount, 'Organización', 'Organizaciones')}</p>
         </div>
+      </div>
+
+      <div className="px-4 py-2">
+        <input type="search" value={search} onChange={e=>setSearch(e.target.value)} aria-label="Buscar usuario"
+          placeholder="Buscar nombre o correo..." autoComplete="off" spellCheck={false} className={inputCls}/>
       </div>
 
       {/* Lista de usuarios */}
@@ -163,8 +174,8 @@ export default function UserManagement() {
               })}
             </section>
           ))}
-          {users.length===0&&!loading&&(
-            <EmptyState art={false} title="Sin usuarios registrados" />
+          {shown.length===0&&(
+            <EmptyState art={false} title={users.length ? 'Sin resultados' : 'Sin usuarios registrados'} />
           )}
         </div>
       )}

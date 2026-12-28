@@ -9,7 +9,7 @@ import { createEnv, seed, U, PROJECT_ID } from './setup.js'
 
 process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080'
 process.env.FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
-const { createUserCore, setUserDisabledCore, deleteUserCore } = await import('../../functions/users.js')
+const { createUserCore, setUserDisabledCore, deleteUserCore, listSignersCore } = await import('../../functions/users.js')
 
 let env, app, auth, db
 const call = (core, uid, data) => core({ db, auth, caller: uid ? { uid } : undefined, data })
@@ -135,8 +135,21 @@ describe('setOrgUserDisabled / deleteOrgUser', () => {
   })
 })
 
-it('index.js exporta las tres funciones y usa v2', () => {
+it('index.js exporta las funciones y usa v2', () => {
   const src = readFileSync('functions/index.js', 'utf8')
-  for (const n of ['createOrgUser', 'setOrgUserDisabled', 'deleteOrgUser']) expect(src).toContain(`export const ${n} = onCall(options, `)
+  for (const n of ['createOrgUser', 'setOrgUserDisabled', 'deleteOrgUser', 'listOrgSigners']) expect(src).toContain(`export const ${n} = onCall(options, `)
   expect(src).toContain("firebase-functions/v2/https")
+})
+
+describe('listOrgSigners', () => {
+  it('un inspector recibe solo uid y nombre de los activos de SU organización', async () => {
+    const list = await call(listSignersCore, U.inspA, { orgId: 'orgA' })
+    expect(list.map(u => u.uid).sort()).toEqual([U.adminA, 'adminA2', U.inspA].sort())   // inspBlocked no sale
+    for (const u of list) expect(Object.keys(u).sort()).toEqual(['name', 'uid'])
+  })
+  it('no sirve para otra organización, ni sin sesión, ni desactivado', async () => {
+    await rejects(call(listSignersCore, U.inspA, { orgId: 'orgB' }), 'permission-denied')
+    await rejects(call(listSignersCore, U.inspBlocked, { orgId: 'orgA' }), 'permission-denied')
+    await rejects(call(listSignersCore, null, { orgId: 'orgA' }), 'unauthenticated')
+  })
 })

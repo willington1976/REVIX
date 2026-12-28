@@ -101,3 +101,14 @@ describe('rutas antiguas (inspections/**, extinguishers/**): cerradas', () => {
     await assertSucceeds(getBytes(ref(store(U.inspA), 'organizations/orgA/extinguishers/e1_close')))
   })
 })
+
+describe('logos de plantillas oficiales', () => {
+  const path = 'formatTemplates/t1/logo-1.png'
+  it('solo el superadmin sube, y nunca se sobrescribe ni se borra', async () => {
+    await assertFails(up(U.adminA, path, 1000, 'image/png'))
+    await assertSucceeds(up(U.sa, path, 1000, 'image/png'))
+    await assertFails(up(U.sa, path, 1000, 'image/png'))
+    await assertFails(deleteObject(ref(store(U.sa), path)))
+    await assertSucceeds(getBytes(ref(store(U.inspB), path)))
+  })
+})

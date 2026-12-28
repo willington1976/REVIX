@@ -1,6 +1,6 @@
 import { describe, it, beforeAll, beforeEach, afterAll } from 'vitest'
 import { assertSucceeds, assertFails } from '@firebase/rules-unit-testing'
-import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where } from 'firebase/firestore'
+import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where, writeBatch } from 'firebase/firestore'
 import { createEnv, seed, U } from './setup.js'
 
 let env
@@ -306,5 +306,82 @@ describe('informes íntegros', () => {
     await assertFails(deleteDoc(doc(as(U.adminB), 'organizations/orgA/reports/r1')))
     await assertSucceeds(deleteDoc(doc(as(U.adminA), 'organizations/orgA/reports/r1')))
     await assertSucceeds(deleteDoc(doc(as(U.sa), 'organizations/orgB/reports/r1')))
+  })
+})
+
+describe('plantillas oficiales', () => {
+  beforeEach(() => env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'formatTemplates/t1'), { name: 'T1' })
+  }))
+  it('cualquier usuario activo las lee; desactivado o sin sesión, no', async () => {
+    for (const uid of [U.sa, U.adminA, U.inspB]) await assertSucceeds(getDocs(collection(as(uid), 'formatTemplates')))
+    await assertFails(getDoc(doc(as(U.inspBlocked), 'formatTemplates/t1')))
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'formatTemplates/t1')))
+  })
+  it('el admin y el inspector NO las escriben', async () => {
+    for (const uid of [U.adminA, U.inspA]) {
+      const db = as(uid)
+      await assertFails(setDoc(doc(db, 'formatTemplates/nueva'), { name: 'x' }))
+      await assertFails(updateDoc(doc(db, 'formatTemplates/t1'), { formCode: 'x' }))
+      await assertFails(deleteDoc(doc(db, 'formatTemplates/t1')))
+      await assertFails(setDoc(doc(db, 'templateUsage/t1'), { orgIds: [] }))
+    }
+  })
+  it('el superadmin crea, edita y borra una que nadie usa', async () => {
+    const db = as(U.sa)
+    await assertSucceeds(setDoc(doc(db, 'formatTemplates/nueva'), { name: 'x' }))
+    await assertSucceeds(updateDoc(doc(db, 'formatTemplates/t1'), { formCode: 'y' }))
+    await assertSucceeds(deleteDoc(doc(db, 'formatTemplates/t1')))
+  })
+  it('no se borra una plantilla en uso', async () => {
+    const db = as(U.sa)
+    await assertSucceeds(setDoc(doc(db, 'templateUsage/t1'), { orgIds: ['orgA'] }))
+    await assertFails(deleteDoc(doc(db, 'formatTemplates/t1')))
+  })
+})
+
+describe('organización con plantilla oficial', () => {
+  beforeEach(() => env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore()
+    await setDoc(doc(db, 'formatTemplates/t1'), { name: 'T1' })
+    await setDoc(doc(db, 'formatTemplates/t2'), { name: 'T2' })
+    await setDoc(doc(db, 'templateUsage/t1'), { orgIds: ['orgA'] })
+    await updateDoc(doc(db, 'organizations/orgA'), { templateId: 't1', icaoCode: 'SKYP' })
+  }))
+  const orgA = (uid) => doc(as(uid), 'organizations/orgA')
+  const header = { logoUrl: 'https://x/y.png', formCode: 'C', formVersion: '1', formApprovalDate: '1/1/2026', signatureLabels: { inspector: 'X' }, templateId: '', icaoCode: 'SKBO', name: 'Otro' }
+
+  it('el admin NO cambia el encabezado, la plantilla, el código OACI ni el nombre', async () => {
+    for (const [k, v] of Object.entries(header)) await assertFails(updateDoc(orgA(U.adminA), { [k]: v }))
+  })
+  it('con plantilla el admin no cambia el NIT; el superadmin sí', async () => {
+    await assertFails(updateDoc(orgA(U.adminA), { nit: '5' }))
+    await assertSucceeds(updateDoc(orgA(U.sa), { nit: '5' }))
+  })
+  it('el admin sí cambia stationLeader y ciudad', async () => {
+    await assertSucceeds(updateDoc(orgA(U.adminA), { stationLeader: 'Ana', city: 'Yopal' }))
+  })
+  it('el superadmin cambia todo eso', async () => {
+    await assertSucceeds(updateDoc(orgA(U.sa), { formCode: 'C', name: 'Oficial', icaoCode: 'SKBO', stationLeader: 'B' }))
+    await assertFails(updateDoc(orgA(U.sa), { icaoCode: 'sk1' }))
+  })
+  it('sin plantilla el admin edita como hoy, pero no asigna plantilla ni OACI', async () => {
+    const orgB = doc(as(U.adminB), 'organizations/orgB')
+    await assertSucceeds(updateDoc(orgB, { name: 'N', logoUrl: 'https://x', formCode: 'C', signatureLabels: {}, stationLeader: 'L' }))
+    await assertFails(updateDoc(orgB, { templateId: 't1' }))
+    await assertFails(updateDoc(orgB, { icaoCode: 'SKYP' }))
+  })
+  it('asignar o quitar la plantilla exige anotar el uso, y una plantilla en uso no se borra', async () => {
+    const db = as(U.sa)
+    await assertFails(updateDoc(orgA(U.sa), { templateId: 't2' }))
+    await assertFails(updateDoc(orgA(U.sa), { templateId: '' }))
+    await assertFails(deleteDoc(doc(db, 'formatTemplates/t1')))
+    const batch = writeBatch(db)
+    batch.update(doc(db, 'organizations/orgA'), { templateId: 't2' })
+    batch.set(doc(db, 'templateUsage/t1'), { orgIds: [] })
+    batch.set(doc(db, 'templateUsage/t2'), { orgIds: ['orgA'] })
+    await assertSucceeds(batch.commit())
+    await assertSucceeds(deleteDoc(doc(db, 'formatTemplates/t1')))
+    await assertFails(deleteDoc(doc(db, 'formatTemplates/t2')))
   })
 })

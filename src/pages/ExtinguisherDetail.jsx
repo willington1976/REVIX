@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import LoadingNote from '../components/LoadingNote'
 import { getDoc, updateDoc, deleteDoc, serverTimestamp, query, orderBy, limit, getDocs } from 'firebase/firestore'
-import { extinguisherDoc, reportsCol, extinguisherPhotoPath } from '../lib/paths'
+import { extinguisherDoc, extinguishersCol, reportsCol, extinguisherPhotoPath } from '../lib/paths'
 import { commit } from '../lib/offlineWrite'
 import { compressImage, enqueuePhoto } from '../lib/photoQueue'
 import { syncPhotos } from '../lib/photoSync'
@@ -11,7 +11,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { QRCodeCanvas as QRCode } from 'qrcode.react'
 import { encodeQRPayload } from '../utils/qrHelpers'
 import { TopBar, AppFooter } from '../components/AppShell'
-import { ActionButton, ConfirmSheet, DateField, ErrorNote, FieldError, Icon, InspectionTag, Num, PlatePicture, StatusPlate, TagField, TagFields, inputCls, labelCls } from '../components/ui'
+import { ActionButton, ConfirmSheet, DateField, ErrorNote, FieldError, Icon, InspectionTag, Num, PlatePicture, StatusPlate, TagField, TagFields, inputCls, labelCls, typed } from '../components/ui'
 import { worstStatus, LEVEL_LABEL, hydroIntervalYears, hydroExpiryDate } from '../utils/expiry'
 import SiteSelect from '../components/SiteSelect'
 import { EXTINGUISHER_TYPES, defaultHydroYears } from '../utils/extinguisherTypes'
@@ -19,6 +19,7 @@ import { toOptionState, fromOptionState, zoneModel, zoneValue, OTHER } from '../
 import { formatDate } from '../utils/formatDate'
 import { plural } from '../utils/plural'
 import { errorText } from '../lib/errorText'
+import { code, freeText, matchKey, properName } from '../utils/normalize'
 
 const TYPES = EXTINGUISHER_TYPES
 
@@ -103,15 +104,21 @@ export default function ExtinguisherDetail() {
     // Si el usuario no tocó el tipo, se conserva exactamente el guardado.
     const finalType = fromOptionState(typeSel) || ext.type
     setErrors({})
-    if (!String(form.zone || '').trim()) { setErrors({ zone: 'Indica la zona', save: 'Indica la zona' }); return }
+    const zone = properName(form.zone)
+    if (!zone) { setErrors({ zone: 'Indica la zona', save: 'Indica la zona' }); return }
+    const data = { serial: code(form.serial), placa: code(form.placa), zone, exactLocation: freeText(form.exactLocation) }
+    if (!data.serial) { setErrors({ save: 'Indica el serial' }); return }
     setSaving(true)
     try {
+      // Solo si cambió el serial: no puede quedar igual al de otro extintor.
+      if (matchKey(data.serial) !== matchKey(ext.serial)) {
+        const all = await getDocs(extinguishersCol(orgId))
+        const dup = all.docs.find(d => d.id !== id && matchKey(d.data().serial) === matchKey(data.serial))
+        if (dup) { setErrors({ save: `Ya existe un extintor con serial "${dup.data().serial}" en el inventario.` }); return }
+      }
       await commit(updateDoc(extinguisherDoc(orgId, id), {
-        serial: form.serial,
-        placa: form.placa || '',
-        zone: form.zone,
+        ...data,
         siteId: form.siteId || '',
-        exactLocation: form.exactLocation,
         type: finalType,
         capacity: form.capacity,
         capacityUnit: form.capacityUnit,
@@ -122,7 +129,8 @@ export default function ExtinguisherDetail() {
         homolograma: form.homolograma || '',
         updatedAt: serverTimestamp(),
       }), { ref: extinguisherDoc(orgId, id) })
-      setExt(f => ({ ...f, ...form, type: finalType, hydroIntervalYears: Number(form.hydroIntervalYears) || defaultHydroYears(finalType) }))
+      setForm(p => ({ ...p, ...data }))
+      setExt(f => ({ ...f, ...form, ...data, type: finalType, hydroIntervalYears: Number(form.hydroIntervalYears) || defaultHydroYears(finalType) }))
       setEditing(false)
     } catch (err) {
       setErrors({ save: 'Error al guardar: ' + errorText(err) })
@@ -264,12 +272,12 @@ export default function ExtinguisherDetail() {
           {editing ? (
             <>
               <Field label="Serial / Código">
-                <input value={form.serial} onChange={e=>set('serial',e.target.value)} className={inputCls}/>
+                <input {...typed.code} value={form.serial} onChange={e=>set('serial',e.target.value)} className={inputCls}/>
               </Field>
               <SiteSelect sites={sites} value={form.siteId||''} onChange={v=>set('siteId',v)}/>
               {zm.freeOnly ? (
                 <Field label="Zona" error={errors.zone}>
-                  <input value={form.zone||''} onChange={e=>set('zone',e.target.value)} className={inputCls}/>
+                  <input {...typed.text} value={form.zone||''} onChange={e=>set('zone',e.target.value)} className={inputCls}/>
                 </Field>
               ) : (
                 <Field label="Zona" error={errors.zone}>
@@ -278,13 +286,13 @@ export default function ExtinguisherDetail() {
                     {zm.options.map(z=><option key={z} value={z}>{z}</option>)}
                   </select>
                   {zm.choice===OTHER && (
-                    <input value={zm.custom} onChange={e=>set('zone', zoneValue(zm,{custom:e.target.value}))}
+                    <input {...typed.text} value={zm.custom} onChange={e=>set('zone', zoneValue(zm,{custom:e.target.value}))}
                       placeholder="Especifica la zona" className={`${inputCls} mt-2`}/>
                   )}
                 </Field>
               )}
               <Field label="Ubicación exacta">
-                <input value={form.exactLocation} onChange={e=>set('exactLocation',e.target.value)} className={inputCls}/>
+                <input {...typed.text} value={form.exactLocation} onChange={e=>set('exactLocation',e.target.value)} className={inputCls}/>
               </Field>
               <Field label="Tipo">
                 <select value={typeSel.choice}
@@ -324,7 +332,7 @@ export default function ExtinguisherDetail() {
               <p className="font-title text-[18px]">Datos institucionales</p>
 
               <Field label="# Placa de inventario">
-                <input value={form.placa||''} onChange={e=>set('placa',e.target.value)}
+                <input {...typed.code} value={form.placa||''} onChange={e=>set('placa',e.target.value)}
                   placeholder="PLACA-2024-001" className={`${inputCls} num`}/>
               </Field>
 

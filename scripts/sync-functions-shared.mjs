@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-export const SHARED_FILES = ['expiry.js', 'extinguisherTypes.js']
+export const SHARED_FILES = ['expiry.js', 'extinguisherTypes.js', 'normalize.js']
 
 export function syncShared() {
   const dest = join(root, 'functions', 'shared')

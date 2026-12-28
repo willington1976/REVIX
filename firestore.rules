@@ -28,16 +28,39 @@ service cloud.firestore {
     // Escritura reservada al admin de la org: org activa (el superadmin siempre puede)
     function canAdminWrite(orgId) { return isSuperAdmin() || (isOrgAdmin(orgId) && orgIsActive(orgId)); }
 
+    // ── Plantilla oficial de una organización ────────────────────
+    // Al asignar o quitar templateId, templateUsage debe quedar al día en el mismo batch.
+    function usedBy(templateId, orgId) {
+      return orgId in getAfter(/databases/$(database)/documents/templateUsage/$(templateId)).data.orgIds;
+    }
+    function canLink(templateId, orgId) {
+      return templateId == ''
+        || (existsAfter(/databases/$(database)/documents/formatTemplates/$(templateId)) && usedBy(templateId, orgId));
+    }
+    function validIcao() { return request.resource.data.get('icaoCode', '').matches('^([A-Z]{4})?$'); }
+    function superAdminOrgUpdate(orgId) {
+      let before = resource.data.get('templateId', '');
+      let after = request.resource.data.get('templateId', '');
+      return isSuperAdmin() && validIcao()
+        && (before == after || (canLink(after, orgId) && (before == '' || !usedBy(before, orgId))));
+    }
+    // Lo que el admin puede editar. Con plantilla oficial, ni el encabezado, ni el nombre, ni el NIT.
+    function adminOrgKeys() {
+      return resource.data.get('templateId', '') == ''
+        ? ['name', 'nit', 'city', 'logoUrl', 'formCode', 'formVersion', 'formApprovalDate',
+           'signatureLabels', 'stationLeader', 'updatedAt']
+        : ['city', 'stationLeader', 'updatedAt'];
+    }
+
     // ── organizations/{orgId} ────────────────────────────────────
     match /organizations/{orgId} {
       allow read: if canRead(orgId);
-      allow create, delete: if isSuperAdmin();
-      // El admin solo edita datos de identidad; sector y active son del superadmin.
-      allow update: if isSuperAdmin()
-        || (canAdminWrite(orgId)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-                 'name', 'nit', 'city', 'logoUrl', 'formCode', 'formVersion',
-                 'formApprovalDate', 'signatureLabels', 'updatedAt']));
+      allow create: if isSuperAdmin() && validIcao() && canLink(request.resource.data.get('templateId', ''), orgId);
+      allow delete: if isSuperAdmin();
+      // El admin solo edita datos de identidad; sector, active, templateId e icaoCode son del superadmin.
+      allow update: if superAdminOrgUpdate(orgId)
+        || (isOrgAdmin(orgId) && orgIsActive(orgId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(adminOrgKeys()));
 
       match /sites/{siteId} {
         allow read: if canRead(orgId);
@@ -72,6 +95,23 @@ service cloud.firestore {
         allow delete: if (sameOrg(orgId) && orgIsActive(orgId) && draftId == request.auth.uid)
           || isOrgAdmin(orgId);
       }
+    }
+
+    // ── Plantillas oficiales de formato ──────────────────────────
+    // Las lee cualquier usuario activo; solo el superadmin las escribe.
+    match /formatTemplates/{templateId} {
+      allow read: if isAuth() && isActiveUser();
+      allow create, update: if isSuperAdmin();
+      // No se borra una plantilla que use alguna organización (ver templateUsage).
+      allow delete: if isSuperAdmin()
+        && (!exists(/databases/$(database)/documents/templateUsage/$(templateId))
+            || get(/databases/$(database)/documents/templateUsage/$(templateId)).data.get('orgIds', []).size() == 0);
+    }
+
+    // Qué organizaciones usan cada plantilla: las reglas no pueden consultar, así que se anota
+    // en el mismo batch que cambia organizations/{orgId}.templateId.
+    match /templateUsage/{templateId} {
+      allow read, write: if isSuperAdmin();
     }
 
     // ── users/{uid} ──────────────────────────────────────────────

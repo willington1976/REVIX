@@ -11,6 +11,7 @@ import { TopBar } from '../components/AppShell'
 import { ActionButton, BottomNav, EmptyState, ErrorNote, Icon, Num, PlatePicture, StatusPlate, inputCls } from '../components/ui'
 import { formatDate } from '../utils/formatDate'
 import { byPlaca } from '../utils/byPlaca'
+import { matchKey } from '../utils/normalize'
 import { plural } from '../utils/plural'
 import { errorText } from '../lib/errorText'
 
@@ -50,8 +51,8 @@ export default function ExtinguisherList() {
   }, [orgId])
 
   const filtered = extinguishers.filter(sel.matches).filter(e => {
-    const q = search.toLowerCase()
-    const match = e.serial?.toLowerCase().includes(q)||e.zone?.toLowerCase().includes(q)||e.type?.toLowerCase().includes(q)
+    const q = matchKey(search)
+    const match = [e.serial, e.placa, e.zone, e.type].some(v => matchKey(v).includes(q))
     if (!match) return false
     if (filter==='all') return true
     const b = statusBadge(e)

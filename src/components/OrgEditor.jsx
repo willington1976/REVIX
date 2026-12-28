@@ -1,34 +1,27 @@
-import { useState } from 'react'
-import { updateDoc, serverTimestamp } from 'firebase/firestore'
-import { uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage'
+import { useEffect, useState } from 'react'
+import { updateDoc, writeBatch, serverTimestamp } from 'firebase/firestore'
+import { db } from '../firebase'
+import { formatSource, trackTemplateUse } from '../lib/templates'
+import { uploadBytes, getDownloadURL } from 'firebase/storage'
 import { orgDoc, brandingLogoRef } from '../lib/paths'
 import { toast } from '../lib/toast'
-import { DEFAULT_SIGNATURE_LABELS, SIGNATURE_LIMITS, validateSignatureLabels } from '../utils/signatureLabels'
-import { ActionButton, ConfirmSheet, ErrorNote, Field, inputCls } from './ui'
+import HeaderFields from './HeaderFields'
+import { headerData, headerErrors, headerForm, logoError, logoExt } from '../utils/headerForm'
+import { ActionButton, ConfirmSheet, ErrorNote, Field, inputCls, typed } from './ui'
 import { errorText } from '../lib/errorText'
+import { nit as toNit, properName, titleName } from '../utils/normalize'
 
 const SECTORS = ['Empresa','Aeropuerto','Colegio','Hospital','Conjunto residencial','Otro']
-const MAX_LOGO_BYTES = 1024 * 1024
-const LOGO_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg' }
-
-const SIG_FIELDS = [
-  { key: 'inspector', formKey: 'sigInspector', label: 'Inspector (firma 1)', options: ['Bombero Inspector', 'Brigadista', 'Inspector SST', 'Técnico HSE', 'Coordinador de brigada'] },
-  { key: 'responsable', formKey: 'sigResponsable', label: 'Responsable (firma 2)', options: ['Oficial de Servicio', 'Coordinador SST', 'Jefe de mantenimiento', 'Responsable de la sede'] },
-  { key: 'supervisor', formKey: 'sigSupervisor', label: 'Supervisor (firma 3)', options: ['Líder de Estación', 'Jefe de brigada', 'Supervisor HSE', 'Gerente de la sede'] },
-  { key: 'column', formKey: 'sigColumn', label: 'Encabezado de la columna de firma', options: ['FIRMA BOMBERO QUE EFECTUÓ LA REVISIÓN', 'FIRMA BRIGADISTA QUE EFECTUÓ LA REVISIÓN', 'FIRMA DE QUIEN EFECTUÓ LA REVISIÓN'] },
-]
-
-const Sub = ({ children }) => <h3 className="font-title text-[16px] leading-tight pt-2">{children}</h3>
 
 // Datos de la organización y su identidad para el PDF.
-// El sector y el estado activo solo los cambia el superadmin (canEditStatus).
-export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
+// Sector, estado activo, plantilla oficial y código OACI solo los cambia el superadmin (canEditStatus).
+// Con plantilla, el encabezado se muestra en solo lectura y el admin tampoco cambia el nombre ni el NIT.
+export default function OrgEditor({ org, canEditStatus = false, templates = [], onSaved }) {
   const [form, setForm] = useState({
     name: org.name || '', nit: org.nit || '', city: org.city || '',
     sector: org.sector || 'Empresa', active: org.active !== false,
-    formCode: org.formCode || '', formVersion: org.formVersion || '', formApprovalDate: org.formApprovalDate || '',
-    sigInspector: org.signatureLabels?.inspector || '', sigResponsable: org.signatureLabels?.responsable || '',
-    sigSupervisor: org.signatureLabels?.supervisor || '', sigColumn: org.signatureLabels?.column || '',
+    ...headerForm(org),
+    templateId: org.templateId || '', icaoCode: org.icaoCode || '', stationLeader: org.stationLeader || '',
   })
   const [logoUrl, setLogoUrl] = useState(org.logoUrl || '')
   const [saving, setSaving] = useState(false)
@@ -37,62 +30,68 @@ export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
   const [confirmOff, setConfirmOff] = useState(false)
   const [newLogo, setNewLogo] = useState(null) // archivo pendiente de confirmar
   const set = (k, v) => { setForm(p => ({ ...p, [k]: v })); setErrors({}) }
-  const sigErrors = validateSignatureLabels({
-    inspector: form.sigInspector, responsable: form.sigResponsable, supervisor: form.sigSupervisor, column: form.sigColumn,
-  })
-  const resetSignatures = () => setForm(p => ({ ...p, sigInspector: '', sigResponsable: '', sigSupervisor: '', sigColumn: '' }))
+  const linked = !!form.templateId
+  const locked = !canEditStatus && linked  // admin con plantilla: nombre y NIT fijos
+  const lockCls = locked ? 'bg-page text-ink-2' : ''
+  const sigErrors = linked ? {} : headerErrors(form)
+
+  // El admin no recibe la lista: lee la plantilla de su organización.
+  const [ownTemplate, setOwnTemplate] = useState(null)
+  useEffect(() => {
+    if (canEditStatus || !org.templateId) return
+    formatSource(org).then(setOwnTemplate)
+      .catch(err => setErrors({ logo: 'No se pudo cargar el formato oficial: ' + errorText(err) }))
+  }, [org.templateId])  // eslint-disable-line react-hooks/exhaustive-deps
+  const template = canEditStatus ? templates.find(t => t.id === form.templateId) : ownTemplate
 
   const handleSave = async (confirmed) => {
     const found = {}
-    if (!form.name.trim()) found.name = 'El nombre es obligatorio'
-    if (!form.nit.trim()) found.nit = 'El NIT es obligatorio'
-    if (Object.keys(sigErrors).length) found.save = 'Revisa los cargos que firman'
+    if (!locked && !form.name.trim()) found.name = 'El nombre es obligatorio'
+    if (!locked && !form.nit.trim()) found.nit = 'El NIT es obligatorio'
+    if (canEditStatus && form.icaoCode && form.icaoCode.length !== 4) found.icaoCode = 'Son 4 letras, por ejemplo SKYP'
+    if (found.icaoCode) found.save = 'Revisa el código OACI'
+    else if (Object.keys(sigErrors).length) found.save = 'Revisa los cargos que firman'
     else if (found.name || found.nit) found.save = 'Nombre y NIT son obligatorios'
     setErrors(found)
     if (found.save) return
     if (canEditStatus && org.active !== false && !form.active && confirmed !== true) { setConfirmOff(true); return }
     setSaving(true)
     try {
+      const fixed = { stationLeader: titleName(form.stationLeader), ...(locked ? {} : { name: properName(form.name), nit: toNit(form.nit) }) }
       const data = {
-        name: form.name.trim(), nit: form.nit.trim(), city: form.city.trim(),
-        formCode: form.formCode.trim(), formVersion: form.formVersion.trim(),
-        formApprovalDate: form.formApprovalDate.trim(),
-        signatureLabels: {
-          inspector: form.sigInspector.trim(), responsable: form.sigResponsable.trim(),
-          supervisor: form.sigSupervisor.trim(), column: form.sigColumn.trim(),
-        },
+        city: form.city.trim(), ...fixed,
+        ...(linked ? {} : headerData(form)),
+        ...(canEditStatus ? { sector: form.sector, active: form.active, templateId: form.templateId, icaoCode: form.icaoCode } : {}),
         updatedAt: serverTimestamp(),
-        ...(canEditStatus ? { sector: form.sector, active: form.active } : {}),
       }
-      await updateDoc(orgDoc(org.id), data)
+      const before = org.templateId || ''
+      if (canEditStatus && form.templateId !== before) {
+        const batch = writeBatch(db)
+        batch.update(orgDoc(org.id), data)
+        trackTemplateUse(batch, org.id, before, form.templateId)
+        await batch.commit()
+      } else await updateDoc(orgDoc(org.id), data)
+      setForm(p => ({ ...p, ...fixed }))
       onSaved?.({ ...org, ...data, logoUrl })
       toast('Organización actualizada')
     } catch (err) { setErrors({ save: 'Error al guardar: ' + errorText(err) }) } finally { setSaving(false) }
   }
 
-  const handleLogo = (e) => {
-    const file = e.target.files[0]
-    e.target.value = ''
-    if (!file) return
-    const ext = LOGO_TYPES[file.type]
-    setErrors({})
-    if (!ext) { setErrors({ logo: 'El logo debe ser PNG o JPG' }); return }
-    if (file.size > MAX_LOGO_BYTES) { setErrors({ logo: 'El logo no puede pesar más de 1 MB' }); return }
-    if (logoUrl) setNewLogo(file)   // reemplazar borra el anterior: se confirma
+  const handleLogo = (file) => {
+    const problem = logoError(file)
+    setErrors({ logo: problem })
+    if (problem) return
+    if (logoUrl) setNewLogo(file)   // cambia el encabezado de los informes nuevos: se confirma
     else uploadLogo(file)
   }
 
   const uploadLogo = async (file) => {
-    const ext = LOGO_TYPES[file.type]
     setUploading(true)
     try {
-      const r = brandingLogoRef(org.id, ext)
+      const r = brandingLogoRef(org.id, `logo-${Date.now()}.${logoExt(file)}`)
       await uploadBytes(r, file, { contentType: file.type })
       const url = await getDownloadURL(r)
       await updateDoc(orgDoc(org.id), { logoUrl: url, updatedAt: serverTimestamp() })
-      // Si antes había un logo con otra extensión, se borra para no dejar huérfanos
-      const other = ext === 'png' ? 'jpg' : 'png'
-      try { await deleteObject(brandingLogoRef(org.id, other)) } catch { /* no existía */ }
       setLogoUrl(url)
       onSaved?.({ ...org, ...form, logoUrl: url })
     } catch (err) { setErrors({ logo: 'Error al subir el logo: ' + errorText(err) }) } finally { setUploading(false) }
@@ -100,9 +99,12 @@ export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
 
   return (
     <div className="flex flex-col gap-3.5">
-      <Field label="Nombre *" error={errors.name}><input value={form.name} onChange={e=>set('name',e.target.value)} className={inputCls}/></Field>
+      <div className={locked ? 'grid grid-cols-1 min-[420px]:grid-cols-[1fr_8rem] gap-3.5' : ''}>
+        <Field label="Nombre *" error={errors.name}><input {...typed.text} value={form.name} onChange={e=>set('name',e.target.value)} readOnly={locked} className={`${inputCls} ${lockCls}`}/></Field>
+        {locked && <Field label="Código OACI"><input value={form.icaoCode || '—'} readOnly className={`${inputCls} ${lockCls}`}/></Field>}
+      </div>
       <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5">
-        <Field label="NIT *" error={errors.nit}><input value={form.nit} onChange={e=>set('nit',e.target.value)} className={`${inputCls} num`}/></Field>
+        <Field label="NIT *" error={errors.nit}><input {...typed.code} value={form.nit} onChange={e=>set('nit',e.target.value)} readOnly={locked} className={`${inputCls} num ${lockCls}`}/></Field>
         <Field label="Ciudad"><input value={form.city} onChange={e=>set('city',e.target.value)} className={inputCls}/></Field>
       </div>
       {canEditStatus && (
@@ -120,38 +122,35 @@ export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
         </div>
       )}
 
-      <Sub>Encabezado del informe PDF (opcional)</Sub>
-      <div className="flex items-center gap-3.5">
-        <div className="size-16 shrink-0 bg-white border border-border rounded-md flex items-center justify-center overflow-hidden">
-          {logoUrl ? <img src={logoUrl} alt="logo" className="max-w-full max-h-full"/>
-                   : <span className="font-title text-[14px]">REVIX</span>}
+      <Field label="Líder de Estación">
+        <input {...typed.person} value={form.stationLeader} onChange={e=>set('stationLeader',e.target.value)} maxLength={80} className={inputCls}/>
+        <p className="text-[14px] text-ink-2 mt-1">Sale en la línea de firma de los informes. Vacío, queda en blanco.</p>
+      </Field>
+      {canEditStatus && (
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5">
+          <Field label="Plantilla oficial">
+            <select value={form.templateId} onChange={e=>set('templateId',e.target.value)} className={inputCls}>
+              <option value="">Sin plantilla (encabezado propio)</option>
+              {templates.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Código OACI" error={errors.icaoCode}>
+            <input {...typed.code} value={form.icaoCode} onChange={e=>set('icaoCode',e.target.value.toUpperCase().replace(/[^A-Z]/g,''))} maxLength={4} placeholder="SKYP" className={inputCls}/>
+          </Field>
         </div>
-        <label className={`inline-flex items-center justify-center min-h-12 px-4 rounded-md bg-surface border border-border font-medium text-[15px] cursor-pointer ${uploading ? 'text-ink-2' : ''}`}>
-          {uploading ? 'Subiendo...' : (logoUrl ? 'Cambiar logo' : 'Subir logo')}
-          <input type="file" accept="image/png,image/jpeg" onChange={handleLogo} disabled={uploading} className="hidden"/>
-        </label>
-      </div>
-      <p className="text-[14px] text-ink-2">PNG o JPG, máximo 1 MB. Sin logo se usa el de REVIX.</p>
-      <ErrorNote>{errors.logo}</ErrorNote>
-      <div className="grid grid-cols-1 min-[480px]:grid-cols-3 gap-3">
-        <Field label="Código"><input value={form.formCode} onChange={e=>set('formCode',e.target.value)} placeholder="MSER 5.0-12-006" className={`${inputCls} num`}/></Field>
-        <Field label="Versión"><input value={form.formVersion} onChange={e=>set('formVersion',e.target.value)} placeholder="04" className={`${inputCls} num`}/></Field>
-        <Field label="Aprobación"><input value={form.formApprovalDate} onChange={e=>set('formApprovalDate',e.target.value)} placeholder="29/11/2022" className={`${inputCls} num`}/></Field>
-      </div>
-      <p className="text-[14px] text-ink-2">La fila de control documental aparece siempre en el PDF. Si dejas un campo vacío, sale en blanco para llenarlo a mano.</p>
+      )}
 
-      <Sub>Cargos que firman el formato</Sub>
-      <p className="text-[14px] text-ink-2">Elige una sugerencia o escribe el cargo. Vacío usa el texto del formato.</p>
-      {SIG_FIELDS.map(f => (
-        <Field key={f.key} label={f.label}>
-          <input list={`sig-${f.key}`} value={form[f.formKey]} onChange={e=>set(f.formKey,e.target.value)}
-            placeholder={DEFAULT_SIGNATURE_LABELS[f.key]} maxLength={SIGNATURE_LIMITS[f.key] + 20}
-            aria-invalid={!!sigErrors[f.key]} className={inputCls}/>
-          <datalist id={`sig-${f.key}`}>{f.options.map(o => <option key={o} value={o}/>)}</datalist>
-          {sigErrors[f.key] && <p role="alert" className="text-[14px] text-red mt-1">{sigErrors[f.key]}</p>}
-        </Field>
-      ))}
-      <ActionButton variant="secondary" size="md" onClick={resetSignatures}>Restablecer textos del formato</ActionButton>
+      {!linked ? (
+        <HeaderFields title="Encabezado del informe PDF (opcional)" form={form} set={set} setForm={setForm}
+          logoUrl={logoUrl} uploading={uploading} onLogo={handleLogo} error={errors.logo}/>
+      ) : (
+        <>
+          <p className="text-[14px] font-medium">Formato oficial administrado por REVIX{canEditStatus ? '. Se edita en Plantillas oficiales.' : ''}</p>
+          {template
+            ? <HeaderFields title="Encabezado del informe PDF" form={headerForm(template)} logoUrl={template.logoUrl} readOnly/>
+            : <ErrorNote>{errors.logo}</ErrorNote>}
+        </>
+      )}
 
       <ErrorNote>{errors.save}</ErrorNote>
       <ActionButton variant="primary" size="lg" onClick={handleSave} disabled={saving}>
@@ -167,7 +166,7 @@ export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
       {newLogo && (
         <ConfirmSheet title={`¿Reemplazar el logo de ${org.name}?`} confirmLabel="Reemplazar"
           onConfirm={()=>{ setNewLogo(null); uploadLogo(newLogo) }} onCancel={()=>setNewLogo(null)}>
-          <p>El logo actual se borra y los informes usarán {newLogo.name}.</p>
+          <p>Los informes nuevos usarán {newLogo.name}. Los ya emitidos conservan el anterior.</p>
         </ConfirmSheet>
       )}
     </div>

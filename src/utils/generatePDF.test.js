@@ -55,4 +55,15 @@ describe('generateInspectionPDF', () => {
     expect(pdf.getNumberOfPages()).toBeGreaterThanOrEqual(2)
     expect(text(pdf)).toContain('Página:')
   })
+  it('firmantes con mayúscula inicial; segundo inspector con raya, oficial y líder', () => {
+    const t = text(generateInspectionPDF({ ...insp, inspectorName: 'willington peña montenegro',
+      printed: { signers: { inspector: 'willington peña montenegro', second: 'ana ruiz', officer: 'carla núñez', leader: 'luis mora' } } }, [item]))
+    for (const s of ['Willington Peña Montenegro \x96 Ana Ruiz', 'Carla Núñez', 'Luis Mora']) expect(t).toContain(s)
+    expect(t).not.toContain('willington')
+  })
+  it('el nombre del aeropuerto y el código OACI no se imprimen: el formato no tiene ese campo', () => {
+    const t = text(generateInspectionPDF({ ...insp, printed: { orgName: 'El Alcaraván', icaoCode: 'SKYP' } }, [item]))
+    expect(t).not.toContain('SKYP')
+    expect(t).not.toContain('Alcarav')
+  })
 })

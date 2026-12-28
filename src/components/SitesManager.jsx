@@ -4,8 +4,9 @@ import { sitesCol, siteDoc, extinguishersCol, reportsCol } from '../lib/paths'
 import { ZONES } from '../utils/extinguisherTypes'
 import { OTHER } from '../utils/otherOption'
 import { plural } from '../utils/plural'
-import { ActionButton, ConfirmSheet, ErrorNote, FieldError, Icon, Num, PlatePicture, inputCls, labelCls } from './ui'
+import { ActionButton, ConfirmSheet, ErrorNote, FieldError, Icon, Num, PlatePicture, inputCls, labelCls, typed } from './ui'
 import { errorText } from '../lib/errorText'
+import { freeText, matchKey, properName } from '../utils/normalize'
 
 const SUGGESTED_ZONES = ZONES.filter(z => z !== OTHER)
 
@@ -26,10 +27,10 @@ function SiteCard({ orgId, site, siteCount, activeCount, onChanged }) {
   const isActive = site.active !== false
 
   const addZone = () => {
-    const z = newZone.trim()
+    const z = properName(newZone)
     setErrors({})
     if (!z) return
-    if (zones.some(x => x.toLowerCase() === z.toLowerCase())) { setErrors({ newZone: 'Esa zona ya existe' }); return }
+    if (zones.some(x => matchKey(x) === matchKey(z))) { setErrors({ newZone: 'Esa zona ya existe' }); return }
     setZones(p => [...p, z]); setNewZone('')
   }
   const renameZone = (i, v) => setZones(p => p.map((z, j) => (j === i ? v : z)))
@@ -40,12 +41,13 @@ function SiteCard({ orgId, site, siteCount, activeCount, onChanged }) {
     if (!name.trim()) { setErrors({ name: 'La sede necesita un nombre' }); return }
     // Vaciar el texto no quita la zona: para quitarla está su botón, que confirma.
     if (zones.some(z => !z.trim())) { setErrors({ zones: 'Hay una zona sin nombre: escríbelo o quítala con su botón' }); return }
-    const clean = zones.map(z => z.trim())
-    if (new Set(clean.map(z => z.toLowerCase())).size !== clean.length) { setErrors({ zones: 'Hay zonas repetidas' }); return }
+    const clean = zones.map(properName)
+    if (new Set(clean.map(matchKey)).size !== clean.length) { setErrors({ zones: 'Hay zonas repetidas' }); return }
     setSaving(true)
     try {
-      await updateDoc(siteDoc(orgId, site.id), { name: name.trim(), address: address.trim(), zones: clean })
-      setZones(clean)
+      const data = { name: properName(name), address: freeText(address) }
+      await updateDoc(siteDoc(orgId, site.id), { ...data, zones: clean })
+      setName(data.name); setAddress(data.address); setZones(clean)
       await onChanged()
     } catch (err) { setErrors({ action: 'Error al guardar la sede: ' + errorText(err) }) } finally { setSaving(false) }
   }
@@ -106,8 +108,8 @@ function SiteCard({ orgId, site, siteCount, activeCount, onChanged }) {
       {open && (
         <div className="px-3.5 pb-3.5 pt-3 flex flex-col gap-3.5 border-t border-line">
           <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
-            <div><label className={labelCls}>Nombre</label><input value={name} onChange={e=>setName(e.target.value)} className={inputCls}/><FieldError>{errors.name}</FieldError></div>
-            <div><label className={labelCls}>Dirección</label><input value={address} onChange={e=>setAddress(e.target.value)} className={inputCls}/></div>
+            <div><label className={labelCls}>Nombre</label><input {...typed.text} value={name} onChange={e=>setName(e.target.value)} className={inputCls}/><FieldError>{errors.name}</FieldError></div>
+            <div><label className={labelCls}>Dirección</label><input {...typed.text} value={address} onChange={e=>setAddress(e.target.value)} className={inputCls}/></div>
           </div>
 
           <div>
@@ -120,7 +122,7 @@ function SiteCard({ orgId, site, siteCount, activeCount, onChanged }) {
             <div className="flex flex-col gap-2">
               {zones.map((z, i) => (
                 <div key={i} className="flex gap-2">
-                  <input value={z} onChange={e=>renameZone(i, e.target.value)} aria-label={`Zona ${i+1}`} className={inputCls}/>
+                  <input {...typed.text} value={z} onChange={e=>renameZone(i, e.target.value)} aria-label={`Zona ${i+1}`} className={inputCls}/>
                   <button onClick={()=>setZoneToRemove(i)} aria-label="Eliminar zona"
                     className="size-12 shrink-0 flex items-center justify-center bg-surface border border-red text-red rounded-md">
                     <Icon name="trash" size={20} />
@@ -128,7 +130,7 @@ function SiteCard({ orgId, site, siteCount, activeCount, onChanged }) {
                 </div>
               ))}
               <div className="flex gap-2">
-                <input value={newZone} onChange={e=>setNewZone(e.target.value)} placeholder="Nueva zona" aria-label="Nueva zona"
+                <input {...typed.text} value={newZone} onChange={e=>setNewZone(e.target.value)} placeholder="Nueva zona" aria-label="Nueva zona"
                   onKeyDown={e=>{ if (e.key==='Enter') addZone() }} className={inputCls}/>
                 <button onClick={addZone} aria-label="Agregar zona"
                   className="size-12 shrink-0 flex items-center justify-center bg-ink text-white rounded-md">
@@ -211,7 +213,7 @@ export default function SitesManager({ orgId, onChanged }) {
     setNameError(''); setCreateError('')
     if (!newSite.name.trim()) { setNameError('Escribe el nombre de la sede'); return }
     try {
-      await addDoc(sitesCol(orgId), { name: newSite.name.trim(), address: newSite.address.trim(), active: true, zones: [] })
+      await addDoc(sitesCol(orgId), { name: properName(newSite.name), address: freeText(newSite.address), active: true, zones: [] })
       setNewSite({ name: '', address: '' })
       await changed()
     } catch (err) { setCreateError('Error al crear la sede: ' + errorText(err)) }
@@ -225,8 +227,8 @@ export default function SitesManager({ orgId, onChanged }) {
       <h3 className="font-title text-[18px] leading-tight pb-2 border-b border-border">Sedes</h3>
       {sites.map(s => <SiteCard key={s.id} orgId={orgId} site={s} siteCount={sites.length} activeCount={activeCount} onChanged={changed}/>)}
       <div className="flex flex-col min-[480px]:flex-row gap-2 mt-1">
-        <input value={newSite.name} onChange={e=>setNewSite(p=>({...p,name:e.target.value}))} placeholder="Nueva sede" aria-label="Nueva sede" className={inputCls}/>
-        <input value={newSite.address} onChange={e=>setNewSite(p=>({...p,address:e.target.value}))} placeholder="Dirección" aria-label="Dirección de la nueva sede" className={inputCls}/>
+        <input {...typed.text} value={newSite.name} onChange={e=>setNewSite(p=>({...p,name:e.target.value}))} placeholder="Nueva sede" aria-label="Nueva sede" className={inputCls}/>
+        <input {...typed.text} value={newSite.address} onChange={e=>setNewSite(p=>({...p,address:e.target.value}))} placeholder="Dirección" aria-label="Dirección de la nueva sede" className={inputCls}/>
         <button onClick={create} aria-label="Agregar sede"
           className="h-12 min-[480px]:size-12 shrink-0 flex items-center justify-center bg-ink text-white rounded-md">
           <Icon name="plus" />

@@ -2,6 +2,7 @@
 // finos: toda la lógica y las validaciones viven aquí, y reciben `db` y `auth` por parámetro
 // para poder probarlas contra los emuladores.
 import { HttpsError } from 'firebase-functions/v2/https'
+import { email as toEmail, titleName } from './shared/normalize.js'
 
 export const MIN_PASSWORD = 10
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -28,7 +29,7 @@ async function assertOrgAccess({ db }, who, orgId) {
 
 export async function createUserCore({ db, auth, caller, data }) {
   const who = await getCaller({ db, caller })
-  const name = str(data?.name), email = str(data?.email).toLowerCase()
+  const name = titleName(str(data?.name)), email = toEmail(str(data?.email))
   const password = typeof data?.password === 'string' ? data.password : ''
   const role = data?.role
   if (!name || name.length > 120) throw new HttpsError('invalid-argument', 'Escribe el nombre completo')
@@ -100,6 +101,22 @@ export async function setUserDisabledCore({ db, auth, caller, data }) {
   if (data.disabled) await auth.revokeRefreshTokens(uid)
   await db.collection('users').doc(uid).update({ active: !data.disabled })
   return { uid, disabled: data.disabled }
+}
+
+// Nombres de los usuarios activos de una organización, para elegir firmantes del informe.
+// Un inspector no puede leer los perfiles de otros: aquí solo salen uid y nombre.
+export async function listSignersCore({ db, caller, data }) {
+  if (!caller?.uid) throw new HttpsError('unauthenticated', 'Inicia sesión para continuar')
+  const me = (await db.collection('users').doc(caller.uid).get()).data()
+  const orgId = str(data?.orgId)
+  if (!me || me.active === false || !orgId || !['admin', 'inspector'].includes(me.role) || me.orgId !== orgId) {
+    throw denied('Solo puedes ver los usuarios de tu organización')
+  }
+  const snap = await db.collection('users').where('orgId', '==', orgId).get()
+  return snap.docs
+    .map(d => ({ uid: d.id, name: str(d.data().name), active: d.data().active, role: d.data().role }))
+    .filter(u => u.name && u.active !== false && ['admin', 'inspector'].includes(u.role))
+    .map(({ uid, name }) => ({ uid, name }))
 }
 
 export async function deleteUserCore({ db, auth, caller, data }) {

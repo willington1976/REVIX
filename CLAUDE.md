@@ -20,7 +20,10 @@ Pasos de consola del usuario, en orden y con casillas: [`docs/SEGURIDAD.md`](doc
 |---|---|---|---|
 | Ver empresas | todas | la suya | la suya |
 | Crear empresas, cambiar sector o activarlas | sí | no | no |
-| Editar datos y logo de la empresa | sí | sí | no |
+| Editar datos de la empresa | sí | sí (con plantilla oficial: ni nombre, ni NIT, ni encabezado) | no |
+| Editar logo, clave, versión, fecha y cargos | sí | solo sin plantilla oficial | no |
+| Plantillas oficiales, asignarlas y código OACI | sí | no (lee la suya) | no (lee la suya) |
+| Editar el Líder de Estación | sí | sí | no |
 | Ver sedes, extintores e informes | todas (soporte: solo lectura en pantalla) | sí | sí |
 | Gestionar sedes y extintores | según reglas (la pantalla no, en soporte) | sí | no |
 | Inspeccionar y emitir informes | no | sí | sí |
@@ -32,6 +35,38 @@ Pasos de consola del usuario, en orden y con casillas: [`docs/SEGURIDAD.md`](doc
 | Desactivar / eliminar usuarios | todos menos él mismo | solo inspectores, nunca él mismo | no |
 
 Desactivar y eliminar se validan en `functions/users.js` (la fuente de verdad); las reglas impiden que el admin cambie desde el navegador el perfil de otro admin. Con la empresa inactiva sus usuarios no escriben nada. Las `functions` y las reglas de Firestore de este cambio (rama `admin-eliminar`) **ya están desplegadas en producción** (26/12/2026).
+
+## Plantillas oficiales y firmas (rama `plantilla-oficial`)
+El PDF reproduce el formato MSER 5.0-12-006 v04 de la Aerocivil, que **no se puede modificar** (estructura, textos, columnas, cargos, orden). No tiene campo para aeropuerto ni código OACI: no se imprimen; el código solo nombra el archivo (`SKYP_Revision_extintores_AAAA-MM.pdf`).
+- `formatTemplates/{id}`: `name`, `logoUrl`, `formCode`, `formVersion`, `formApprovalDate`, `signatureLabels`. La lee cualquier usuario activo; solo el superadmin escribe (Organizaciones → Plantillas oficiales). La app no borra plantillas.
+- `organizations/{orgId}`: `templateId` e `icaoCode` (solo superadmin), `stationLeader` (superadmin y admin). Con `templateId` mandan los datos de la plantilla; los propios de la organización quedan guardados sin usarse.
+- `templateUsage/{templateId}.orgIds` (solo superadmin): quién usa cada plantilla, porque las reglas no pueden consultar. Cambiar `templateId` exige actualizarlo en el mismo batch (`trackTemplateUse`), y una plantilla en uso no se puede borrar. Si se edita `templateId` a mano en la consola, actualizarlo también.
+- Logos: rutas con marca de tiempo (`formatTemplates/{id}/logo-*`, `organizations/{orgId}/branding/logo-*`) que la app nunca sobrescribe ni borra, para que los informes emitidos conserven el suyo.
+- Cada informe guarda `printed` (`src/utils/printed.js`): formato, logo, organización, OACI, sede y firmantes. Su PDF sale de ahí (`reportBranding` en `src/lib/templates.js`). Los informes anteriores usan el encabezado vigente y solo llevan el nombre del inspector.
+- Firmantes: el segundo inspector y el Oficial de Servicio se eligen en el resumen (opcionales) y van en los borradores. La lista sale de la callable `listOrgSigners` (solo uid y nombre; un inspector no puede leer perfiles) y se guarda en el dispositivo; sin ella queda "Otro: escribir nombre". El Líder sale de `stationLeader`. Muestras: `docs/formatos/muestras/`.
+
+### Configurar Aerocivil y vincular El Alcaraván (lo hace el usuario, después de desplegar)
+1. Superadmin → Cuenta → Organizaciones → abrir El Alcaraván → comprobar logo, clave `MSER 5.0-12-006`, versión `04`, fecha `29/11/2022` y cargos.
+2. Allí mismo, "Crear plantilla a partir de esta organización" (con conexión).
+3. En la pantalla que se abre, cambiar el nombre a "Aerocivil, MSER 5.0-12-006 v04" → Guardar plantilla.
+4. Volver a organizaciones → El Alcaraván → Plantilla oficial: la creada · Código OACI `SKYP` · nombre oficial · Líder de Estación → Guardar organización.
+5. Comprobar con un admin que el encabezado aparece en solo lectura, y generar un informe de prueba.
+
+## Escritura de los datos (rama `normalizar-escritura`)
+`src/utils/normalize.js` (sin imports: se copia a `functions/shared/`) define cómo se escribe cada dato. Se normaliza **al guardar**; un campo o formulario nuevo debe usarlo, y poner en el input `typed.*` (`components/ui/fields.js`).
+
+| Tipo | Función | Campos | Regla | Teclado (`typed`) |
+|---|---|---|---|---|
+| Nombre de persona | `titleName` | nombre de usuario, Líder de Estación, segundo inspector y oficial escritos a mano | sin espacios sobrantes; mayúscula inicial por palabra; de, del, la, las, los, y, e en minúscula salvo al inicio | `person` |
+| Código | `code` | placa, serial, código OACI | sin espacios sobrantes; todo en mayúsculas | `code` |
+| NIT | `nit` | NIT | sin espacios; en mayúsculas | `code` |
+| Correo | `email` | correos | sin espacios; en minúsculas | `email` |
+| Texto libre | `freeText` | ubicación exacta, novedad, dirección de sede | sin espacios sobrantes (conserva saltos de línea); primera letra en mayúscula y el resto tal cual | `text` |
+| Nombre de lugar o empresa | `properName` | organización, sede, zona (también la del extintor) | igual que texto libre | `text` |
+
+- Comparar y buscar con `matchKey`: ignora mayúsculas, tildes, espacios y guiones ("y-01" = "Y 01"). La usan el serial repetido (registrar y editar extintor), las zonas repetidas y la búsqueda de Inventario y de Usuarios.
+- No se normalizan: textos del formato oficial y plantillas, checklist, informes emitidos, ciudad ni tipo personalizado.
+- **Datos existentes:** callable `normalizeOrgData` (`functions/normalizeData.js`, solo superadmin; Organizaciones → "Normalizar datos"). Simula por defecto; aplicar pide NORMALIZAR. Toca `users.name`, `organizations` (stationLeader, icaoCode, nit; no el nombre), sedes (nombre, dirección, zonas) y extintores (placa, serial, zona, ubicación). Nunca `reports` ni `formatTemplates`. Un serial o placa que quedaría repetido en la organización, o unas zonas repetidas, se reportan como conflicto y no se aplican.
 
 ## Dónde están las acciones
 - **Hoy:** solo alerta de vencidos, estado del mes y "Nueva inspección" (el superadmin sin modo soporte ve el selector de organización).
@@ -58,6 +93,7 @@ Todas pasan por `ConfirmSheet` (`src/components/ui/ConfirmSheet.jsx`); una acci�
 | Desactivar organización · reemplazar su logo | normal | |
 | Reemplazar la foto de un extintor · quitar la foto de evidencia | normal | |
 | "Marcar todo como OK" cuando hay alguna Falla | normal | |
+| Normalizar datos existentes (superadmin) | reforzada | NORMALIZAR |
 | Emitir el informe (no se puede editar después) | normal (botón oscuro, no rojo) | |
 | Cerrar sesión | normal (no borra nada) | |
 

@@ -6,7 +6,7 @@ import { reportTitle } from '../utils/reportMeta'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
 import { useAuth } from '../contexts/AuthContext'
-import { loadOrgBranding } from '../utils/branding'
+import { reportBranding } from '../lib/templates'
 import { TopBar } from '../components/AppShell'
 import { BottomNav, EmptyState, ErrorNote, Icon, Num, PlatePicture } from '../components/ui'
 import { formatDate } from '../utils/formatDate'
@@ -56,7 +56,7 @@ export default function Reports() {
       }))
       // jsPDF y las fuentes del PDF se descargan solo ahora, al generar el informe
       const { generateInspectionPDF } = await import('../utils/generatePDF')
-      const pdf = generateInspectionPDF(r, items, r.omitidos||[], await loadOrgBranding(org))
+      const pdf = generateInspectionPDF(r, items, r.omitidos||[], await reportBranding(r, org))
       const { file: fileName, title } = reportTitle(r)
       const blob = pdf.output('blob')
       const file = new File([blob], fileName, {type:'application/pdf'})

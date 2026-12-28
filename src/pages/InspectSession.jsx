@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { doc, getDoc, setDoc, deleteDoc, getDocs, serverTimestamp } from 'firebase/firestore'
-import { extinguishersCol, extinguisherDoc, reportsCol, draftDoc, inspectionPhotoPath } from '../lib/paths'
+import { orgDoc, extinguishersCol, extinguisherDoc, reportsCol, draftDoc, inspectionPhotoPath } from '../lib/paths'
 import { commit } from '../lib/offlineWrite'
 import { compressImage, enqueuePhoto } from '../lib/photoQueue'
 import { syncPhotos } from '../lib/photoSync'
@@ -15,11 +15,19 @@ import { decodeQRPayload } from '../utils/qrHelpers'
 import { loadOrgBranding } from '../utils/branding'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
-import { ActionButton, ConfirmSheet, DateField, ErrorNote, FieldError, GaugeIllustration, Icon, Logo, Num, PlatePicture, ProgressBoxes, Sheet, StatusPlate, labelCls, textareaCls } from '../components/ui'
+import SignerField from '../components/SignerField'
+import { NO_SIGNER, signerName } from '../utils/signers'
+import { printedData } from '../utils/printed'
+import { formatSource } from '../lib/templates'
+import { withTimeout } from '../lib/withTimeout'
+import { loadSigners } from '../lib/signerList'
+import { resolveSignatureLabels } from '../utils/signatureLabels'
+import { ActionButton, ConfirmSheet, DateField, ErrorNote, FieldError, GaugeIllustration, Icon, Logo, Num, PlatePicture, ProgressBoxes, Sheet, StatusPlate, labelCls, textareaCls, typed } from '../components/ui'
 import { formatDate } from '../utils/formatDate'
 import { byPlaca } from '../utils/byPlaca'
 import { plural } from '../utils/plural'
 import { errorText } from '../lib/errorText'
+import { freeText } from '../utils/normalize'
 
 const CHECKS = [
   { key:'pressure', label:'Manómetro en zona verde' },
@@ -67,6 +75,9 @@ export default function InspectSession() {
   const [photo, setPhoto] = useState(null)
   const [photoPreview, setPhotoPreview] = useState(null)
   const [inspected, setInspected] = useState([])
+  const [second, setSecond] = useState(NO_SIGNER)     // segundo inspector (opcional)
+  const [officer, setOfficer] = useState(NO_SIGNER)   // oficial de servicio (opcional)
+  const [people, setPeople] = useState([])            // usuarios activos de la organización
   const [scanError, setScanError] = useState('')
   const [camError, setCamError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -89,17 +100,47 @@ export default function InspectSession() {
     return () => { alive = false }
   }, [orgId, user.uid])
 
+  useEffect(() => {
+    let alive = true
+    loadSigners(orgId).then(list => { if (alive) setPeople(list) })
+    return () => { alive = false }
+  }, [orgId])
+
+  // El formato oficial y su logo se dejan listos al empezar: al emitir puede no haber conexión.
+  const formatRef = useRef(null)   // { templateId, source }
+  useEffect(() => {
+    if (!org?.templateId) return
+    formatSource(org).then(source => { formatRef.current = { templateId: org.templateId, source }; return loadOrgBranding(source) })
+      .catch(console.error)
+  }, [org?.templateId])  // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Lo que se va a imprimir, con la organización y la plantilla más recientes que se puedan leer.
+  const currentFormat = async () => {
+    let current = org
+    try {
+      const snap = await withTimeout(getDoc(orgDoc(orgId)), 5000)
+      if (snap.exists()) current = snap.data()
+    } catch { /* sin conexión: la organización ya cargada */ }
+    if (!current?.templateId) return { current, source: current }
+    try { return { current, source: await withTimeout(formatSource(current), 5000) } }
+    catch (err) {
+      if (formatRef.current?.templateId !== current.templateId) throw err
+      return { current, source: formatRef.current.source }
+    }
+  }
+
   // Autoguardado en cada cambio (solo cuando ya se decidió retomar/descartar)
   useEffect(() => {
     if (localDraft !== false || inspected.length === 0) return
-    saveInspection(orgId, user.uid, { sessionDate, startTime, siteId: sel.siteId, inspected }).catch(console.error)
-  }, [inspected, sessionDate, startTime, sel.siteId, localDraft, orgId, user.uid])
+    saveInspection(orgId, user.uid, { sessionDate, startTime, siteId: sel.siteId, inspected, second, officer }).catch(console.error)
+  }, [inspected, second, officer, sessionDate, startTime, sel.siteId, localDraft, orgId, user.uid])
 
   const resumeLocal = () => {
     setSessionDate(localDraft.sessionDate || sessionDate)
     if (localDraft.startTime) setStartTime(localDraft.startTime)
     if (localDraft.siteId) sel.setSiteId(localDraft.siteId)
     setInspected(localDraft.inspected)
+    setSecond(localDraft.second || NO_SIGNER); setOfficer(localDraft.officer || NO_SIGNER)
     setLocalDraft(false)
   }
   const discardLocal = () => { clearInspection(orgId, user.uid).catch(console.error); setLocalDraft(false); setConfirm(null) }
@@ -178,7 +219,7 @@ export default function InspectSession() {
       zone:currentExt.zone, exactLocation:currentExt.exactLocation, type:currentExt.type,
       capacity:`${currentExt.capacity} ${currentExt.capacityUnit}`,
       lastHydroTest:currentExt.lastHydroTest||'', homolograma:currentExt.homolograma||'',
-      checks, novedad: novedad.trim(), photo, result:hasNovedad?'novedad':'ok',
+      checks, novedad: freeText(novedad), photo, result:hasNovedad?'novedad':'ok',
     }])
     setEditandoLast(false)
     setPhase('scanning')
@@ -220,6 +261,7 @@ export default function InspectSession() {
         inspectorName: profile.name,
         inspectorUid: user.uid,
         inspected: inspected.map(({photo:_,...rest})=>rest), // exclude File objects
+        second, officer,
         savedAt: serverTimestamp(),
       }), { ref: draftDoc(orgId, user.uid), onSynced: () => clearInspection(orgId, user.uid).catch(console.error) })
       toast(`Sesión ${out==='queued'?'pendiente de sincronizar':'guardada'}. Llevas ${inspected.length} ${plural(inspected.length, 'extintor inspeccionado', 'extintores inspeccionados')}. Puedes retomar mañana.`, { ms:8000 })
@@ -241,6 +283,7 @@ export default function InspectSession() {
       const saved = snap.data()
       setSessionDate(saved.sessionDate || sessionDate)
       setInspected(saved.inspected || [])
+      setSecond(saved.second || NO_SIGNER); setOfficer(saved.officer || NO_SIGNER)
       setDraft(saved.inspected || [])
       setShowDraftModal(false)
     } catch(err) { setActionError('Error al retomar: '+errorText(err)) }
@@ -294,8 +337,13 @@ export default function InspectSession() {
       })
       const endTime = new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'})
       const omitidos = pending.map(e=>({serial:e.serial,zone:e.zone,exactLocation:e.exactLocation}))
+      const { current, source } = await currentFormat()
+      const printed = printedData({
+        source, org:current, orgName:current?.name||orgName, siteName:sel.site?.name,
+        inspector:profile.name, second:signerName(second), officer:signerName(officer),
+      })
       const data = {
-        orgId, orgName:orgName||orgId, orgNit:org?.nit||'',
+        orgId, orgName:orgName||orgId, orgNit:org?.nit||'', printed,
         siteId:sel.siteId||'', siteName:sel.site?.name||'',
         date:sessionDate, startTime, endTime, inspectorName:profile.name, inspectorUid:user.uid,
         items, omitidos, totalRegistered:allExt.length, totalInspected:items.length,
@@ -320,7 +368,7 @@ export default function InspectSession() {
         setGenPdf(true)
         // jsPDF y las fuentes del PDF se descargan solo ahora
         const { generateInspectionPDF } = await import('../utils/generatePDF')
-        const pdfDoc = generateInspectionPDF(data,items,omitidos,await loadOrgBranding(org))
+        const pdfDoc = generateInspectionPDF(data,items,omitidos,await loadOrgBranding(printed))
         const { file: fileName, title } = reportTitle(data)
         const file = new File([pdfDoc.output('blob')], fileName, { type:'application/pdf' })
         if (navigator.canShare && navigator.canShare({ files:[file] })) {
@@ -641,7 +689,7 @@ export default function InspectSession() {
             <label className={labelCls} htmlFor="obs-novedad">
               Observaciones {hasNovedad?<span className="text-red">· requerida</span>:'· opcional'}
             </label>
-            <textarea id="obs-novedad" value={novedad} onChange={e=>{setNovedad(e.target.value); setNovedadError('')}} rows={3}
+            <textarea id="obs-novedad" {...typed.text} value={novedad} onChange={e=>{setNovedad(e.target.value); setNovedadError('')}} rows={3}
               placeholder="Describe la novedad encontrada..."
               className={`${textareaCls} ${hasNovedad&&!novedad ? '!border-red' : ''}`}/>
             <FieldError>{novedadError}</FieldError>
@@ -722,6 +770,18 @@ export default function InspectSession() {
             {pending.map((e,i)=><p key={i}><b className="font-cond">{e.serial}</b> · {e.zone}</p>)}
           </div>
         )}
+
+        <div className="px-4 space-y-3">
+          <p className="font-title text-[18px] pb-2 border-b border-border">Firmas del informe</p>
+          <div>
+            <p className="text-[14px] text-ink-2">{resolveSignatureLabels(org?.signatureLabels).inspector}</p>
+            <p className="font-medium">{profile?.name}</p>
+          </div>
+          <SignerField label="Segundo inspector" value={second} onChange={setSecond}
+            names={people.filter(p => p.uid !== user.uid).map(p => p.name)}/>
+          <SignerField label={resolveSignatureLabels(org?.signatureLabels).responsable} value={officer} onChange={setOfficer}
+            names={people.map(p => p.name)}/>
+        </div>
 
         <div className="border-t border-line">
           {inspected.map((item,i)=>(
