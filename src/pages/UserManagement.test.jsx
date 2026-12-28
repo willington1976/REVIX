@@ -48,6 +48,8 @@ describe('Gestión de usuarios', () => {
     expect(dialog).toContain('beto@x.com')
     expect(dialog).toContain('Se eliminará su cuenta y ya no podrá entrar. Los informes que hizo se conservan.')
     await click(button(el, 'Desactivar en su lugar'))
+    expect(setOrgUserDisabled).not.toHaveBeenCalled()
+    await click(button(el.querySelector('[role="dialog"]'), 'Desactivar'))
     expect(setOrgUserDisabled).toHaveBeenCalledWith({ uid: 'b', disabled: true })
     expect(deleteOrgUser).not.toHaveBeenCalled()
   })

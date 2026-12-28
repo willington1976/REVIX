@@ -4,7 +4,7 @@ import { uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage'
 import { orgDoc, brandingLogoRef } from '../lib/paths'
 import { toast } from '../lib/toast'
 import { DEFAULT_SIGNATURE_LABELS, SIGNATURE_LIMITS, validateSignatureLabels } from '../utils/signatureLabels'
-import { ActionButton, ErrorNote, Field, inputCls } from './ui'
+import { ActionButton, ConfirmSheet, ErrorNote, Field, inputCls } from './ui'
 import { errorText } from '../lib/errorText'
 
 const SECTORS = ['Empresa','Aeropuerto','Colegio','Hospital','Conjunto residencial','Otro']
@@ -34,13 +34,15 @@ export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [errors, setErrors] = useState({})
+  const [confirmOff, setConfirmOff] = useState(false)
+  const [newLogo, setNewLogo] = useState(null) // archivo pendiente de confirmar
   const set = (k, v) => { setForm(p => ({ ...p, [k]: v })); setErrors({}) }
   const sigErrors = validateSignatureLabels({
     inspector: form.sigInspector, responsable: form.sigResponsable, supervisor: form.sigSupervisor, column: form.sigColumn,
   })
   const resetSignatures = () => setForm(p => ({ ...p, sigInspector: '', sigResponsable: '', sigSupervisor: '', sigColumn: '' }))
 
-  const handleSave = async () => {
+  const handleSave = async (confirmed) => {
     const found = {}
     if (!form.name.trim()) found.name = 'El nombre es obligatorio'
     if (!form.nit.trim()) found.nit = 'El NIT es obligatorio'
@@ -48,6 +50,7 @@ export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
     else if (found.name || found.nit) found.save = 'Nombre y NIT son obligatorios'
     setErrors(found)
     if (found.save) return
+    if (canEditStatus && org.active !== false && !form.active && confirmed !== true) { setConfirmOff(true); return }
     setSaving(true)
     try {
       const data = {
@@ -67,7 +70,7 @@ export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
     } catch (err) { setErrors({ save: 'Error al guardar: ' + errorText(err) }) } finally { setSaving(false) }
   }
 
-  const handleLogo = async (e) => {
+  const handleLogo = (e) => {
     const file = e.target.files[0]
     e.target.value = ''
     if (!file) return
@@ -75,6 +78,12 @@ export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
     setErrors({})
     if (!ext) { setErrors({ logo: 'El logo debe ser PNG o JPG' }); return }
     if (file.size > MAX_LOGO_BYTES) { setErrors({ logo: 'El logo no puede pesar más de 1 MB' }); return }
+    if (logoUrl) setNewLogo(file)   // reemplazar borra el anterior: se confirma
+    else uploadLogo(file)
+  }
+
+  const uploadLogo = async (file) => {
+    const ext = LOGO_TYPES[file.type]
     setUploading(true)
     try {
       const r = brandingLogoRef(org.id, ext)
@@ -148,6 +157,19 @@ export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
       <ActionButton variant="primary" size="lg" onClick={handleSave} disabled={saving}>
         {saving ? 'Guardando...' : 'Guardar organización'}
       </ActionButton>
+
+      {confirmOff && (
+        <ConfirmSheet title={`¿Desactivar ${org.name}?`} confirmLabel="Desactivar"
+          onConfirm={()=>{ setConfirmOff(false); handleSave(true) }} onCancel={()=>setConfirmOff(false)}>
+          <p>Sus usuarios no podrán guardar nada hasta que la actives de nuevo. Los datos se conservan.</p>
+        </ConfirmSheet>
+      )}
+      {newLogo && (
+        <ConfirmSheet title={`¿Reemplazar el logo de ${org.name}?`} confirmLabel="Reemplazar"
+          onConfirm={()=>{ setNewLogo(null); uploadLogo(newLogo) }} onCancel={()=>setNewLogo(null)}>
+          <p>El logo actual se borra y los informes usarán {newLogo.name}.</p>
+        </ConfirmSheet>
+      )}
     </div>
   )
 }

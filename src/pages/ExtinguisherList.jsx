@@ -36,6 +36,7 @@ export default function ExtinguisherList() {
   const [printError, setPrintError] = useState('')
   const navigate = useNavigate()
   const isInspector = profile?.role === 'inspector'
+  const canRegister = profile?.role === 'admin' && !readOnly
   const sel = useSiteSelection()
   const [extinguishers, setExtinguishers] = useState([])
   const [loading, setLoading] = useState(true)
@@ -76,11 +77,11 @@ export default function ExtinguisherList() {
   return (
     <div className="min-h-dvh bg-page pb-nav">
       <TopBar title="Inventario de extintores"
-        right={!isInspector && !readOnly && (
-          <button onClick={()=>navigate('/extinguishers/new')} aria-label="Registrar extintor"
-            className="size-12 shrink-0 flex items-center justify-center bg-ink text-white rounded-md">
-            <Icon name="plus" size={24} />
-          </button>
+        right={canRegister && (
+          <ActionButton variant="primary" icon="plus" block={false} className="shrink-0 !px-3 !text-[14px]"
+            onClick={()=>navigate('/extinguishers/new')}>
+            Registrar extintor
+          </ActionButton>
         )}
       />
 

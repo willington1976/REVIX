@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { updatePassword, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth'
 import { useAuth } from '../contexts/AuthContext'
 import { TopBar } from '../components/AppShell'
@@ -19,7 +20,15 @@ const EyeBtn = ({show,onToggle}) => (
 )
 
 export default function MyAccount() {
-  const { user, profile, orgName, isSuperAdmin, logout } = useAuth()
+  const { user, profile, orgName, isSuperAdmin, readOnly, logout } = useAuth()
+  const navigate = useNavigate()
+  // En modo soporte /users redirige a Hoy: no se ofrece.
+  const adminLinks = ['admin', 'superadmin'].includes(profile?.role) ? [
+    ...(readOnly ? [] : [{ label:'Usuarios', sub:'Gestión de acceso', icon:'users', path:'/users' }]),
+    profile.role === 'admin'
+      ? { label:'Organización y sedes', sub:'Datos, logo, sedes y zonas', icon:'building', path:'/sites' }
+      : { label:'Organizaciones', sub:'Crear y gestionar clientes', icon:'users', path:'/organizations' },
+  ] : []
   const cfg = ROLE_CFG[profile?.role] || ROLE_CFG.inspector
 
   const [cur, setCur] = useState('')
@@ -68,6 +77,23 @@ export default function MyAccount() {
             </div>
           </div>
         </div>
+
+        {adminLinks.length > 0 && (
+          <section aria-label="Administración">
+            <h2 className="font-title text-[18px] leading-tight pb-2 border-b border-border">Administración</h2>
+            {adminLinks.map(a=>(
+              <button key={a.path} type="button" onClick={()=>navigate(a.path)}
+                className="flex w-[calc(100%+2rem)] -mx-4 min-h-16 px-4 items-center gap-3.5 text-left bg-surface border-b border-line">
+                <Icon name={a.icon} />
+                <span className="flex-1 min-w-0">
+                  <span className="block font-medium leading-tight">{a.label}</span>
+                  <span className="block text-[14px] text-ink-2">{a.sub}</span>
+                </span>
+                <Icon name="right" size={20} className="text-ink-3" />
+              </button>
+            ))}
+          </section>
+        )}
 
         {/* Cambiar contraseña */}
         <section>
@@ -132,7 +158,7 @@ export default function MyAccount() {
       </div>
 
       {showLogout && (
-        <Sheet onClose={()=>setShowLogout(false)} title="¿Cerrar sesión?" subtitle="Confirma que deseas salir de REVIX.">
+        <Sheet title="¿Cerrar sesión?" subtitle="Confirma que deseas salir de REVIX.">
           <div className="grid grid-cols-2 gap-2.5 px-4 pt-2">
             <ActionButton variant="secondary" onClick={()=>setShowLogout(false)}>Cancelar</ActionButton>
             <ActionButton variant="primary" onClick={logout}>Salir</ActionButton>

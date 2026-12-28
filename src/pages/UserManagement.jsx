@@ -8,7 +8,7 @@ import { TopBar, AppFooter } from '../components/AppShell'
 import NewUserForm from '../components/NewUserForm'
 import { ROLE_CFG } from '../utils/roles'
 import { plural } from '../utils/plural'
-import { ActionButton, EmptyState, ErrorNote, Icon, PlatePicture, Sheet, SheetAction, inputCls, labelCls } from '../components/ui'
+import { ActionButton, ConfirmSheet, EmptyState, ErrorNote, Icon, PlatePicture, Sheet, SheetAction, inputCls, labelCls } from '../components/ui'
 import { errorText } from '../lib/errorText'
 
 export default function UserManagement() {
@@ -17,13 +17,12 @@ export default function UserManagement() {
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
   const [sheet, setSheet] = useState(null) // user object for bottom sheet
-  const [confirmDelete, setConfirmDelete] = useState(null)
+  const [confirm, setConfirm] = useState(null) // { type: 'delete'|'disable'|'role'|'transfer', user, value }
   const [orgs, setOrgs] = useState([]) // solo superadmin
   const [actionError, setActionError] = useState('')
 
   const isSuperAdmin = profile?.role === 'superadmin'
   const isAdmin = profile?.role === 'admin' || isSuperAdmin
-  const [confirmDelete2, setConfirmDelete2] = useState(null)
 
   useEffect(() => { loadUsers() }, [orgId])
 
@@ -45,19 +44,46 @@ export default function UserManagement() {
 
   const orgNameOf = (id) => orgs.find(o=>o.id===id)?.name || (id===orgId && orgName) || 'Organización sin nombre'
 
-  // Si la acción falla, la hoja queda abierta con el mensaje.
-  const run = async (action) => {
-    setActionError('')
-    try { await action() }
-    catch (err) { setActionError('Error: '+errorText(err)); return }
-    setConfirmDelete(null); setSheet(null); loadUsers()
-  }
-  const handleTransfer = (userId, newOrgId) => run(() => updateDoc(userDoc(userId), { orgId:newOrgId }))
-  const handleChangeRole = (userId, newRole) => run(() => updateDoc(userDoc(userId), { role:newRole }))
   // El admin solo gestiona inspectores; la regla real está en functions/users.js
   const canManage = (u) => u.id !== user?.uid && (isSuperAdmin || (isAdmin && u.role === 'inspector' && u.orgId === orgId))
-  const handleToggleActive = (u) => run(() => setOrgUserDisabled({ uid:u.id, disabled: u.active!==false }))
-  const handleDeleteUser = (u) => run(() => deleteOrgUser({ uid:u.id }))   // también borra la cuenta de Auth
+  const done = () => { setConfirm(null); setSheet(null); loadUsers() }
+  const ask = (type, u, value) => { setSheet(null); setConfirm({ type, user:u, value }) }
+
+  // Activar no es destructivo: va directo y, si falla, la hoja queda abierta con el mensaje.
+  const handleActivate = async (u) => {
+    setActionError('')
+    try { await setOrgUserDisabled({ uid:u.id, disabled:false }) }
+    catch (err) { setActionError('Error: '+errorText(err)); return }
+    done()
+  }
+
+  // Cada acción destructiva con su hoja. Si run() falla, ConfirmSheet muestra el error.
+  const confirmation = () => {
+    const { type, user:u, value } = confirm
+    return {
+      delete: {
+        title:`¿Eliminar a ${u.name}?`, confirmLabel:'Eliminar', requireText:'ELIMINAR',
+        run:() => deleteOrgUser({ uid:u.id }),   // también borra la cuenta de Auth
+        text:'Se eliminará su cuenta y ya no podrá entrar. Los informes que hizo se conservan.',
+      },
+      disable: {
+        title:`¿Desactivar a ${u.name}?`, confirmLabel:'Desactivar',
+        run:() => setOrgUserDisabled({ uid:u.id, disabled:true }),
+        text:'No podrá entrar hasta que lo actives de nuevo.',
+      },
+      role: {
+        title:`¿Cambiar el rol de ${u.name}?`, confirmLabel:'Cambiar rol',
+        run:() => updateDoc(userDoc(u.id), { role:value }),
+        text:`Pasará de ${ROLE_CFG[u.role]?.label} a ${ROLE_CFG[value]?.label} y cambiarán sus permisos.`,
+      },
+      transfer: {
+        title:`¿Trasladar a ${u.name}?`, confirmLabel:'Trasladar',
+        run:() => updateDoc(userDoc(u.id), { orgId:value }),
+        text:`Pasará a ${orgNameOf(value)} y dejará de ver los datos de ${u.orgId ? orgNameOf(u.orgId) : 'la plataforma'}.`,
+      },
+    }[type]
+  }
+  const c = confirm && confirmation()
 
   const grouped = users.reduce((acc,u) => {
     const k = u.orgId||'__none'
@@ -157,7 +183,7 @@ export default function UserManagement() {
                 {['inspector','admin','superadmin'].map(r => {
                   const active = sheet.role===r
                   return (
-                    <button key={r} onClick={()=>handleChangeRole(sheet.id,r)} aria-pressed={active}
+                    <button key={r} onClick={()=>!active && ask('role', sheet, r)} aria-pressed={active}
                       className={`min-h-12 px-1 rounded-md border font-medium text-[14px] ${active ? 'bg-ink border-ink text-white' : 'bg-surface border-border text-ink'}`}>
                       {ROLE_CFG[r].label}
                     </button>
@@ -171,7 +197,7 @@ export default function UserManagement() {
           {isSuperAdmin && (
             <div className="px-4 py-3 border-t border-line">
               <label className={labelCls}>Trasladar a otra organización</label>
-              <select onChange={e=>e.target.value&&handleTransfer(sheet.id,e.target.value)} defaultValue="" className={inputCls}>
+              <select onChange={e=>e.target.value&&ask('transfer', sheet, e.target.value)} value="" aria-label="Trasladar a otra organización" className={inputCls}>
                 <option value="">Selecciona organización</option>
                 {orgs.filter(o=>o.id!==sheet.orgId).map(o=>(
                   <option key={o.id} value={o.id}>{o.name}</option>
@@ -181,36 +207,28 @@ export default function UserManagement() {
           )}
 
           {/* Acciones */}
-          <SheetAction icon={sheet.active===false ? 'check' : 'lock'} danger={sheet.active!==false} onClick={()=>handleToggleActive(sheet)}>
+          <SheetAction icon={sheet.active===false ? 'check' : 'lock'} danger={sheet.active!==false} onClick={()=>sheet.active===false ? handleActivate(sheet) : ask('disable', sheet)}>
             {sheet.active===false?'Activar usuario':'Desactivar usuario'}
           </SheetAction>
-          <SheetAction icon="trash" danger onClick={()=>{ setConfirmDelete(sheet); setSheet(null) }}>
+          <SheetAction icon="trash" danger onClick={()=>ask('delete', sheet)}>
             Eliminar usuario
           </SheetAction>
           <SheetAction icon="x" className="text-ink-2" onClick={()=>setSheet(null)}>Cancelar</SheetAction>
         </Sheet>
       )}
 
-      {/* Confirmación de eliminación (solo se cierra con sus botones) */}
-      {confirmDelete && (
-        <Sheet onClose={()=>{}} title="Eliminar usuario">
-          <div className="px-4 pb-1">
-            <p>¿Eliminar a <b>{confirmDelete.name}</b>?</p>
-            <p className="text-[15px] text-ink-2 mb-3 break-words">{confirmDelete.email}</p>
-            <p className="mb-3">Se eliminará su cuenta y ya no podrá entrar. Los informes que hizo se conservan.</p>
-            {confirmDelete.active!==false && (
-              <div className="mb-4">
-                <p className="text-[15px] text-ink-2 mb-2">Si solo dejó de trabajar, es mejor desactivarlo.</p>
-                <ActionButton onClick={()=>handleToggleActive(confirmDelete)}>Desactivar en su lugar</ActionButton>
-              </div>
-            )}
-            <ErrorNote className="mb-3">{actionError}</ErrorNote>
-            <div className="grid grid-cols-2 gap-3">
-              <ActionButton variant="secondary" onClick={()=>setConfirmDelete(null)}>Cancelar</ActionButton>
-              <ActionButton variant="danger" onClick={()=>handleDeleteUser(confirmDelete)}>Eliminar</ActionButton>
+      {c && (
+        <ConfirmSheet key={confirm.type} title={c.title} confirmLabel={c.confirmLabel} requireText={c.requireText}
+          onConfirm={async ()=>{ await c.run(); done() }} onCancel={()=>setConfirm(null)}>
+          {confirm.type==='delete' && <p className="text-[15px] text-ink-2 break-words">{confirm.user.email}</p>}
+          <p>{c.text}</p>
+          {confirm.type==='delete' && confirm.user.active!==false && (
+            <div>
+              <p className="text-[15px] text-ink-2 mb-2">Si solo dejó de trabajar, es mejor desactivarlo.</p>
+              <ActionButton onClick={()=>ask('disable', confirm.user)}>Desactivar en su lugar</ActionButton>
             </div>
-          </div>
-        </Sheet>
+          )}
+        </ConfirmSheet>
       )}
 
       <AppFooter/>
