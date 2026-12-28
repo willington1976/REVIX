@@ -127,6 +127,10 @@ La rama `ajustes-admin` (ubicación de las acciones, eliminar sede vacía y conf
 3. ~~Borrar la copia antigua de `airports/EYP` y la carpeta `inspections/` de Storage.~~ **Borradas.**
 4. ~~Desplegar functions (texto de la notificación push, "extintor vencido"): `firebase deploy --only functions --project revix-bc8c4`.~~ **Desplegadas (26/12/2026).**
 
+### Pendiente tras unir plantilla oficial y normalizar escritura (28/12/2026)
+- [ ] Probar el PDF con una inspección real.
+- [ ] Aplicar "Normalizar datos" en producción (superadmin → Cuenta → Organizaciones).
+
 ## Diseño
 Producción usa el diseño "Grafito neutro" (fusionado a `main` en `160062b`, 2026-12-26). [`docs/design/DESIGN.md`](docs/design/DESIGN.md) describe el sistema vigente; cobertura y antes/después en `docs/design/COBERTURA.md` y `docs/design/grafito/comparacion.html`. Además de las convenciones de arriba: solo colores de `tokens.css`, sin `uppercase` ni pesos mayores de 600.
 
