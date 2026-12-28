@@ -2,6 +2,7 @@
 // finos: toda la lógica y las validaciones viven aquí, y reciben `db` y `auth` por parámetro
 // para poder probarlas contra los emuladores.
 import { HttpsError } from 'firebase-functions/v2/https'
+import { email as toEmail, titleName } from './shared/normalize.js'
 
 export const MIN_PASSWORD = 10
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -28,7 +29,7 @@ async function assertOrgAccess({ db }, who, orgId) {
 
 export async function createUserCore({ db, auth, caller, data }) {
   const who = await getCaller({ db, caller })
-  const name = str(data?.name), email = str(data?.email).toLowerCase()
+  const name = titleName(str(data?.name)), email = toEmail(str(data?.email))
   const password = typeof data?.password === 'string' ? data.password : ''
   const role = data?.role
   if (!name || name.length > 120) throw new HttpsError('invalid-argument', 'Escribe el nombre completo')

@@ -23,10 +23,10 @@ beforeEach(() => {
 })
 afterEach(() => { act(() => root.unmount()); el.remove() })
 
-async function submit(password) {
+async function submit(password, [name, mail] = ['Pedro García', 'pedro@empresa.com']) {
   await act(async () => root.render(<NewUserForm ownOrgId="orgA" />))
   const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
-  const values = ['Pedro García', 'pedro@empresa.com', password]
+  const values = [name, mail, password]
   await act(async () => el.querySelectorAll('input').forEach((input, i) => {
     setValue.call(input, values[i])
     input.dispatchEvent(new Event('input', { bubbles: true }))
@@ -41,6 +41,10 @@ describe('NewUserForm', () => {
     expect(httpsCallable).toHaveBeenCalledWith('functions', 'createOrgUser')
     expect(callable).toHaveBeenCalledWith({ name: 'Pedro García', email: 'pedro@empresa.com', password: '1234567890', role: 'inspector', orgId: 'orgA' })
     expect(createUserWithEmailAndPassword).not.toHaveBeenCalled()
+  })
+  it('envía el nombre y el correo normalizados', async () => {
+    await submit('1234567890', [' ana   DE LA cruz ', ' Ana.Cruz@Empresa.com '])
+    expect(callable).toHaveBeenCalledWith(expect.objectContaining({ name: 'Ana de la Cruz', email: 'ana.cruz@empresa.com' }))
   })
   it('si el servidor falla, muestra el mensaje sin "[409]" y el botón vuelve a su estado normal', async () => {
     callable.mockRejectedValueOnce(Object.assign(new Error('Ese correo ya pertenece a un usuario de REVIX [409]'), { code: 'functions/already-exists' }))

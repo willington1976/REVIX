@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { doc, setDoc, serverTimestamp, getDocs, query, where } from 'firebase/firestore'
+import { doc, setDoc, serverTimestamp, getDocs } from 'firebase/firestore'
 import { commit } from '../lib/offlineWrite'
 import { extinguishersCol } from '../lib/paths'
 import { useAuth } from '../contexts/AuthContext'
@@ -11,8 +11,9 @@ import { EXTINGUISHER_TYPES, defaultHydroYears } from '../utils/extinguisherType
 import { fromOptionState, zoneModel, zoneValue } from '../utils/otherOption'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
-import { ActionButton, DateField, ErrorNote, Field, FieldError, PlatePicture, Section, inputCls } from '../components/ui'
+import { ActionButton, DateField, ErrorNote, Field, FieldError, PlatePicture, Section, inputCls, typed } from '../components/ui'
 import { errorText } from '../lib/errorText'
+import { code, freeText, matchKey, properName } from '../utils/normalize'
 
 const TYPES = EXTINGUISHER_TYPES
 
@@ -34,9 +35,11 @@ export default function ExtinguisherForm() {
 
   const handleSave = async () => {
     const finalType = fromOptionState({choice:form.type, custom:customType})
-    const finalZone = form.zone.trim()
+    const finalZone = properName(form.zone)
+    const serial = code(form.serial)
+    const data = { ...form, serial, placa: code(form.placa), exactLocation: freeText(form.exactLocation) }
     const found = {}
-    if (!form.serial) found.serial = 'Campo obligatorio'
+    if (!serial) found.serial = 'Campo obligatorio'
     if (!finalZone) found.zone = 'Campo obligatorio'
     if (!finalType) found.type = 'Campo obligatorio'
     if (!form.capacity) found.capacity = 'Campo obligatorio'
@@ -46,26 +49,24 @@ export default function ExtinguisherForm() {
     if (found.save) return
     setSaving(true)
     try {
-      // Check for duplicate serial
-      const dupSnap = await getDocs(query(
-        extinguishersCol(orgId),
-        where('serial','==',form.serial.trim())
-      ))
-      if (!dupSnap.empty) {
-        const msg = `Ya existe un extintor con serial "${form.serial}" en el inventario.`
+      // Serial repetido: se compara en el cliente porque Firestore no ignora mayúsculas ni espacios.
+      const all = await getDocs(extinguishersCol(orgId))
+      const dup = all.docs.find(d => matchKey(d.data().serial) === matchKey(serial))
+      if (dup) {
+        const msg = `Ya existe un extintor con serial "${dup.data().serial}" en el inventario.`
         setErrors({ serial: msg, save: msg })
         setSaving(false); return
       }
       const ref = doc(extinguishersCol(orgId)) // id local: el QR se puede generar sin conexión
       await commit(setDoc(ref, {
-        ...form,
+        ...data,
         type: finalType,
         zone: finalZone,
         siteId: sel.siteId || '',
         hydroIntervalYears: Number(form.hydroIntervalYears) || defaultHydroYears(finalType),
-        serial: form.serial.trim(),
         createdAt:serverTimestamp(), createdBy:profile.name||'admin', active:true,
       }), { ref })
+      setForm({ ...data, zone: finalZone }) // la confirmación y el QR muestran lo guardado
       setSavedId(ref.id)
     } catch(err) { setErrors({ save: 'Error: '+errorText(err) }) } finally { setSaving(false) }
   }
@@ -74,7 +75,7 @@ export default function ExtinguisherForm() {
     setErrors({})
     try {
       const { buildLabelsPDF } = await import('../utils/qrLabels') // jsPDF solo al descargar
-      buildLabelsPDF(orgId, [{ ...form, id: savedId, serial: form.serial.trim() }]).save(`QR_${form.placa || form.serial}.pdf`)
+      buildLabelsPDF(orgId, [{ ...form, id: savedId }]).save(`QR_${form.placa || form.serial}.pdf`)
     } catch (err) { setErrors({ download: 'No se pudo generar el PDF: ' + errorText(err) }) }
   }
 
@@ -119,10 +120,10 @@ export default function ExtinguisherForm() {
         <Section title="Identificación">
           <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5">
             <Field label="Serial *" error={errors.serial}>
-              <input value={form.serial} onChange={e=>set('serial',e.target.value)} placeholder="EXT-001" className={`${inputCls} num`}/>
+              <input {...typed.code} value={form.serial} onChange={e=>set('serial',e.target.value)} placeholder="EXT-001" className={`${inputCls} num`}/>
             </Field>
             <Field label="# Placa inventario">
-              <input value={form.placa} onChange={e=>set('placa',e.target.value)} placeholder="PLACA-001" className={`${inputCls} num`}/>
+              <input {...typed.code} value={form.placa} onChange={e=>set('placa',e.target.value)} placeholder="PLACA-001" className={`${inputCls} num`}/>
             </Field>
           </div>
           <Field label="Tipo *" error={form.type==='Otro' ? '' : errors.type}>
@@ -157,7 +158,7 @@ export default function ExtinguisherForm() {
           <FieldError>{errors.site}</FieldError>
           {zm.freeOnly ? (
             <Field label="Zona *" error={errors.zone}>
-              <input value={form.zone} onChange={e=>set('zone',e.target.value)}
+              <input {...typed.text} value={form.zone} onChange={e=>set('zone',e.target.value)}
                 placeholder="Ej: Bodega norte, Sala técnica..." className={inputCls}/>
             </Field>
           ) : (
@@ -170,14 +171,14 @@ export default function ExtinguisherForm() {
               </Field>
               {zm.choice==='Otro' && (
                 <Field label="Especifica la zona">
-                  <input value={zm.custom} onChange={e=>set('zone', zoneValue(zm,{custom:e.target.value}))}
+                  <input {...typed.text} value={zm.custom} onChange={e=>set('zone', zoneValue(zm,{custom:e.target.value}))}
                     placeholder="Ej: Bodega norte, Sala técnica..." className={inputCls}/>
                 </Field>
               )}
             </>
           )}
           <Field label="Ubicación exacta *">
-            <input value={form.exactLocation} onChange={e=>set('exactLocation',e.target.value)}
+            <input {...typed.text} value={form.exactLocation} onChange={e=>set('exactLocation',e.target.value)}
               placeholder="Frente a puerta 3, columna izquierda" className={inputCls}/>
           </Field>
         </Section>

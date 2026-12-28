@@ -22,3 +22,8 @@ describe('firmantes', () => {
     expect(signerName(undefined)).toBe('')
   })
 })
+
+it('el nombre escrito a mano se normaliza; el de la lista se respeta', () => {
+  expect(signerName({ choice: 'Otro', custom: '  ana   DE LA cruz ' })).toBe('Ana de la Cruz')
+  expect(signerName({ choice: 'McDonald Ruiz', custom: '' })).toBe('McDonald Ruiz')
+})

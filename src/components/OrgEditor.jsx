@@ -7,8 +7,9 @@ import { orgDoc, brandingLogoRef } from '../lib/paths'
 import { toast } from '../lib/toast'
 import HeaderFields from './HeaderFields'
 import { headerData, headerErrors, headerForm, logoError, logoExt } from '../utils/headerForm'
-import { ActionButton, ConfirmSheet, ErrorNote, Field, inputCls } from './ui'
+import { ActionButton, ConfirmSheet, ErrorNote, Field, inputCls, typed } from './ui'
 import { errorText } from '../lib/errorText'
+import { nit as toNit, properName, titleName } from '../utils/normalize'
 
 const SECTORS = ['Empresa','Aeropuerto','Colegio','Hospital','Conjunto residencial','Otro']
 
@@ -56,9 +57,9 @@ export default function OrgEditor({ org, canEditStatus = false, templates = [], 
     if (canEditStatus && org.active !== false && !form.active && confirmed !== true) { setConfirmOff(true); return }
     setSaving(true)
     try {
+      const fixed = { stationLeader: titleName(form.stationLeader), ...(locked ? {} : { name: properName(form.name), nit: toNit(form.nit) }) }
       const data = {
-        city: form.city.trim(), stationLeader: form.stationLeader.trim(),
-        ...(locked ? {} : { name: form.name.trim(), nit: form.nit.trim() }),
+        city: form.city.trim(), ...fixed,
         ...(linked ? {} : headerData(form)),
         ...(canEditStatus ? { sector: form.sector, active: form.active, templateId: form.templateId, icaoCode: form.icaoCode } : {}),
         updatedAt: serverTimestamp(),
@@ -70,6 +71,7 @@ export default function OrgEditor({ org, canEditStatus = false, templates = [], 
         trackTemplateUse(batch, org.id, before, form.templateId)
         await batch.commit()
       } else await updateDoc(orgDoc(org.id), data)
+      setForm(p => ({ ...p, ...fixed }))
       onSaved?.({ ...org, ...data, logoUrl })
       toast('Organización actualizada')
     } catch (err) { setErrors({ save: 'Error al guardar: ' + errorText(err) }) } finally { setSaving(false) }
@@ -98,11 +100,11 @@ export default function OrgEditor({ org, canEditStatus = false, templates = [], 
   return (
     <div className="flex flex-col gap-3.5">
       <div className={locked ? 'grid grid-cols-1 min-[420px]:grid-cols-[1fr_8rem] gap-3.5' : ''}>
-        <Field label="Nombre *" error={errors.name}><input value={form.name} onChange={e=>set('name',e.target.value)} readOnly={locked} className={`${inputCls} ${lockCls}`}/></Field>
+        <Field label="Nombre *" error={errors.name}><input {...typed.text} value={form.name} onChange={e=>set('name',e.target.value)} readOnly={locked} className={`${inputCls} ${lockCls}`}/></Field>
         {locked && <Field label="Código OACI"><input value={form.icaoCode || '—'} readOnly className={`${inputCls} ${lockCls}`}/></Field>}
       </div>
       <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5">
-        <Field label="NIT *" error={errors.nit}><input value={form.nit} onChange={e=>set('nit',e.target.value)} readOnly={locked} className={`${inputCls} num ${lockCls}`}/></Field>
+        <Field label="NIT *" error={errors.nit}><input {...typed.code} value={form.nit} onChange={e=>set('nit',e.target.value)} readOnly={locked} className={`${inputCls} num ${lockCls}`}/></Field>
         <Field label="Ciudad"><input value={form.city} onChange={e=>set('city',e.target.value)} className={inputCls}/></Field>
       </div>
       {canEditStatus && (
@@ -121,7 +123,7 @@ export default function OrgEditor({ org, canEditStatus = false, templates = [], 
       )}
 
       <Field label="Líder de Estación">
-        <input value={form.stationLeader} onChange={e=>set('stationLeader',e.target.value)} maxLength={80} className={inputCls}/>
+        <input {...typed.person} value={form.stationLeader} onChange={e=>set('stationLeader',e.target.value)} maxLength={80} className={inputCls}/>
         <p className="text-[14px] text-ink-2 mt-1">Sale en la línea de firma de los informes. Vacío, queda en blanco.</p>
       </Field>
       {canEditStatus && (
@@ -133,7 +135,7 @@ export default function OrgEditor({ org, canEditStatus = false, templates = [], 
             </select>
           </Field>
           <Field label="Código OACI" error={errors.icaoCode}>
-            <input value={form.icaoCode} onChange={e=>set('icaoCode',e.target.value.toUpperCase().replace(/[^A-Z]/g,''))} maxLength={4} placeholder="SKYP" className={inputCls}/>
+            <input {...typed.code} value={form.icaoCode} onChange={e=>set('icaoCode',e.target.value.toUpperCase().replace(/[^A-Z]/g,''))} maxLength={4} placeholder="SKYP" className={inputCls}/>
           </Field>
         </div>
       )}

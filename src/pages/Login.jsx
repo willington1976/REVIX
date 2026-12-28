@@ -3,8 +3,9 @@ import { sendPasswordResetEmail } from 'firebase/auth'
 import { auth } from '../firebase'
 import { useAuth } from '../contexts/AuthContext'
 import { useNavigate } from 'react-router-dom'
-import { Logo, ActionButton, Icon, inputCls, labelCls, FieldError, ErrorNote } from '../components/ui'
+import { Logo, ActionButton, Icon, inputCls, labelCls, FieldError, ErrorNote, typed } from '../components/ui'
 import { plural } from '../utils/plural'
+import { email as toEmail } from '../utils/normalize'
 
 // Mismo texto exista o no el correo: el proyecto tiene protección de enumeración.
 const SENT = 'Si el correo está registrado en REVIX, te llegará un enlace para crear una nueva contraseña. Revisa también la carpeta de spam.'
@@ -32,7 +33,7 @@ function ResetPassword({ email, setEmail, until, setUntil, onBack }) {
   const handleSubmit = async (e) => {
     e.preventDefault()
     setEmailError(''); setError(''); setSent(false)
-    const address = email.trim()
+    const address = toEmail(email)
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) { setEmailError(BAD_EMAIL); return }
     if (!navigator.onLine) { setError(OFFLINE); return }
     setSending(true)
@@ -60,7 +61,7 @@ function ResetPassword({ email, setEmail, until, setUntil, onBack }) {
         <label htmlFor="reset-email" className={labelCls}>Correo electrónico</label>
         <div className="relative">
           <Icon name="mail" size={20} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3 pointer-events-none" />
-          <input id="reset-email" type="email" autoFocus autoComplete="email" value={email}
+          <input id="reset-email" {...typed.email} type="email" autoFocus autoComplete="email" value={email}
             onChange={e => setEmail(e.target.value)} placeholder="inspector@empresa.com" className={`${inputCls} pl-11`} />
         </div>
         <FieldError>{emailError}</FieldError>
@@ -92,7 +93,7 @@ export default function Login() {
     e.preventDefault()
     setError('')
     setLoading(true)
-    try { await login(email, password); navigate('/') }
+    try { await login(toEmail(email), password); navigate('/') }
     catch (err) {
       setError(err.code === 'auth/user-disabled'
         ? 'Tu cuenta está desactivada. Comunícate con el administrador de tu empresa.'
@@ -116,7 +117,7 @@ export default function Login() {
           <label htmlFor="login-email" className={labelCls}>Correo electrónico</label>
           <div className="relative">
             <Icon name="mail" size={20} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3 pointer-events-none" />
-            <input id="login-email" type="email" value={email} onChange={e => setEmail(e.target.value)} required
+            <input id="login-email" {...typed.email} type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required
               placeholder="inspector@empresa.com" className={`${inputCls} pl-11`} />
           </div>
         </div>

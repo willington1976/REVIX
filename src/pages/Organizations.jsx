@@ -8,9 +8,11 @@ import NewUserForm from '../components/NewUserForm'
 import OrgEditor from '../components/OrgEditor'
 import SitesManager from '../components/SitesManager'
 import FormatTemplates from './FormatTemplates'
+import NormalizeData from '../components/NormalizeData'
 import { listTemplates, templateFromOrg, trackTemplateUse } from '../lib/templates'
-import { ActionButton, EmptyState, ErrorNote, Field, Icon, Num, PlatePicture, inputCls } from '../components/ui'
+import { ActionButton, EmptyState, ErrorNote, Field, Icon, Num, PlatePicture, inputCls, typed } from '../components/ui'
 import { errorText } from '../lib/errorText'
+import { freeText, nit, properName } from '../utils/normalize'
 
 const SECTORS = ['Empresa','Aeropuerto','Colegio','Hospital','Conjunto residencial','Otro']
 
@@ -27,6 +29,7 @@ export default function Organizations() {
   const [justCreated, setJustCreated] = useState(null) // organización recién creada
   const [errors, setErrors] = useState({})
   const [templatesView, setTemplatesView] = useState(null) // null = lista de organizaciones · { openId }
+  const [normalizing, setNormalizing] = useState(false)
   const [copying, setCopying] = useState(false)
   const [copyError, setCopyError] = useState('')
   const [templates, setTemplates] = useState([])
@@ -65,16 +68,16 @@ export default function Organizations() {
       const ref = doc(orgsCol())              // id automático
       const batch = writeBatch(db)
       batch.set(ref, {
-        name: form.name.trim(), nit: form.nit.trim(), sector: form.sector,
+        name: properName(form.name), nit: nit(form.nit), sector: form.sector,
         city: form.city.trim(), active: true, createdAt: serverTimestamp(),
         templateId: form.templateId, icaoCode: form.icaoCode,
       })
       trackTemplateUse(batch, ref.id, '', form.templateId)
       batch.set(siteDoc(ref.id, 'principal'), {
-        name: form.siteName.trim(), address: form.siteAddress.trim(), active: true, zones: [],
+        name: properName(form.siteName), address: freeText(form.siteAddress), active: true, zones: [],
       })
       await batch.commit()
-      setJustCreated({ id: ref.id, name: form.name.trim() })
+      setJustCreated({ id: ref.id, name: properName(form.name) })
       setForm(EMPTY); setShowForm(false)
       await load()
     } catch (err) { setErrors({ action: 'Error al crear la organización: ' + errorText(err) }) } finally { setSaving(false) }
@@ -98,6 +101,17 @@ export default function Organizations() {
     </div>
   )
 
+  if (normalizing) return (
+    <div className="min-h-dvh bg-page pb-20">
+      <TopBar title="Normalizar datos"/>
+      <div className="p-4 flex flex-col gap-4">
+        <ActionButton variant="text" icon="left" onClick={()=>setNormalizing(false)}>Volver a organizaciones</ActionButton>
+        <NormalizeData onApplied={load}/>
+      </div>
+      <AppFooter/>
+    </div>
+  )
+
   return (
     <div className="min-h-dvh bg-page pb-20">
       <TopBar title="Organizaciones" back
@@ -110,12 +124,13 @@ export default function Organizations() {
 
       <div className="p-4 flex flex-col gap-4">
         <ActionButton variant="secondary" icon="file" onClick={()=>setTemplatesView({})}>Plantillas oficiales</ActionButton>
+        <ActionButton variant="secondary" icon="pen" onClick={()=>setNormalizing(true)}>Normalizar datos</ActionButton>
         {showForm && (
           <section className="bg-surface border border-line rounded-xl p-4 flex flex-col gap-3.5">
             <h2 className={h2}>Nueva organización</h2>
-            <Field label="Nombre *" error={errors.name}><input value={form.name} onChange={e=>set('name',e.target.value)} className={inputCls}/></Field>
+            <Field label="Nombre *" error={errors.name}><input {...typed.text} value={form.name} onChange={e=>set('name',e.target.value)} className={inputCls}/></Field>
             <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5">
-              <Field label="NIT *" error={errors.nit}><input value={form.nit} onChange={e=>set('nit',e.target.value)} placeholder="900.123.456-7" className={`${inputCls} num`}/></Field>
+              <Field label="NIT *" error={errors.nit}><input {...typed.code} value={form.nit} onChange={e=>set('nit',e.target.value)} placeholder="900.123.456-7" className={`${inputCls} num`}/></Field>
               <Field label="Ciudad"><input value={form.city} onChange={e=>set('city',e.target.value)} className={inputCls}/></Field>
             </div>
             <Field label="Sector">
@@ -131,12 +146,12 @@ export default function Organizations() {
                 </select>
               </Field>
               <Field label="Código OACI" error={errors.icaoCode}>
-                <input value={form.icaoCode} onChange={e=>set('icaoCode',e.target.value.toUpperCase().replace(/[^A-Z]/g,''))} maxLength={4} placeholder="SKYP" className={inputCls}/>
+                <input {...typed.code} value={form.icaoCode} onChange={e=>set('icaoCode',e.target.value.toUpperCase().replace(/[^A-Z]/g,''))} maxLength={4} placeholder="SKYP" className={inputCls}/>
               </Field>
             </div>
             <h3 className="font-title text-[16px] leading-tight pt-2">Primera sede</h3>
-            <Field label="Nombre de la sede *" error={errors.siteName}><input value={form.siteName} onChange={e=>set('siteName',e.target.value)} placeholder="Sede principal" className={inputCls}/></Field>
-            <Field label="Dirección"><input value={form.siteAddress} onChange={e=>set('siteAddress',e.target.value)} className={inputCls}/></Field>
+            <Field label="Nombre de la sede *" error={errors.siteName}><input {...typed.text} value={form.siteName} onChange={e=>set('siteName',e.target.value)} placeholder="Sede principal" className={inputCls}/></Field>
+            <Field label="Dirección"><input {...typed.text} value={form.siteAddress} onChange={e=>set('siteAddress',e.target.value)} className={inputCls}/></Field>
             <ErrorNote>{errors.action}</ErrorNote>
             <ActionButton variant="primary" size="lg" onClick={handleCreate} disabled={saving}>
               {saving ? 'Creando...' : 'Crear organización'}

@@ -1,5 +1,5 @@
 import { OTHER } from '../utils/otherOption'
-import { Field, inputCls } from './ui'
+import { Field, inputCls, typed } from './ui'
 
 export default function SignerField({ label, names, value, onChange }) {
   const { choice, custom } = value
@@ -13,7 +13,7 @@ export default function SignerField({ label, names, value, onChange }) {
         <option value={OTHER}>Otro: escribir nombre</option>
       </select>
       {choice === OTHER && (
-        <input aria-label={`Nombre: ${label}`} value={custom} onChange={e => onChange({ ...value, custom: e.target.value })}
+        <input aria-label={`Nombre: ${label}`} {...typed.person} value={custom} onChange={e => onChange({ ...value, custom: e.target.value })}
           maxLength={80} placeholder="Nombre y apellidos" className={`${inputCls} mt-2`} />
       )}
     </Field>

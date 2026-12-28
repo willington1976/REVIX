@@ -22,11 +22,12 @@ import { formatSource } from '../lib/templates'
 import { withTimeout } from '../lib/withTimeout'
 import { loadSigners } from '../lib/signerList'
 import { resolveSignatureLabels } from '../utils/signatureLabels'
-import { ActionButton, ConfirmSheet, DateField, ErrorNote, FieldError, GaugeIllustration, Icon, Logo, Num, PlatePicture, ProgressBoxes, Sheet, StatusPlate, labelCls, textareaCls } from '../components/ui'
+import { ActionButton, ConfirmSheet, DateField, ErrorNote, FieldError, GaugeIllustration, Icon, Logo, Num, PlatePicture, ProgressBoxes, Sheet, StatusPlate, labelCls, textareaCls, typed } from '../components/ui'
 import { formatDate } from '../utils/formatDate'
 import { byPlaca } from '../utils/byPlaca'
 import { plural } from '../utils/plural'
 import { errorText } from '../lib/errorText'
+import { freeText } from '../utils/normalize'
 
 const CHECKS = [
   { key:'pressure', label:'Manómetro en zona verde' },
@@ -218,7 +219,7 @@ export default function InspectSession() {
       zone:currentExt.zone, exactLocation:currentExt.exactLocation, type:currentExt.type,
       capacity:`${currentExt.capacity} ${currentExt.capacityUnit}`,
       lastHydroTest:currentExt.lastHydroTest||'', homolograma:currentExt.homolograma||'',
-      checks, novedad: novedad.trim(), photo, result:hasNovedad?'novedad':'ok',
+      checks, novedad: freeText(novedad), photo, result:hasNovedad?'novedad':'ok',
     }])
     setEditandoLast(false)
     setPhase('scanning')
@@ -688,7 +689,7 @@ export default function InspectSession() {
             <label className={labelCls} htmlFor="obs-novedad">
               Observaciones {hasNovedad?<span className="text-red">· requerida</span>:'· opcional'}
             </label>
-            <textarea id="obs-novedad" value={novedad} onChange={e=>{setNovedad(e.target.value); setNovedadError('')}} rows={3}
+            <textarea id="obs-novedad" {...typed.text} value={novedad} onChange={e=>{setNovedad(e.target.value); setNovedadError('')}} rows={3}
               placeholder="Describe la novedad encontrada..."
               className={`${textareaCls} ${hasNovedad&&!novedad ? '!border-red' : ''}`}/>
             <FieldError>{novedadError}</FieldError>

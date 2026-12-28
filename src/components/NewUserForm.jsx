@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { createOrgUser } from '../lib/userAdmin'
 import { TopBar, AppFooter } from './AppShell'
 import { ROLE_CFG } from '../utils/roles'
-import { ActionButton, ErrorNote, FieldError, inputCls, labelCls } from './ui'
+import { ActionButton, ErrorNote, FieldError, inputCls, labelCls, typed } from './ui'
+import { email, titleName } from '../utils/normalize'
 import { errorText } from '../lib/errorText'
 
 // Pantalla de creación de usuario, compartida por Gestión de usuarios y Organizaciones.
@@ -18,8 +19,9 @@ export default function NewUserForm({ title = 'Nuevo usuario', isSuperAdmin, own
     // El admin siempre crea usuarios en SU organización y nunca superadmin.
     const targetRole = (!isSuperAdmin && form.role==='superadmin') ? 'inspector' : form.role
     const targetOrg = targetRole==='superadmin' ? null : (isSuperAdmin ? form.orgId : ownOrgId)
+    const data = { name: titleName(form.name), email: email(form.email), password: form.password }
     const found = {}
-    for (const k of ['name','email','password']) if (!form[k]) found[k] = 'Campo obligatorio'
+    for (const k of ['name','email','password']) if (!data[k]) found[k] = 'Campo obligatorio'
     if (targetRole!=='superadmin' && !targetOrg) found.orgId = 'Selecciona la organización'
     if (form.password && form.password.length < 10) found.password = 'La contraseña debe tener mínimo 10 caracteres'
     setErrors(found)
@@ -27,7 +29,7 @@ export default function NewUserForm({ title = 'Nuevo usuario', isSuperAdmin, own
     setCreating(true)
     try {
       // La cuenta y el perfil se crean en el servidor (Cloud Function createOrgUser)
-      await createOrgUser({ name:form.name, email:form.email, password:form.password, role:targetRole, orgId:targetOrg })
+      await createOrgUser({ ...data, role:targetRole, orgId:targetOrg })
       onCreated?.()
     } catch(err) {
       setErrors(err.code==='functions/already-exists' ? { email: errorText(err) } : { action: 'Error: '+errorText(err) })
@@ -61,13 +63,13 @@ export default function NewUserForm({ title = 'Nuevo usuario', isSuperAdmin, own
         </div>
 
         {[
-          {label:'Nombre completo', key:'name', placeholder:'Pedro García', type:'text'},
-          {label:'Correo electrónico', key:'email', placeholder:'inspector@empresa.com', type:'email'},
+          {label:'Nombre completo', key:'name', placeholder:'Pedro García', type:'text', hints:typed.person},
+          {label:'Correo electrónico', key:'email', placeholder:'inspector@empresa.com', type:'email', hints:{ ...typed.email, autoComplete:'off' }},
           {label:'Contraseña temporal', key:'password', placeholder:'Mínimo 10 caracteres', type:'password'},
         ].map(f => (
           <div key={f.key}>
             <label className={labelCls}>{f.label}</label>
-            <input type={f.type} value={form[f.key]} onChange={e=>set(f.key,e.target.value)}
+            <input {...f.hints} type={f.type} value={form[f.key]} onChange={e=>set(f.key,e.target.value)}
               placeholder={f.placeholder} aria-invalid={!!errors[f.key]} className={inputCls}/>
             <FieldError>{errors[f.key]}</FieldError>
           </div>
