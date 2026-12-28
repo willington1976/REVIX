@@ -83,6 +83,8 @@ En `src/pages/Login.jsx`. La respuesta es la misma exista o no el correo (protec
 ## Producción
 **Producción ya corre la versión multiempresa** (merge de `sena-ui` a `main`, commit `e373835`, 2026-12-26). Vercel despliega `main` en cada push.
 
+La rama `ajustes-admin` (ubicación de las acciones, eliminar sede vacía y confirmación en acciones destructivas) se probó en `revix-pruebas` y quedó unida a `main` el 28/12/2026 (merge `8b76b68`); no requiere desplegar reglas ni functions.
+
 ### Pasos pendientes (los hace el usuario, en este orden; Claude no ejecuta `firebase deploy`)
 1. ~~Desplegar las reglas: `firebase deploy --only firestore:rules,storage --project revix-bc8c4`.~~ **Desplegadas (26/12/2026).** Cierran `airports/` y las rutas antiguas de Storage, obligan `inspectorUid` en los informes y prohíben crear/eliminar usuarios desde el navegador.
 2. ~~Desactivar el registro público en Authentication (Console → Authentication → Settings → User actions).~~ **Hecho (26/12/2026)**, igual que la eliminación de cuentas por el usuario.
