@@ -16,7 +16,7 @@ import { worstStatus, LEVEL_LABEL, hydroIntervalYears, hydroExpiryDate } from '.
 import SiteSelect from '../components/SiteSelect'
 import { EXTINGUISHER_TYPES, defaultHydroYears } from '../utils/extinguisherTypes'
 import { toOptionState, fromOptionState, zoneModel, zoneValue, OTHER } from '../utils/otherOption'
-import { formatDate } from '../utils/formatDate'
+import { formatDate } from '../utils/dates'
 import { plural } from '../utils/plural'
 import { errorText } from '../lib/errorText'
 import { code, freeText, matchKey, properName } from '../utils/normalize'

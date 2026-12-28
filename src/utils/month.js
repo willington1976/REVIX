@@ -1,12 +1,10 @@
-// El mes de la inspección se cuenta en hora de Colombia, no en la del dispositivo.
+import { APP_TIMEZONE, dateKey } from './dates.js'
 import { plural } from './plural.js'
 
-const TZ = 'America/Bogota'
-const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' })
-const monthName = new Intl.DateTimeFormat('es-CO', { timeZone: TZ, month: 'long' })
+const monthName = new Intl.DateTimeFormat('es-CO', { timeZone: APP_TIMEZONE, month: 'long' })
 
 export function monthInfo(now = new Date()) {
-  const [y, m, d] = ymd.format(now).split('-').map(Number)
+  const [y, m, d] = dateKey(now).split('-').map(Number)
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate()
   const prefix = `${y}-${String(m).padStart(2, '0')}`
   return { name: monthName.format(now), firstDay: `${prefix}-01`, lastDay: `${prefix}-${last}`, daysLeft: last - d }

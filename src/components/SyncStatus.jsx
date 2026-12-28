@@ -29,7 +29,7 @@ export default function SyncStatus() {
   }, [user])
 
   const errored = sum.items.filter(e => e.status === 'error')
-  const box = 'fixed inset-x-2 z-[150] px-3 py-2 text-[14px] font-medium'
+  const box = 'fixed inset-x-2 app-width-inset z-[150] px-3 py-2 text-[14px] font-medium'
   return (
     <>
       {msg && (

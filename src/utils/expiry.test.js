@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { daysUntil, levelFor, hydroIntervalYears, hydroExpiryDate, worstStatus, alertChecks } from './expiry'
 import { defaultHydroYears } from './extinguisherTypes'
 
-const NOW = new Date('2026-06-01T00:00:00Z')
+const NOW = new Date('2026-06-01T12:00:00Z') // 1 de junio en Colombia
 
 describe('levelFor (umbrales)', () => {
   it('clasifica en los límites exactos', () => {

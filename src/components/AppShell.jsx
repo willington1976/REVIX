@@ -26,7 +26,7 @@ export function AppFooter() {
   const online = useOnlineStatus()
   if (online) return null   // "En línea" no se muestra: solo se avisa cuando falta la conexión
   return (
-    <div className="fixed bottom-0 inset-x-0 z-10 bg-surface border-t border-card px-4 min-h-10 flex items-center gap-2 text-[14px] font-medium" role="status">
+    <div className="fixed bottom-0 inset-x-0 app-width z-10 bg-surface border-t border-card px-4 min-h-10 flex items-center gap-2 text-[14px] font-medium" role="status">
       <span aria-hidden="true" className="size-2 rounded-xs bg-red" />
       Sin conexión
     </div>

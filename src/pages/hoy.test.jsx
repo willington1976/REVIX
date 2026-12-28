@@ -87,6 +87,15 @@ describe('Hoy', () => {
   })
 })
 
+describe('Fecha de una inspección nueva', () => {
+  afterEach(() => vi.useRealTimers())
+  it('el 31 de diciembre a las 7:30 p. m. en Colombia es 31 de diciembre', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-31T19:30:00-05:00'), toFake: ['Date'] })
+    const el = await mount(<MemoryRouter><InspectSession /></MemoryRouter>)
+    expect(el.querySelector('input[type="date"]').value).toBe('2026-12-31')
+  })
+})
+
 describe('Continuar inspección', () => {
   it('sin borrador no aparece', async () => expect(resumeCard(await app())).toBeNull())
   it.each([['la sesión guardada (drafts/{uid})', 'cloud'], ['la copia del dispositivo', 'local']])('retoma %s', async (_, where) => {

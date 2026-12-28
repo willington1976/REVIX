@@ -3,7 +3,7 @@ import { Icon } from './Icon'
 // Banda fija del modo soporte (solo lectura). Recibe los datos por props.
 export function SupportBanner({ orgName, onExit, height }) {
   return (
-    <div className="fixed top-0 inset-x-0 z-[200] bg-page" style={{ height }}>
+    <div className="fixed top-0 inset-x-0 app-width z-[200] bg-page" style={{ height }}>
       <div className="h-full alert-warn flex items-center gap-2.5 px-4 font-medium text-[14px] leading-tight">
       <Icon name="lock" size={18} />
       <span className="flex-1 min-w-0 text-balance">Modo soporte — {orgName} — solo lectura</span>

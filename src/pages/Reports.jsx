@@ -9,7 +9,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { reportBranding } from '../lib/templates'
 import { TopBar } from '../components/AppShell'
 import { BottomNav, EmptyState, ErrorNote, Icon, Num, PlatePicture } from '../components/ui'
-import { formatDate } from '../utils/formatDate'
+import { formatDate, todayKey } from '../utils/dates'
 import { plural } from '../utils/plural'
 import { errorText } from '../lib/errorText'
 
@@ -30,7 +30,7 @@ export default function Reports() {
         const data = snap.docs.map(d=>({id:d.id,...d.data()}))
           .sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0))
         setReports(data)
-        const currentYear = new Date().getFullYear().toString()
+        const currentYear = todayKey().slice(0,4)
         const years = [...new Set(data.map(r=>r.date?.slice(0,4)).filter(Boolean))]
         const init = {}
         years.forEach(y=>{ if(y!==currentYear) init[y]=true })
@@ -110,7 +110,7 @@ export default function Reports() {
             const collapsed = collapsedYears[year]
             const st = yearStats(months)
             const monthKeys = Object.keys(months).sort((a,b)=>b.localeCompare(a))
-            const isCurrent = year===new Date().getFullYear().toString()
+            const isCurrent = year===todayKey().slice(0,4)
 
             return (
               <section key={year}>

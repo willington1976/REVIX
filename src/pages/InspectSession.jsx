@@ -23,7 +23,8 @@ import { withTimeout } from '../lib/withTimeout'
 import { loadSigners } from '../lib/signerList'
 import { resolveSignatureLabels } from '../utils/signatureLabels'
 import { ActionButton, ConfirmSheet, DateField, ErrorNote, FieldError, GaugeIllustration, Icon, Logo, Num, PlatePicture, ProgressBoxes, Sheet, StatusPlate, labelCls, textareaCls, typed } from '../components/ui'
-import { formatDate } from '../utils/formatDate'
+import { formatDate, timeLabel, todayKey } from '../utils/dates'
+import { daysUntil } from '../utils/expiry'
 import { byPlaca } from '../utils/byPlaca'
 import { plural } from '../utils/plural'
 import { errorText } from '../lib/errorText'
@@ -67,8 +68,8 @@ export default function InspectSession() {
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => { window.removeEventListener('scroll', onScroll); setCompactHead(false) }
   }, [phase])
-  const [sessionDate, setSessionDate] = useState(new Date().toISOString().split('T')[0])
-  const [startTime, setStartTime] = useState(new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'}))
+  const [sessionDate, setSessionDate] = useState(todayKey)
+  const [startTime, setStartTime] = useState(() => timeLabel())
   const [rawExt, setRawExt] = useState([])
   const [currentExt, setCurrentExt] = useState(null)
   const [checks, setChecks] = useState(defaultChecks())
@@ -348,7 +349,7 @@ export default function InspectSession() {
         if (photo) photos.push({ blob: photo, storagePath: photoPath })
         return { ...rest, photoPath }
       })
-      const endTime = new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'})
+      const endTime = timeLabel()
       const omitidos = pending.map(e=>({serial:e.serial,zone:e.zone,exactLocation:e.exactLocation}))
       const { current, source } = await currentFormat()
       const printed = printedData({
@@ -655,7 +656,7 @@ export default function InspectSession() {
           <div className="card px-4 py-3 grid grid-cols-3 gap-2 text-center">
             <div><p className="text-[14px] text-ink-2">Tipo</p><p className="font-medium leading-tight">{currentExt?.type?.split(' ')[0]}</p></div>
             <div><p className="text-[14px] text-ink-2">Capacidad</p><p className="font-medium leading-tight num">{currentExt?.capacity} {currentExt?.capacityUnit}</p></div>
-            <div><p className="text-[14px] text-ink-2">Recarga</p><p className={`font-medium leading-tight num ${currentExt?.expiryDate&&(new Date(currentExt.expiryDate)-new Date())<0?'text-red':''}`}>{currentExt?.expiryDate?formatDate(currentExt.expiryDate):'--'}</p></div>
+            <div><p className="text-[14px] text-ink-2">Recarga</p><p className={`font-medium leading-tight num ${daysUntil(currentExt?.expiryDate)<0?'text-red':''}`}>{currentExt?.expiryDate?formatDate(currentExt.expiryDate):'--'}</p></div>
           </div>
         </div>
 
@@ -726,7 +727,7 @@ export default function InspectSession() {
         </div>
       </div>
 
-      <div className="fixed bottom-0 inset-x-0 z-20 bg-surface border-t border-card px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="fixed bottom-0 inset-x-0 app-width z-20 bg-surface border-t border-card px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
         {!allChecked&&<p className="text-[15px] font-medium text-center mb-2">{plural(9-doneCount, 'Falta', 'Faltan')} <Num>{`${9-doneCount}`}</Num> {plural(9-doneCount, 'ítem', 'ítems')} por marcar</p>}
         <ActionButton variant="primary" size="lg" onClick={handleSaveCheck} disabled={!allChecked}>
           Guardar y escanear siguiente
@@ -809,7 +810,7 @@ export default function InspectSession() {
           ))}
         </div>
       </div>
-      <div className="fixed bottom-0 inset-x-0 z-20 bg-surface border-t border-card px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="fixed bottom-0 inset-x-0 app-width z-20 bg-surface border-t border-card px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <ErrorNote className="mb-2">{actionError}</ErrorNote>
         <ActionButton variant="primary" size="lg" icon="download" onClick={()=>setConfirm('finish')} disabled={saving}>
           {genPdf ? 'Generando PDF…' : saving ? 'Guardando...' : 'Finalizar y generar PDF'}

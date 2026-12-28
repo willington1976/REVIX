@@ -190,7 +190,7 @@ export default function Dashboard() {
 
       {/* Aviso sin conexión */}
       {!online && (
-        <div role="alert" className="fixed inset-x-0 z-[100] bg-page" style={{ top: 'var(--support-offset, 0px)' }}>
+        <div role="alert" className="fixed inset-x-0 app-width z-[100] bg-page" style={{ top: 'var(--support-offset, 0px)' }}>
           <div className="alert-warn px-4 py-2 flex items-center gap-2 font-medium text-[14px]">
             <Icon name="cloudoff" size={18} />
             Sin conexión — trabajando en modo local

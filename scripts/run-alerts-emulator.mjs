@@ -3,6 +3,7 @@
 // FCM no existe en el emulador: el envío se simula y se imprime qué notificación recibiría cada usuario.
 import { requireEmulator } from './emu-env.mjs'
 import { syncShared } from './sync-functions-shared.mjs'
+import { todayKey } from '../src/utils/dates.js'
 
 const project = requireEmulator('run-alerts-emulator')
 syncShared()
@@ -22,7 +23,7 @@ const summary = await runExpiryAlerts({ db, messaging, log: quiet })
 const emails = Object.fromEntries((await db.collection('users').get()).docs.map(d => [d.id, d.data().email]))
 const roles = Object.fromEntries((await db.collection('users').get()).docs.map(d => [d.id, d.data().role]))
 
-console.log(`\nAlertas (emulador, proyecto ${project}) — ${new Date().toISOString().split('T')[0]}`)
+console.log(`\nAlertas (emulador, proyecto ${project}) — ${todayKey()}`)
 console.log(`Organizaciones activas revisadas: ${summary.orgsProcessed}${summary.orgsSkipped.length ? ` · ignoradas por inactivas: ${summary.orgsSkipped.join(', ')}` : ''}`)
 for (const o of summary.orgs) {
   console.log(`\n▸ ${o.name} (${o.orgId}) — ${o.alerts.length} alertas`)

@@ -81,6 +81,9 @@
   --animate-stamp-in: stamp-in .4s cubic-bezier(.3,.7,.3,1) both;
 }
 
+/* Ancho máximo de la app en pantallas grandes (en el celular no cambia nada) */
+:root { --app-width: 640px; }
+
 /* Títulos y cifras grandes: Archivo (cero sin barra) con cifras tabulares */
 @utility font-title { font-family: 'Archivo', 'Arial Narrow', sans-serif; font-weight: 600; font-variant-numeric: tabular-nums lining-nums; }
 /* Placas y seriales */
@@ -126,6 +129,10 @@
   border-radius: var(--radius-md);
 }
 
+/* Para lo que es `fixed` (barras, avisos, hojas): mismo ancho y alineación que el contenido */
+@utility app-width { max-width: var(--app-width); margin-inline: auto; }
+@utility app-width-inset { max-width: calc(var(--app-width) - 1rem); margin-inline: auto; }
+
 /* Al presionar, los botones bajan 1px. El primario además reduce su relieve. */
 @utility pressable {
   transition: transform var(--default-transition-duration) var(--default-transition-timing-function),
@@ -160,6 +167,7 @@
     -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
   }
+  #root { max-width: var(--app-width); margin-inline: auto; }
   b, strong, th { font-weight: 500; }
   button, input, select, textarea { font: inherit; color: inherit; }
   button { cursor: pointer; }
