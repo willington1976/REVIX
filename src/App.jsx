@@ -1,21 +1,25 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
 import { SupportBanner, SUPPORT_BAR_H } from './components/AppShell'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
-import ExtinguisherForm from './pages/ExtinguisherForm'
-import ExtinguisherList from './pages/ExtinguisherList'
-import InspectSession from './pages/InspectSession'
-import Reports from './pages/Reports'
-import UserManagement from './pages/UserManagement'
-import ExtinguisherDetail from './pages/ExtinguisherDetail'
-import MyAccount from './pages/MyAccount'
-import NotFound from './pages/NotFound'
-import Organizations from './pages/Organizations'
-import Sites from './pages/Sites'
 import SyncStatus from './components/SyncStatus'
 import UpdatePrompt from './components/UpdatePrompt'
 import { SideNav } from './components/ui/SideNav'
+import Skeletons from './components/Skeletons'
+
+// Solo Hoy e ingreso van en la primera carga; cada pantalla nueva se agrega aquí con lazy().
+const ExtinguisherForm = lazy(() => import('./pages/ExtinguisherForm'))
+const ExtinguisherList = lazy(() => import('./pages/ExtinguisherList'))
+const InspectSession = lazy(() => import('./pages/InspectSession'))
+const Reports = lazy(() => import('./pages/Reports'))
+const UserManagement = lazy(() => import('./pages/UserManagement'))
+const ExtinguisherDetail = lazy(() => import('./pages/ExtinguisherDetail'))
+const MyAccount = lazy(() => import('./pages/MyAccount'))
+const NotFound = lazy(() => import('./pages/NotFound'))
+const Organizations = lazy(() => import('./pages/Organizations'))
+const Sites = lazy(() => import('./pages/Sites'))
 
 // roles: roles permitidos · needsOrg: requiere una organización activa (el superadmin
 // solo la tiene en modo soporte) · writes: pantalla de escritura, bloqueada en modo soporte.
@@ -36,6 +40,7 @@ function AppRoutes() {
     <SideNav />
     {/* En escritorio el contenido llega a 1200px, centrado junto al menú, con 32px de margen. */}
     <div className="lg:max-w-[1232px] lg:mx-auto lg:px-4">
+    <Suspense fallback={<div className="px-4 py-4"><Skeletons /></div>}>
     <Routes>
       <Route path="/login" element={user ? <Navigate to="/" /> : <Login />} />
       <Route path="/" element={<PrivateRoute><Dashboard /></PrivateRoute>} />
@@ -50,6 +55,7 @@ function AppRoutes() {
       <Route path="/account" element={<PrivateRoute><MyAccount /></PrivateRoute>} />
       <Route path="*" element={<NotFound/>} />
     </Routes>
+    </Suspense>
     </div>
     <SyncStatus />
     <UpdatePrompt />
