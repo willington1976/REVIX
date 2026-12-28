@@ -43,8 +43,8 @@ function TemplateEditor({ template, onSaved }) {
   }
 
   return (
-    <div className="flex flex-col gap-3.5">
-      <Field label="Nombre de la plantilla *" error={errors.name}>
+    <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-2 lg:items-start lg:[&>:is(h3,p,button,[role=alert])]:col-span-2">
+      <Field label="Nombre de la plantilla *" error={errors.name} className="lg:col-span-2">
         <input value={form.name} onChange={e=>set('name',e.target.value)} placeholder="Aerocivil, MSER 5.0-12-006 v04" className={inputCls}/>
       </Field>
       <HeaderFields title="Encabezado del informe PDF" form={form} set={set} setForm={setForm}

@@ -9,6 +9,7 @@ import { withTimeout } from '../lib/withTimeout'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
 import { useNotifications } from '../hooks/useNotifications'
 import { useSiteSelection } from '../hooks/useSiteSelection'
+import { useDesktop } from '../hooks/useDesktop'
 import SiteSelect from '../components/SiteSelect'
 import { LoadingView, useLoadTimeout } from '../components/LoadingNote'
 import { ActionButton, BottomNav, Icon, SiteSelector, labelCls } from '../components/ui'
@@ -53,6 +54,7 @@ export default function Dashboard() {
   const [pickOrg, setPickOrg] = useState('')
   const noOrg = isSuperAdmin && !orgId
   const online = useOnlineStatus()
+  const desktop = useDesktop()
   useNotifications(user?.uid)
 
   useEffect(() => {
@@ -100,10 +102,16 @@ export default function Dashboard() {
   const canInspect = ready && !readOnly && data.extinguishers.length > 0
   const subtitle = [org?.icaoCode, profile?.name?.trim().split(/\s+/)[0], ROLE_LABEL[role]].filter(Boolean).join(' · ')
 
+  const newInspection = (
+    <ActionButton variant="primary" size="lg" icon="scan" onClick={()=>navigate('/inspect')}>
+      Nueva inspección
+    </ActionButton>
+  )
+
   return (
     <div className={`min-h-dvh flex flex-col bg-page ${canInspect ? 'pb-navbar' : 'pb-nav'} ${online ? '' : 'pt-10'}`}>
 
-      <header className="px-4 pt-4 pb-3 bg-surface border-b border-card">
+      <header className="px-4 pt-4 pb-3 bg-surface lg:bg-page border-b border-card">
         <h1 className="text-[17px] font-medium leading-snug min-h-6 break-words">{noOrg ? 'Plataforma' : orgName}</h1>
         <p className="text-[12px] text-ink-2">{subtitle}</p>
       </header>
@@ -122,9 +130,10 @@ export default function Dashboard() {
             </ActionButton>
           </div>
         ) : !ready ? <Skeletons /> : (
-          <>
+          // En escritorio: mes a la izquierda, estados a la derecha y "Continuar" debajo a todo el ancho.
+          <div className="lg:grid lg:grid-cols-2 lg:gap-4">
             {data.extinguishers.length === 0 ? (
-              <section className="card p-4" aria-label="Sin extintores">
+              <section className="card p-4 lg:col-span-2" aria-label="Sin extintores">
                 <p className="font-medium">Aún no hay extintores registrados</p>
                 <p className="text-[14px] text-ink-2 mt-1">
                   {role === 'admin' && !readOnly ? 'Regístralos en el Inventario para empezar a inspeccionar.' : 'Aparecerán en el Inventario cuando se registren.'}
@@ -132,7 +141,7 @@ export default function Dashboard() {
                 <ActionButton as={Link} to="/extinguishers" variant="secondary" icon="ext" className="mt-3">Ir al Inventario</ActionButton>
               </section>
             ) : (
-              <section className="card px-4 py-(--hoy-pad)" aria-label={`Inspección de ${month.name}`}>
+              <section className="card px-4 py-(--hoy-pad) lg:flex lg:flex-col" aria-label={`Inspección de ${month.name}`}>
                 <div className="flex items-baseline justify-between gap-3">
                   <h2 className="font-medium">Inspección de {month.name}</h2>
                   <p className="shrink-0 text-[12px] text-ink-2 num">{daysLeftLabel(month.daysLeft)}</p>
@@ -146,11 +155,12 @@ export default function Dashboard() {
                   aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done}>
                   <div className="h-full bg-ink" style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }} />
                 </div>
+                {desktop && canInspect && <div className="mt-auto pt-4">{newInspection}</div>}
               </section>
             )}
 
             {draft && (
-              <button type="button" aria-label="Continuar inspección" className="card pressable mt-3 w-full p-4 flex items-center gap-3 text-left"
+              <button type="button" aria-label="Continuar inspección" className="card pressable mt-3 lg:mt-0 lg:order-last lg:col-span-2 w-full p-4 flex items-center gap-3 text-left"
                 onClick={()=>navigate('/inspect', { state: { resume: { siteId: draftSiteId } } })}>
                 <Icon name="history" />
                 <span className="flex-1 min-w-0">
@@ -164,9 +174,9 @@ export default function Dashboard() {
             )}
 
             {data.extinguishers.length > 0 && (
-              <section className="mt-(--hoy-section)" aria-label="Estado del inventario">
-                <h2 className="text-[13px] font-medium mb-2">Estado del inventario</h2>
-                <div className="grid gap-(--hoy-row-gap)">
+              <section className="mt-(--hoy-section) lg:mt-0 lg:flex lg:flex-col" aria-label="Estado del inventario">
+                <h2 className="text-[13px] font-medium mb-2 lg:sr-only">Estado del inventario</h2>
+                <div className="grid gap-(--hoy-row-gap) lg:flex-1 lg:auto-rows-fr">
                   {STATUS_CARDS.map(s => {
                     const n = data.extinguishers.filter(e => inTab(e, s.tab)).length
                     return (
@@ -182,16 +192,14 @@ export default function Dashboard() {
                 </div>
               </section>
             )}
-          </>
+          </div>
         )}
       </main>
 
       {/* Pegado sobre la barra de navegación: ocupa su sitio en el flujo, así que no tapa la última fila. */}
-      {canInspect && (
+      {canInspect && !desktop && (
         <div data-bottom-action className="sticky above-nav bg-page px-3.5 py-3">
-          <ActionButton variant="primary" size="lg" icon="scan" onClick={()=>navigate('/inspect')}>
-            Nueva inspección
-          </ActionButton>
+          {newInspection}
         </div>
       )}
 

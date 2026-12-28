@@ -15,6 +15,7 @@ import Organizations from './pages/Organizations'
 import Sites from './pages/Sites'
 import SyncStatus from './components/SyncStatus'
 import UpdatePrompt from './components/UpdatePrompt'
+import { SideNav } from './components/ui/SideNav'
 
 // roles: roles permitidos · needsOrg: requiere una organización activa (el superadmin
 // solo la tiene en modo soporte) · writes: pantalla de escritura, bloqueada en modo soporte.
@@ -32,6 +33,9 @@ function AppRoutes() {
   return (
     <div style={isSupport ? { '--support-offset': `${SUPPORT_BAR_H}px`, paddingTop: SUPPORT_BAR_H } : undefined}>
     <SupportBanner />
+    <SideNav />
+    {/* En escritorio el contenido llega a 1200px, centrado junto al menú, con 32px de margen. */}
+    <div className="lg:max-w-[1232px] lg:mx-auto lg:px-4">
     <Routes>
       <Route path="/login" element={user ? <Navigate to="/" /> : <Login />} />
       <Route path="/" element={<PrivateRoute><Dashboard /></PrivateRoute>} />
@@ -46,6 +50,7 @@ function AppRoutes() {
       <Route path="/account" element={<PrivateRoute><MyAccount /></PrivateRoute>} />
       <Route path="*" element={<NotFound/>} />
     </Routes>
+    </div>
     <SyncStatus />
     <UpdatePrompt />
     </div>

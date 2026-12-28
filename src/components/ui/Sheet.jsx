@@ -3,10 +3,10 @@ import { Icon } from './Icon'
 // Hoja inferior (bottom sheet). Solo presentación: el padre decide cuándo mostrarla y qué hace onClose.
 export function Sheet({ onClose, title, subtitle, children }) {
   return (
-    <div className="fixed inset-0 z-50 bg-scrim flex items-end justify-center" onClick={onClose} role="presentation">
+    <div className="fixed inset-0 z-50 bg-scrim flex items-end lg:items-center justify-center lg:p-4" onClick={onClose} role="presentation">
       <div role="dialog" aria-modal="true" aria-label={title} onClick={e => e.stopPropagation()}
-        className="w-full app-width bg-surface rounded-t-xl shadow-sheet pt-2.5 pb-[max(1.5rem,env(safe-area-inset-bottom))] max-h-[92vh] overflow-y-auto">
-        <div className="w-11 h-1 bg-border rounded-xs mx-auto mb-2" />
+        className="w-full app-width lg:max-w-[480px] bg-surface rounded-t-xl lg:rounded-xl shadow-sheet pt-2.5 pb-[max(1.5rem,env(safe-area-inset-bottom))] max-h-[92vh] overflow-y-auto">
+        <div className="w-11 h-1 bg-border rounded-xs mx-auto mb-2 lg:invisible" />
         {title && (
           <h3 className="px-4 pt-1 pb-3 font-title text-[20px] leading-tight">
             {title}

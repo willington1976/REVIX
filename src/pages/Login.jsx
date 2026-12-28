@@ -51,7 +51,7 @@ function ResetPassword({ email, setEmail, until, setUntil, onBack }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="w-full max-w-[420px] mx-auto px-4 pt-6 pb-8 flex flex-col gap-4">
+    <form onSubmit={handleSubmit} noValidate className="w-full max-w-[420px] mx-auto px-4 pt-6 pb-8 flex flex-col gap-4 lg:card lg:px-6 lg:pb-6">
       <div>
         <h1 className="font-title text-[22px] leading-tight">Recuperar contraseña</h1>
         <p className="text-[15px] text-ink-2 mt-1.5">Te enviaremos un enlace a tu correo. La nueva contraseña debe tener mínimo 10 caracteres.</p>
@@ -112,7 +112,7 @@ export default function Login() {
         <ResetPassword email={email} setEmail={setEmail} until={resetUntil} setUntil={setResetUntil}
           onBack={() => setResetting(false)} />
       ) : (
-      <form onSubmit={handleSubmit} className="w-full max-w-[420px] mx-auto px-4 pt-6 pb-8 flex flex-col gap-4">
+      <form onSubmit={handleSubmit} className="w-full max-w-[420px] mx-auto px-4 pt-6 pb-8 flex flex-col gap-4 lg:card lg:px-6 lg:pb-6">
         <div>
           <label htmlFor="login-email" className={labelCls}>Correo electrónico</label>
           <div className="relative">

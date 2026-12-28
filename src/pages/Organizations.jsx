@@ -123,13 +123,15 @@ export default function Organizations() {
         }/>
 
       <div className="p-4 flex flex-col gap-4">
-        <ActionButton variant="secondary" icon="file" onClick={()=>setTemplatesView({})}>Plantillas oficiales</ActionButton>
-        <ActionButton variant="secondary" icon="pen" onClick={()=>setNormalizing(true)}>Normalizar datos</ActionButton>
+        <div className="contents lg:grid lg:grid-cols-2 lg:gap-4">
+          <ActionButton variant="secondary" icon="file" onClick={()=>setTemplatesView({})}>Plantillas oficiales</ActionButton>
+          <ActionButton variant="secondary" icon="pen" onClick={()=>setNormalizing(true)}>Normalizar datos</ActionButton>
+        </div>
         {showForm && (
-          <section className="card p-4 flex flex-col gap-3.5">
-            <h2 className={h2}>Nueva organización</h2>
+          <section className="card p-4 flex flex-col gap-3.5 lg:grid lg:grid-cols-2 lg:items-start lg:[&>:is(h3,p,button,[role=alert])]:col-span-2">
+            <h2 className={`${h2} lg:col-span-2`}>Nueva organización</h2>
             <Field label="Nombre *" error={errors.name}><input {...typed.text} value={form.name} onChange={e=>set('name',e.target.value)} className={inputCls}/></Field>
-            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5">
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5 lg:contents">
               <Field label="NIT *" error={errors.nit}><input {...typed.code} value={form.nit} onChange={e=>set('nit',e.target.value)} placeholder="900.123.456-7" className={`${inputCls} num`}/></Field>
               <Field label="Ciudad"><input value={form.city} onChange={e=>set('city',e.target.value)} className={inputCls}/></Field>
             </div>
@@ -138,7 +140,7 @@ export default function Organizations() {
                 {SECTORS.map(s=><option key={s} value={s}>{s}</option>)}
               </select>
             </Field>
-            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5">
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5 lg:contents">
               <Field label="Plantilla oficial">
                 <select value={form.templateId} onChange={e=>set('templateId',e.target.value)} className={inputCls}>
                   <option value="">Sin plantilla (encabezado propio)</option>

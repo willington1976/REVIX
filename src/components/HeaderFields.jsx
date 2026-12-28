@@ -11,7 +11,7 @@ const SIG_FIELDS = [
   { key: 'column', formKey: 'sigColumn', label: 'Encabezado de la columna de firma', options: ['FIRMA BOMBERO QUE EFECTUÓ LA REVISIÓN', 'FIRMA BRIGADISTA QUE EFECTUÓ LA REVISIÓN', 'FIRMA DE QUIEN EFECTUÓ LA REVISIÓN'] },
 ]
 
-const Sub = ({ children }) => <h3 className="font-title text-[16px] leading-tight pt-2">{children}</h3>
+const Sub = ({ children }) => <h3 className="font-title text-[16px] leading-tight pt-2 lg:col-span-2">{children}</h3>
 
 export default function HeaderFields({ title, form, set, setForm, logoUrl, uploading, onLogo, error, readOnly }) {
   const sigErrors = readOnly ? {} : headerErrors(form)
@@ -20,7 +20,7 @@ export default function HeaderFields({ title, form, set, setForm, logoUrl, uploa
   return (
     <>
       <Sub>{title}</Sub>
-      <div className="flex items-center gap-3.5">
+      <div className="flex items-center gap-3.5 lg:col-span-2">
         <div className="size-16 shrink-0 bg-white border border-border rounded-md flex items-center justify-center overflow-hidden">
           {logoUrl ? <img src={logoUrl} alt="logo" className="max-w-full max-h-full"/>
                    : <span className="font-title text-[14px]">REVIX</span>}
@@ -35,7 +35,7 @@ export default function HeaderFields({ title, form, set, setForm, logoUrl, uploa
       </div>
       {!readOnly && <p className="text-[14px] text-ink-2">PNG o JPG, máximo 1 MB. Sin logo se usa el de REVIX.</p>}
       <ErrorNote>{error}</ErrorNote>
-      <div className="grid grid-cols-1 min-[480px]:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 min-[480px]:grid-cols-3 gap-3 lg:col-span-2">
         {[['formCode', 'Código', 'MSER 5.0-12-006'], ['formVersion', 'Versión', '04'], ['formApprovalDate', 'Aprobación', '29/11/2022']].map(([k, label, example]) => (
           <Field key={k} label={label}><input value={form[k]} onChange={e=>set(k,e.target.value)} readOnly={readOnly} placeholder={readOnly ? '' : example} className={`${inputCls} num ${lock}`}/></Field>
         ))}

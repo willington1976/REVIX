@@ -56,6 +56,14 @@ Utilidades: `card`, `list-card` (lista en tarjeta, filas con divisor), `alert-da
 - Avisos: `alert-*` (borde completo de 1 px, fondo tenue, radio 10 px).
 - Marca: "REVIX" en Archivo 600, X roja. Íconos: `python docs/design/grafito/make_icons.py`.
 
+## Dos distribuciones (celular y escritorio)
+El corte es **1024px** (`lg:` de Tailwind). **Toda pantalla nueva debe definir su versión de escritorio.**
+- **Menos de 1024px:** una columna de `--app-width` (640px, en `tokens.css`) centrada, con `BottomNav`.
+- **1024px o más:** menú lateral fijo de 240px (`components/ui/SideNav.jsx`; destinos y roles en `navItems.js`, compartidos con la barra inferior y con Cuenta) y contenido de hasta 1200px, centrado en el espacio restante, con 32px de margen (envoltorio en `App.jsx`). Sin barra inferior. Hojas y confirmaciones: diálogo centrado de 480px (`Sheet`). Listas como filas con columnas y encabezado; formularios en 2 columnas, con los campos largos a todo el ancho (`lg:col-span-2`); botones de bloque hasta 480px.
+- La distribución de escritorio la activa la presencia del menú (`:root:has([data-side-nav])`). **El ingreso y la inspección (`/inspect`) no tienen menú y siguen en 640px centrados.**
+- Los cambios de escritorio van con `lg:` (o en el `@media` de `tokens.css`), sin tocar lo que se ve por debajo. `useDesktop` solo cuando las clases no bastan.
+- **Todo elemento `fixed`** (barras, avisos, hojas) debe llevar `app-width` (o `app-width-inset` si va con `inset-x-2`): no hereda el ancho de `#root` ni el margen del menú. El velo de las hojas sí cubre toda la pantalla.
+
 ## Contraste (`node docs/design/contrast.mjs`)
 | Texto | Fondo | Uso | Ratio | Mín. | Resultado |
 |---|---|---|---|---|---|

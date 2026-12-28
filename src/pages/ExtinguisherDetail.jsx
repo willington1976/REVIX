@@ -23,9 +23,9 @@ import { code, freeText, matchKey, properName } from '../utils/normalize'
 
 const TYPES = EXTINGUISHER_TYPES
 
-function Field({ label, error, children }) {
+function Field({ label, error, children, className }) {
   return (
-    <div>
+    <div className={className}>
       <label className={labelCls}>{label}</label>
       {children}
       <FieldError>{error}</FieldError>
@@ -237,6 +237,8 @@ export default function ExtinguisherDetail() {
     <div className="min-h-dvh bg-page pb-16">
       <TopBar title="Detalle del extintor" back/>
 
+      {/* En escritorio: datos generales a la izquierda, pestañas a la derecha */}
+      <div className="lg:grid lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start">
       {/* Tarjeta del extintor */}
       <div className="px-4 pt-4 pb-3">
         <InspectionTag serial={ext.serial} subtitle={orgName} icon={<Icon name="ext" size={28} />}>
@@ -254,6 +256,7 @@ export default function ExtinguisherDetail() {
         </InspectionTag>
       </div>
 
+      <div className="min-w-0 lg:pt-4">
       {/* Pestañas */}
       <div className="flex border-b border-border px-1 mb-4" role="tablist">
         {TABS.map(([v,l,ic]) => (
@@ -270,7 +273,7 @@ export default function ExtinguisherDetail() {
       {tab === 'info' && (
         <div className="px-4 space-y-4">
           {editing ? (
-            <>
+            <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-4 lg:items-start">
               <Field label="Serial / Código">
                 <input {...typed.code} value={form.serial} onChange={e=>set('serial',e.target.value)} className={inputCls}/>
               </Field>
@@ -291,7 +294,7 @@ export default function ExtinguisherDetail() {
                   )}
                 </Field>
               )}
-              <Field label="Ubicación exacta">
+              <Field label="Ubicación exacta" className="lg:col-span-2">
                 <input {...typed.text} value={form.exactLocation} onChange={e=>set('exactLocation',e.target.value)} className={inputCls}/>
               </Field>
               <Field label="Tipo">
@@ -323,20 +326,20 @@ export default function ExtinguisherDetail() {
                   </Field>
                 </div>
               </div>
-              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3 lg:contents">
                 <DateField label="Recarga" value={form.expiryDate} onChange={e=>set('expiryDate',e.target.value)}/>
                 <DateField label="Última recarga" value={form.lastRecharge} onChange={e=>set('lastRecharge',e.target.value)}/>
               </div>
 
-              <div className="w-full h-px bg-border"/>
-              <p className="font-title text-[18px]">Datos institucionales</p>
+              <div className="w-full h-px bg-border lg:col-span-2"/>
+              <p className="font-title text-[18px] lg:col-span-2">Datos institucionales</p>
 
               <Field label="# Placa de inventario">
                 <input {...typed.code} value={form.placa||''} onChange={e=>set('placa',e.target.value)}
                   placeholder="PLACA-2024-001" className={`${inputCls} num`}/>
               </Field>
 
-              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3 lg:contents">
                 <DateField label="Último test hidrostático" value={form.lastHydroTest||''} onChange={e=>set('lastHydroTest',e.target.value)}/>
                 <Field label="Intervalo hidrostático (años)">
                   <input type="number" min="1" value={form.hydroIntervalYears ?? hydroIntervalYears(form)}
@@ -353,8 +356,8 @@ export default function ExtinguisherDetail() {
                 </Field>
               </div>
 
-              <ErrorNote>{errors.save}</ErrorNote>
-              <div className="grid grid-cols-2 gap-3 pt-2">
+              <ErrorNote className="lg:col-span-2">{errors.save}</ErrorNote>
+              <div className="grid grid-cols-2 gap-3 pt-2 lg:col-span-2">
                 <ActionButton variant="secondary" onClick={() => { setEditing(false); setForm(ext); setTypeSel(toOptionState(ext.type, TYPES)) }}>
                   Cancelar
                 </ActionButton>
@@ -362,7 +365,7 @@ export default function ExtinguisherDetail() {
                   {saving ? 'Guardando...' : 'Guardar cambios'}
                 </ActionButton>
               </div>
-            </>
+            </div>
           ) : (
             <>
               <div className="card px-4">
@@ -399,7 +402,7 @@ export default function ExtinguisherDetail() {
 
       {/* ── TAB: QR ── */}
       {tab === 'qr' && (
-        <div className="px-4 text-center space-y-4">
+        <div className="px-4 text-center space-y-4 lg:max-w-[512px]">
           <div className="card p-5">
             <p className="font-title text-[17px] mb-4">QR original, permanente</p>
             <div className="inline-block bg-white p-3 border border-line rounded-md">
@@ -421,8 +424,8 @@ export default function ExtinguisherDetail() {
 
       {/* ── TAB: FOTOS ── */}
       {tab === 'photos' && (
-        <div className="px-4 space-y-6">
-          <ErrorNote>{errors.photo}</ErrorNote>
+        <div className="px-4 space-y-6 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-4">
+          <ErrorNote className="lg:col-span-2">{errors.photo}</ErrorNote>
           {photoSlot({ type: 'context', field: 'photoContext', alt: 'contexto', title: 'Foto 1 — Entorno / Contexto', help: 'Vista amplia del área. Muestra el pasillo, sala o zona donde está el extintor.', emptyTitle: 'Foto de entorno', emptyHint: 'Vista desde 3-4 metros' })}
           {photoSlot({ type: 'close', field: 'photoClose', alt: 'primer plano', title: 'Foto 2 — Identificación directa', help: 'Primer plano del extintor con el QR visible. Confirma que es el equipo correcto.', emptyTitle: 'Foto de extintor', emptyHint: 'Primer plano con QR visible' })}
         </div>
@@ -468,6 +471,9 @@ export default function ExtinguisherDetail() {
           )}
         </div>
       )}
+
+      </div>
+      </div>
 
       {showDeleteModal && (
         <ConfirmSheet title={`¿Eliminar el extintor ${ext.placa || ext.serial}?`} confirmLabel="Eliminar"

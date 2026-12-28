@@ -148,8 +148,13 @@ Producción usa el diseño "Grafito neutro" (fusionado a `main` en `160062b`, 20
 - **Movimiento:** 150ms ease-out, apagado con `prefers-reduced-motion`.
 - **Utilidades:** `card`, `list-card`, `alert-danger|warn|ok`, `btn-primary`, `pressable`.
 
-## Ancho máximo (pantallas grandes)
-La app se limita a `--app-width` (640px, en `tokens.css`) centrada, aplicado a `#root`; el fondo gris llena la pantalla. En el celular no cambia nada. **Todo elemento `fixed`** (barras, avisos, hojas) debe llevar `app-width` (o `app-width-inset` si va con `inset-x-2`), porque no hereda el ancho de `#root`. El velo de las hojas sí cubre toda la pantalla.
+## Dos distribuciones (celular y escritorio)
+El corte es **1024px** (`lg:` de Tailwind). **Toda pantalla nueva debe definir su versión de escritorio.**
+- **Menos de 1024px:** una columna de `--app-width` (640px, en `tokens.css`) centrada, con `BottomNav`.
+- **1024px o más:** menú lateral fijo de 240px (`components/ui/SideNav.jsx`; destinos y roles en `navItems.js`, compartidos con la barra inferior y con Cuenta) y contenido de hasta 1200px, centrado en el espacio restante, con 32px de margen (envoltorio en `App.jsx`). Sin barra inferior. Hojas y confirmaciones: diálogo centrado de 480px (`Sheet`). Listas como filas con columnas y encabezado; formularios en 2 columnas, con los campos largos a todo el ancho (`lg:col-span-2`); botones de bloque hasta 480px.
+- La distribución de escritorio la activa la presencia del menú (`:root:has([data-side-nav])`). **El ingreso y la inspección (`/inspect`) no tienen menú y siguen en 640px centrados.**
+- Los cambios de escritorio van con `lg:` (o en el `@media` de `tokens.css`), sin tocar lo que se ve por debajo. `useDesktop` solo cuando las clases no bastan.
+- **Todo elemento `fixed`** (barras, avisos, hojas) debe llevar `app-width` (o `app-width-inset` si va con `inset-x-2`): no hereda el ancho de `#root` ni el margen del menú. El velo de las hojas sí cubre toda la pantalla.
 
 ## Fechas: siempre en hora de Colombia
 **Toda fecha de día o de mes se deriva con `APP_TIMEZONE` (`America/Bogota`), nunca en UTC ni en la hora del dispositivo o del servidor.** Usar `src/utils/dates.js` (`todayKey`, `dateKey`, `monthKey`, `formatDate`, `timeLabel`, `addYears`); se copia a `functions/shared/`, así que no lleva imports.

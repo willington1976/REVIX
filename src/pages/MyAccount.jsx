@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { TopBar } from '../components/AppShell'
 import { ActionButton, BottomNav, Icon, Num, PlatePicture, Sheet, inputCls, labelCls } from '../components/ui'
 import { errorText } from '../lib/errorText'
+import { adminItems } from '../components/ui/navItems'
 
 const ROLE_CFG = {
   superadmin:{label:'Superadmin'},
@@ -22,13 +23,7 @@ const EyeBtn = ({show,onToggle}) => (
 export default function MyAccount() {
   const { user, profile, orgName, isSuperAdmin, readOnly, logout } = useAuth()
   const navigate = useNavigate()
-  // En modo soporte /users redirige a Hoy: no se ofrece.
-  const adminLinks = ['admin', 'superadmin'].includes(profile?.role) ? [
-    ...(readOnly ? [] : [{ label:'Usuarios', sub:'Gestión de acceso', icon:'users', path:'/users' }]),
-    profile.role === 'admin'
-      ? { label:'Organización y sedes', sub:'Datos, logo, sedes y zonas', icon:'building', path:'/sites' }
-      : { label:'Organizaciones', sub:'Crear y gestionar clientes', icon:'users', path:'/organizations' },
-  ] : []
+  const adminLinks = adminItems(profile?.role, readOnly)
   const cfg = ROLE_CFG[profile?.role] || ROLE_CFG.inspector
 
   const [cur, setCur] = useState('')
@@ -61,10 +56,10 @@ export default function MyAccount() {
   return (
     <div className="min-h-dvh bg-page pb-nav">
       <TopBar title="Mi cuenta"/>
-      <div className="px-4 py-5 flex flex-col gap-6">
+      <div className="px-4 py-5 flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:gap-x-8 lg:items-start">
 
         {/* Perfil */}
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 lg:col-span-2">
           <div className="size-14 shrink-0 bg-surface border border-border flex items-center justify-center rounded-xl" aria-hidden="true">
             <span className="font-title text-[24px] leading-none">{profile?.name?.charAt(0)?.toUpperCase()||'?'}</span>
           </div>
@@ -82,8 +77,8 @@ export default function MyAccount() {
           <section aria-label="Administración">
             <h2 className="font-title text-[18px] leading-tight pb-2 border-b border-border">Administración</h2>
             {adminLinks.map(a=>(
-              <button key={a.path} type="button" onClick={()=>navigate(a.path)}
-                className="flex w-[calc(100%+2rem)] -mx-4 min-h-16 px-4 items-center gap-3.5 text-left bg-surface border-b border-line">
+              <button key={a.to} type="button" onClick={()=>navigate(a.to)}
+                className="flex w-[calc(100%+2rem)] -mx-4 lg:w-full lg:mx-0 min-h-16 px-4 items-center gap-3.5 text-left bg-surface border-b border-line">
                 <Icon name={a.icon} />
                 <span className="flex-1 min-w-0">
                   <span className="block font-medium leading-tight">{a.label}</span>
@@ -147,9 +142,9 @@ export default function MyAccount() {
         </section>
 
         {/* Sesión */}
-        <section>
+        <section className="lg:col-span-2">
           <button type="button" onClick={()=>setShowLogout(true)}
-            className="flex w-[calc(100%+2rem)] -mx-4 min-h-14 items-center gap-3.5 text-left border-y border-line bg-surface px-4">
+            className="flex w-[calc(100%+2rem)] -mx-4 lg:w-full lg:mx-0 min-h-14 items-center gap-3.5 text-left border-y border-line bg-surface px-4">
             <Icon name="logout" />
             <span className="flex-1 font-medium">Cerrar sesión</span>
             <Icon name="right" size={20} className="text-ink-3" />
