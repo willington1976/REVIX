@@ -15,7 +15,7 @@ import { decodeQRPayload } from '../utils/qrHelpers'
 import { loadOrgBranding } from '../utils/branding'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
-import { ActionButton, DateField, ErrorNote, FieldError, GaugeIllustration, Icon, Logo, Num, PlatePicture, ProgressBoxes, Sheet, StatusPlate, labelCls, textareaCls } from '../components/ui'
+import { ActionButton, ConfirmSheet, DateField, ErrorNote, FieldError, GaugeIllustration, Icon, Logo, Num, PlatePicture, ProgressBoxes, Sheet, StatusPlate, labelCls, textareaCls } from '../components/ui'
 import { formatDate } from '../utils/formatDate'
 import { byPlaca } from '../utils/byPlaca'
 import { plural } from '../utils/plural'
@@ -72,7 +72,8 @@ export default function InspectSession() {
   const [saving, setSaving] = useState(false)
   const [showWarning, setShowWarning] = useState(false)
   const [editandoLast, setEditandoLast] = useState(false)
-  const [draftExists, setDraftExists] = useState(false)
+  const [draft, setDraft] = useState(null) // extintores de la sesión guardada en el servidor
+  const [confirm, setConfirm] = useState(null) // acción destructiva pendiente de confirmar
   const [savingDraft, setSavingDraft] = useState(false)
   const [actionError, setActionError] = useState('')
   const [novedadError, setNovedadError] = useState('')
@@ -101,7 +102,7 @@ export default function InspectSession() {
     setInspected(localDraft.inspected)
     setLocalDraft(false)
   }
-  const discardLocal = () => { clearInspection(orgId, user.uid).catch(console.error); setLocalDraft(false) }
+  const discardLocal = () => { clearInspection(orgId, user.uid).catch(console.error); setLocalDraft(false); setConfirm(null) }
 
   useEffect(() => {
     const init = async () => {
@@ -110,7 +111,7 @@ export default function InspectSession() {
         getDoc(draftDoc(orgId, user.uid))
       ])
       setRawExt(extSnap.docs.map(d=>({id:d.id,...d.data()})))
-      if (draftSnap.exists()) setDraftExists(true)
+      if (draftSnap.exists()) setDraft(draftSnap.data().inspected || [])
     }
     init()
   }, [orgId])
@@ -120,6 +121,8 @@ export default function InspectSession() {
   const progress = allExt.length > 0 ? Math.round((inspected.length/allExt.length)*100) : 0
   const allChecked = Object.values(checks).every(v => v !== null)
   const hasNovedad = Object.values(checks).some(v => v === false)
+  // ¿Lo que hay en pantalla ya incluye todo lo de la sesión guardada? Si no, borrarla o pisarla pierde datos.
+  const draftCovered = !!draft && draft.every(d => inspected.some(i => i.extinguisherId === d.extinguisherId))
   const doneCount  = Object.values(checks).filter(v => v !== null).length
 
   useEffect(() => {
@@ -199,17 +202,16 @@ export default function InspectSession() {
     })
     setChecks({ ...last.checks })
     setNovedad(last.novedad || '')
-    setPhoto(null)
-    setPhotoPreview(null)
+    setPhoto(last.photo || null)   // corregir no descarta la foto tomada
+    setPhotoPreview(last.photo ? URL.createObjectURL(last.photo) : null)
     // Remove last from inspected
     setInspected(prev => prev.slice(0, -1))
     setEditandoLast(true)
     setPhase('checklist')
   }
 
-  const handleSaveDraft = async () => {
-    if (inspected.length === 0) return
-    setActionError('')
+  const saveDraft = async () => {
+    setConfirm(null); setActionError('')
     setSavingDraft(true)
     try {
       const out = await commit(setDoc(draftDoc(orgId, user.uid), {
@@ -220,31 +222,60 @@ export default function InspectSession() {
         inspected: inspected.map(({photo:_,...rest})=>rest), // exclude File objects
         savedAt: serverTimestamp(),
       }), { ref: draftDoc(orgId, user.uid), onSynced: () => clearInspection(orgId, user.uid).catch(console.error) })
-      setDraftExists(true)
       toast(`Sesión ${out==='queued'?'pendiente de sincronizar':'guardada'}. Llevas ${inspected.length} ${plural(inspected.length, 'extintor inspeccionado', 'extintores inspeccionados')}. Puedes retomar mañana.`, { ms:8000 })
       navigate('/')
     } catch(err) { setActionError('Error al guardar: '+errorText(err)) }
     finally { setSavingDraft(false) }
   }
+  const handleSaveDraft = () => {
+    if (inspected.length === 0) return
+    if (draft && !draftCovered) setConfirm('overwrite')
+    else saveDraft()
+  }
 
-  const handleResumeDraft = async () => {
-    setActionError('')
+  const resumeDraft = async () => {
+    setConfirm(null); setActionError('')
     try {
       const snap = await getDoc(draftDoc(orgId, user.uid))
       if (!snap.exists()) return
-      const draft = snap.data()
-      setSessionDate(draft.sessionDate || sessionDate)
-      setInspected(draft.inspected || [])
-      setDraftExists(false)
+      const saved = snap.data()
+      setSessionDate(saved.sessionDate || sessionDate)
+      setInspected(saved.inspected || [])
+      setDraft(saved.inspected || [])
       setShowDraftModal(false)
     } catch(err) { setActionError('Error al retomar: '+errorText(err)) }
+  }
+  const handleResumeDraft = () => {
+    // La sesión del servidor no guarda fotos: una foto en pantalla también se perdería.
+    const replaced = inspected.filter(i => i.photo || !draft?.some(d => d.extinguisherId === i.extinguisherId))
+    if (replaced.length) setConfirm('replace')
+    else resumeDraft()
   }
 
   const handleDiscardDraft = async () => {
     await commit(deleteDoc(draftDoc(orgId, user.uid)), { ref: draftDoc(orgId, user.uid) })
-    setDraftExists(false)
+    setDraft(null); setConfirm(null)
     setShowDraftModal(false)
   }
+
+  const revisados = (n) => `${n} ${plural(n, 'extintor revisado', 'extintores revisados')}`
+  // Todas borran revisiones para siempre: piden escribir DESCARTAR.
+  const loss = {
+    local: localDraft && { title:'¿Descartar la inspección sin terminar?', label:'Descartar', run:discardLocal,
+      text:`Se pierden ${revisados(localDraft.inspected?.length || 0)} en este dispositivo, con sus fotos.` },
+    cloud: { title:'¿Descartar la sesión guardada?', label:'Descartar', run:handleDiscardDraft,
+      text:`Se pierden ${revisados(draft?.length || 0)} de la sesión guardada.` },
+    overwrite: { title:'¿Reemplazar la sesión guardada?', label:'Reemplazar', run:saveDraft,
+      text:`Ya hay una sesión guardada con ${revisados(draft?.length || 0)}. Se reemplaza por la actual.` },
+    replace: { title:'¿Descartar la inspección en curso?', label:'Reemplazar', run:resumeDraft,
+      text:`Al retomar la sesión guardada se pierde lo que llevas en pantalla (${revisados(inspected.length)}).` },
+  }[confirm]
+  const lossSheet = loss && (
+    <ConfirmSheet key={confirm} title={loss.title} confirmLabel={loss.label} requireText="DESCARTAR"
+      onConfirm={loss.run} onCancel={()=>setConfirm(null)}>
+      <p>{loss.text}</p>
+    </ConfirmSheet>
+  )
 
   const handleFinish = async () => {
     if (!inspected.length) return
@@ -300,11 +331,13 @@ export default function InspectSession() {
       } catch(err) {
         if (err?.name !== 'AbortError') toast('Informe guardado. No se pudo generar el PDF: '+errorText(err)+' (puedes generarlo desde Informes)', { ms:8000 })
       }
-      // 4) Borrador, si existía (la copia local se borra al confirmar el servidor el informe)
-      try { await commit(deleteDoc(draftDoc(orgId, user.uid)), { ref: draftDoc(orgId, user.uid) }) } catch { /* el borrador sobrante no es crítico */ }
+      // 4) Sesión guardada: se borra solo si el informe la incluye completa (la copia local, al confirmar el servidor)
+      if (draftCovered) try { await commit(deleteDoc(draftDoc(orgId, user.uid)), { ref: draftDoc(orgId, user.uid) }) } catch { /* el borrador sobrante no es crítico */ }
       navigate('/reports')
     } catch(err) { setActionError('Error: '+errorText(err)) } finally { setSaving(false); setGenPdf(false) }
   }
+
+  const markAllOk = () => { setChecks(Object.fromEntries(CHECKS.map(c => [c.key, true]))); setConfirm(null) }
 
   const itemResults = CHECKS.map(c => checks[c.key]===true ? 'ok' : checks[c.key]===false ? 'no' : null)
 
@@ -344,7 +377,7 @@ export default function InspectSession() {
           </ol>
         </div>
 
-        {draftExists && (
+        {draft && !draftCovered && (
           <ActionButton variant="secondary" icon="file" onClick={()=>setShowDraftModal(true)}>
             Retomar sesión guardada
           </ActionButton>
@@ -357,30 +390,34 @@ export default function InspectSession() {
         </ActionButton>
       </div>
 
-      {localDraft && (
-        <Sheet onClose={()=>{}} title="Inspección sin terminar"
+      {localDraft && !confirm && (
+        <Sheet title="Inspección sin terminar"
           subtitle={`${localDraft.inspected.length} ${plural(localDraft.inspected.length, 'extintor ya revisado', 'extintores ya revisados')} en este dispositivo.`}>
           <div className="grid grid-cols-2 gap-3 px-4">
-            <ActionButton variant="secondary" onClick={discardLocal}>Descartar</ActionButton>
+            <ActionButton variant="secondary" onClick={()=>setConfirm('local')}>Descartar</ActionButton>
             <ActionButton variant="primary" onClick={resumeLocal}>Retomar inspección</ActionButton>
           </div>
         </Sheet>
       )}
 
-      {showDraftModal && (
-        <Sheet onClose={()=>setShowDraftModal(false)} title="Sesión guardada encontrada">
+      {showDraftModal && !confirm && (
+        <Sheet title="Sesión guardada encontrada">
           <p className="px-4 pb-4">Tienes una inspección en progreso. ¿Deseas retomar donde la dejaste?</p>
           <ErrorNote className="mx-4 mb-3">{actionError}</ErrorNote>
           <div className="grid grid-cols-2 gap-3 px-4">
-            <ActionButton variant="secondary" onClick={handleDiscardDraft}>
+            <ActionButton variant="secondary" onClick={()=>setConfirm('cloud')}>
               Descartar y empezar de nuevo
             </ActionButton>
             <ActionButton variant="primary" onClick={handleResumeDraft}>
               Retomar sesión
             </ActionButton>
+            <ActionButton variant="text" className="col-span-2 min-h-12" onClick={()=>setShowDraftModal(false)}>
+              Cancelar
+            </ActionButton>
           </div>
         </Sheet>
       )}
+      {lossSheet}
       <AppFooter/>
     </div>
   )
@@ -482,7 +519,7 @@ export default function InspectSession() {
       </div>
 
       {showWarning && (
-        <Sheet onClose={()=>setShowWarning(false)} title="Extintores sin revisar"
+        <Sheet title="Extintores sin revisar"
           subtitle={`${pending.length} ${plural(pending.length, 'quedará omitido', 'quedarán omitidos')} en el informe.`}>
           <div className="px-4 overflow-y-auto mb-4" style={{maxHeight:'45vh'}}>
             {pending.map((e,i)=>(
@@ -502,6 +539,7 @@ export default function InspectSession() {
           </div>
         </Sheet>
       )}
+      {lossSheet}
     </div>
   )
 
@@ -593,11 +631,7 @@ export default function InspectSession() {
         {/* Todo OK: acción secundaria, después del último ítem */}
         <div className="px-4 pt-2 flex justify-center">
           <ActionButton variant="text" icon="check" block={false}
-            onClick={() => {
-              const allOk = {}
-              CHECKS.forEach(c => { allOk[c.key] = true })
-              setChecks(allOk)
-            }}>
+            onClick={() => hasNovedad ? setConfirm('allOk') : markAllOk()}>
             Marcar todo como OK
           </ActionButton>
         </div>
@@ -618,7 +652,7 @@ export default function InspectSession() {
             {photoPreview?(
               <div>
                 <img src={photoPreview} alt="" className="w-full rounded-md border border-line object-cover" style={{maxHeight:160}}/>
-                <ActionButton variant="secondary" icon="x" onClick={()=>{setPhoto(null);setPhotoPreview(null)}} className="mt-2.5">Quitar foto</ActionButton>
+                <ActionButton variant="secondary" icon="x" onClick={()=>setConfirm('photo')} className="mt-2.5">Quitar foto</ActionButton>
               </div>
             ):(
               <label className="flex flex-col items-center justify-center gap-1 w-full min-h-24 border border-dashed border-border rounded-md cursor-pointer">
@@ -637,6 +671,19 @@ export default function InspectSession() {
           Guardar y escanear siguiente
         </ActionButton>
       </div>
+
+      {confirm==='allOk' && (
+        <ConfirmSheet title={`¿Marcar todo como OK en ${currentExt?.serial}?`} confirmLabel="Marcar OK"
+          onConfirm={markAllOk} onCancel={()=>setConfirm(null)}>
+          <p>Se cambian a OK los ítems que marcaste como Falla.</p>
+        </ConfirmSheet>
+      )}
+      {confirm==='photo' && (
+        <ConfirmSheet title={`¿Quitar la foto de ${currentExt?.serial}?`} confirmLabel="Quitar foto"
+          onConfirm={()=>{ setPhoto(null); setPhotoPreview(null); setConfirm(null) }} onCancel={()=>setConfirm(null)}>
+          <p>La foto de evidencia se descarta.</p>
+        </ConfirmSheet>
+      )}
     </div>
   )
 
@@ -691,10 +738,17 @@ export default function InspectSession() {
       </div>
       <div className="fixed bottom-0 inset-x-0 z-20 bg-surface border-t border-line shadow-bar px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <ErrorNote className="mb-2">{actionError}</ErrorNote>
-        <ActionButton variant="primary" size="lg" icon="download" onClick={handleFinish} disabled={saving}>
+        <ActionButton variant="primary" size="lg" icon="download" onClick={()=>setConfirm('finish')} disabled={saving}>
           {genPdf ? 'Generando PDF…' : saving ? 'Guardando...' : 'Finalizar y generar PDF'}
         </ActionButton>
       </div>
+
+      {confirm==='finish' && (
+        <ConfirmSheet title={`¿Emitir el informe de ${revisados(inspected.length)}?`} confirmLabel="Emitir informe" variant="primary"
+          onConfirm={()=>{ setConfirm(null); handleFinish() }} onCancel={()=>setConfirm(null)}>
+          <p>El informe no se puede editar después.{pending.length>0 ? ` ${pending.length} ${plural(pending.length, 'quedará omitido', 'quedarán omitidos')}.` : ''}</p>
+        </ConfirmSheet>
+      )}
     </div>
   )
 }

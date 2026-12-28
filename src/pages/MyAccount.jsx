@@ -158,7 +158,7 @@ export default function MyAccount() {
       </div>
 
       {showLogout && (
-        <Sheet onClose={()=>setShowLogout(false)} title="¿Cerrar sesión?" subtitle="Confirma que deseas salir de REVIX.">
+        <Sheet title="¿Cerrar sesión?" subtitle="Confirma que deseas salir de REVIX.">
           <div className="grid grid-cols-2 gap-2.5 px-4 pt-2">
             <ActionButton variant="secondary" onClick={()=>setShowLogout(false)}>Cancelar</ActionButton>
             <ActionButton variant="primary" onClick={logout}>Salir</ActionButton>

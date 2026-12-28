@@ -20,6 +20,8 @@ function SiteCard({ orgId, site, siteCount, activeCount, onChanged }) {
   const [errors, setErrors] = useState({})
   const [inUse, setInUse] = useState(null) // { extinguishers, reports }: la sede no se puede eliminar
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [confirmOff, setConfirmOff] = useState(false)
+  const [zoneToRemove, setZoneToRemove] = useState(null) // índice
   const [checking, setChecking] = useState(false)
   const isActive = site.active !== false
 
@@ -36,7 +38,9 @@ function SiteCard({ orgId, site, siteCount, activeCount, onChanged }) {
   const save = async () => {
     setErrors({})
     if (!name.trim()) { setErrors({ name: 'La sede necesita un nombre' }); return }
-    const clean = zones.map(z => z.trim()).filter(Boolean)
+    // Vaciar el texto no quita la zona: para quitarla está su botón, que confirma.
+    if (zones.some(z => !z.trim())) { setErrors({ zones: 'Hay una zona sin nombre: escríbelo o quítala con su botón' }); return }
+    const clean = zones.map(z => z.trim())
     if (new Set(clean.map(z => z.toLowerCase())).size !== clean.length) { setErrors({ zones: 'Hay zonas repetidas' }); return }
     setSaving(true)
     try {
@@ -46,13 +50,21 @@ function SiteCard({ orgId, site, siteCount, activeCount, onChanged }) {
     } catch (err) { setErrors({ action: 'Error al guardar la sede: ' + errorText(err) }) } finally { setSaving(false) }
   }
 
+  const setActive = async (active) => {
+    await updateDoc(siteDoc(orgId, site.id), { active })
+    setConfirmOff(false); setInUse(null)
+    await onChanged()
+  }
+  // Activar es directo; desactivar se confirma.
   const toggleActive = async () => {
     setErrors({})
-    if (isActive && activeCount <= 1) { setErrors({ action: 'La organización necesita al menos una sede activa' }); return }
-    try {
-      await updateDoc(siteDoc(orgId, site.id), { active: !isActive })
-      await onChanged()
-    } catch (err) { setErrors({ action: 'Error: ' + errorText(err) }) }
+    if (isActive) {
+      if (activeCount <= 1) setErrors({ action: 'La organización necesita al menos una sede activa' })
+      else setConfirmOff(true)
+      return
+    }
+    try { await setActive(true) }
+    catch (err) { setErrors({ action: 'Error: ' + errorText(err) }) }
   }
 
   // "Vacía" se comprueba aquí: las reglas de Firestore no pueden contar documentos.
@@ -109,7 +121,7 @@ function SiteCard({ orgId, site, siteCount, activeCount, onChanged }) {
               {zones.map((z, i) => (
                 <div key={i} className="flex gap-2">
                   <input value={z} onChange={e=>renameZone(i, e.target.value)} aria-label={`Zona ${i+1}`} className={inputCls}/>
-                  <button onClick={()=>removeZone(i)} aria-label="Eliminar zona"
+                  <button onClick={()=>setZoneToRemove(i)} aria-label="Eliminar zona"
                     className="size-12 shrink-0 flex items-center justify-center bg-surface border border-red text-red rounded-md">
                     <Icon name="trash" size={20} />
                   </button>
@@ -153,6 +165,20 @@ function SiteCard({ orgId, site, siteCount, activeCount, onChanged }) {
             {checking ? 'Revisando...' : 'Eliminar sede'}
           </ActionButton>
         </div>
+      )}
+
+      {zoneToRemove !== null && (
+        <ConfirmSheet title={`¿Quitar la zona ${zones[zoneToRemove]}?`} confirmLabel="Quitar zona"
+          onConfirm={()=>{ removeZone(zoneToRemove); setZoneToRemove(null) }} onCancel={()=>setZoneToRemove(null)}>
+          <p>Deja de ofrecerse al guardar la sede. Los extintores ya registrados no cambian.</p>
+        </ConfirmSheet>
+      )}
+
+      {confirmOff && (
+        <ConfirmSheet title={`¿Desactivar la sede ${site.name}?`} confirmLabel="Desactivar"
+          onConfirm={()=>setActive(false)} onCancel={()=>setConfirmOff(false)}>
+          <p>Deja de aparecer al registrar e inspeccionar. Sus datos se conservan y puedes activarla de nuevo.</p>
+        </ConfirmSheet>
       )}
 
       {confirmDelete && (

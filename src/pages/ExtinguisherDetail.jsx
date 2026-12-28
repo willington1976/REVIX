@@ -11,7 +11,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { QRCodeCanvas as QRCode } from 'qrcode.react'
 import { encodeQRPayload } from '../utils/qrHelpers'
 import { TopBar, AppFooter } from '../components/AppShell'
-import { ActionButton, DateField, ErrorNote, FieldError, Icon, InspectionTag, Num, PlatePicture, Sheet, StatusPlate, TagField, TagFields, inputCls, labelCls } from '../components/ui'
+import { ActionButton, ConfirmSheet, DateField, ErrorNote, FieldError, Icon, InspectionTag, Num, PlatePicture, StatusPlate, TagField, TagFields, inputCls, labelCls } from '../components/ui'
 import { worstStatus, LEVEL_LABEL, hydroIntervalYears, hydroExpiryDate } from '../utils/expiry'
 import SiteSelect from '../components/SiteSelect'
 import { EXTINGUISHER_TYPES, defaultHydroYears } from '../utils/extinguisherTypes'
@@ -56,8 +56,7 @@ export default function ExtinguisherDetail() {
   const [tab, setTab] = useState('info')
   const [uploadingPhoto, setUploadingPhoto] = useState(null)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
-  const [deleteConfirm, setDeleteConfirm] = useState('')
-  const [deleting, setDeleting] = useState(false)
+  const [newPhoto, setNewPhoto] = useState(null) // { file, type } pendiente de confirmar
   const [history, setHistory] = useState([])
   const [historyLoaded, setHistoryLoaded] = useState(false)
   const [errors, setErrors] = useState({})
@@ -142,25 +141,21 @@ export default function ExtinguisherDetail() {
 
   const handleDelete = async () => {
     if (readOnly) return
-    if (deleteConfirm !== ext.serial) return   // el botón ya está deshabilitado
-    setErrors({})
-    setDeleting(true)
-    try {
-      await commit(deleteDoc(extinguisherDoc(orgId, id)), { ref: extinguisherDoc(orgId, id) })
-      navigate('/extinguishers')
-    } catch(err) {
-      setErrors({ delete: 'Error al eliminar: ' + errorText(err) })
-    } finally {
-      setDeleting(false)
-    }
+    await commit(deleteDoc(extinguisherDoc(orgId, id)), { ref: extinguisherDoc(orgId, id) })
+    navigate('/extinguishers')
   }
 
   // La foto se comprime (JPEG 0.8, máx. 1600 px) y se encola: se sube sola cuando hay conexión
   // y entonces se guarda su URL en el extintor. Mientras tanto se muestra la copia local.
-  const handlePhotoUpload = async (e, type) => {
+  const handlePhotoUpload = (e, type) => {
     const file = e.target.files[0]
     e.target.value = ''
     if (!file || readOnly) return
+    if (ext[type === 'context' ? 'photoContext' : 'photoClose']) setNewPhoto({ file, type })
+    else uploadPhoto(file, type)
+  }
+
+  const uploadPhoto = async (file, type) => {
     setErrors({})
     setUploadingPhoto(type)
     try {
@@ -385,7 +380,7 @@ export default function ExtinguisherDetail() {
                 </ActionButton>
               )}
               {!readOnly && (
-                <ActionButton variant="danger" icon="trash" onClick={() => { setShowDeleteModal(true); setDeleteConfirm(''); setErrors({}) }} className="mt-2">
+                <ActionButton variant="danger" icon="trash" onClick={() => { setShowDeleteModal(true); setErrors({}) }} className="mt-2">
                   Dar de baja o eliminar extintor
                 </ActionButton>
               )}
@@ -466,28 +461,19 @@ export default function ExtinguisherDetail() {
         </div>
       )}
 
-      {/* Confirmación de eliminación */}
       {showDeleteModal && (
-        <Sheet onClose={() => { setShowDeleteModal(false); setDeleteConfirm('') }} title="Eliminar extintor">
-          <div className="px-4 pb-1">
-            <p className="mb-1">Esta acción es <b>permanente e irreversible.</b></p>
-            <p className="text-[15px] text-ink-2 mb-4">Se eliminará el extintor <b className="num text-ink">{ext?.serial}</b> y todo su registro. El historial de inspecciones pasadas que lo incluyen no se verá afectado.</p>
-
-            <label className={labelCls}>Escribe el serial para confirmar</label>
-            <input value={deleteConfirm} onChange={e => setDeleteConfirm(e.target.value)} placeholder={ext?.serial}
-              className={`${inputCls} num mb-4 ${deleteConfirm === ext?.serial ? '!border-red' : ''}`} />
-
-            <ErrorNote className="mb-3">{errors.delete}</ErrorNote>
-            <div className="grid grid-cols-2 gap-3">
-              <ActionButton variant="secondary" onClick={() => { setShowDeleteModal(false); setDeleteConfirm('') }}>
-                Cancelar
-              </ActionButton>
-              <ActionButton variant="danger" onClick={handleDelete} disabled={deleteConfirm !== ext?.serial || deleting}>
-                {deleting ? 'Eliminando...' : 'Eliminar definitivamente'}
-              </ActionButton>
-            </div>
-          </div>
-        </Sheet>
+        <ConfirmSheet title={`¿Eliminar el extintor ${ext.placa || ext.serial}?`} confirmLabel="Eliminar"
+          requireText={ext.placa || ext.serial} requireLabel="Escribe la placa para confirmar"
+          onConfirm={handleDelete} onCancel={()=>setShowDeleteModal(false)}>
+          <p>Se borra su registro para siempre. Los informes anteriores que lo incluyen no cambian.</p>
+        </ConfirmSheet>
+      )}
+      {newPhoto && (
+        <ConfirmSheet title={`¿Reemplazar la foto ${newPhoto.type === 'context' ? 'de entorno' : 'del extintor'} ${ext.placa || ext.serial}?`}
+          confirmLabel="Reemplazar" onConfirm={()=>{ setNewPhoto(null); uploadPhoto(newPhoto.file, newPhoto.type) }}
+          onCancel={()=>setNewPhoto(null)}>
+          <p>La foto actual se pierde.</p>
+        </ConfirmSheet>
       )}
 
       <AppFooter/>
