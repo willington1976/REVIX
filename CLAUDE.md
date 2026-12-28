@@ -52,6 +52,22 @@ El PDF reproduce el formato MSER 5.0-12-006 v04 de la Aerocivil, que **no se pue
 4. Volver a organizaciones → El Alcaraván → Plantilla oficial: la creada · Código OACI `SKYP` · nombre oficial · Líder de Estación → Guardar organización.
 5. Comprobar con un admin que el encabezado aparece en solo lectura, y generar un informe de prueba.
 
+## Escritura de los datos (rama `normalizar-escritura`)
+`src/utils/normalize.js` (sin imports: se copia a `functions/shared/`) define cómo se escribe cada dato. Se normaliza **al guardar**; un campo o formulario nuevo debe usarlo, y poner en el input `typed.*` (`components/ui/fields.js`).
+
+| Tipo | Función | Campos | Regla | Teclado (`typed`) |
+|---|---|---|---|---|
+| Nombre de persona | `titleName` | nombre de usuario, Líder de Estación, segundo inspector y oficial escritos a mano | sin espacios sobrantes; mayúscula inicial por palabra; de, del, la, las, los, y, e en minúscula salvo al inicio | `person` |
+| Código | `code` | placa, serial, código OACI | sin espacios sobrantes; todo en mayúsculas | `code` |
+| NIT | `nit` | NIT | sin espacios; en mayúsculas | `code` |
+| Correo | `email` | correos | sin espacios; en minúsculas | `email` |
+| Texto libre | `freeText` | ubicación exacta, novedad, dirección de sede | sin espacios sobrantes (conserva saltos de línea); primera letra en mayúscula y el resto tal cual | `text` |
+| Nombre de lugar o empresa | `properName` | organización, sede, zona (también la del extintor) | igual que texto libre | `text` |
+
+- Comparar y buscar con `matchKey`: ignora mayúsculas, tildes, espacios y guiones ("y-01" = "Y 01"). La usan el serial repetido (registrar y editar extintor), las zonas repetidas y la búsqueda de Inventario y de Usuarios.
+- No se normalizan: textos del formato oficial y plantillas, checklist, informes emitidos, ciudad ni tipo personalizado.
+- **Datos existentes:** callable `normalizeOrgData` (`functions/normalizeData.js`, solo superadmin; Organizaciones → "Normalizar datos"). Simula por defecto; aplicar pide NORMALIZAR. Toca `users.name`, `organizations` (stationLeader, icaoCode, nit; no el nombre), sedes (nombre, dirección, zonas) y extintores (placa, serial, zona, ubicación). Nunca `reports` ni `formatTemplates`. Un serial o placa que quedaría repetido en la organización, o unas zonas repetidas, se reportan como conflicto y no se aplican.
+
 ## Dónde están las acciones
 - **Hoy:** solo alerta de vencidos, estado del mes y "Nueva inspección" (el superadmin sin modo soporte ve el selector de organización).
 - **Inventario:** "Registrar extintor" en la barra superior (solo admin, nunca en modo soporte). "Etiquetas QR (PDF)" sigue sobre la lista.
@@ -77,6 +93,7 @@ Todas pasan por `ConfirmSheet` (`src/components/ui/ConfirmSheet.jsx`); una acci�
 | Desactivar organización · reemplazar su logo | normal | |
 | Reemplazar la foto de un extintor · quitar la foto de evidencia | normal | |
 | "Marcar todo como OK" cuando hay alguna Falla | normal | |
+| Normalizar datos existentes (superadmin) | reforzada | NORMALIZAR |
 | Emitir el informe (no se puede editar después) | normal (botón oscuro, no rojo) | |
 | Cerrar sesión | normal (no borra nada) | |
 
