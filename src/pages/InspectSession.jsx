@@ -4,7 +4,9 @@ import { orgDoc, extinguishersCol, extinguisherDoc, reportsCol, draftDoc, inspec
 import { commit } from '../lib/offlineWrite'
 import { compressImage, enqueuePhoto } from '../lib/photoQueue'
 import { syncPhotos } from '../lib/photoSync'
-import { saveInspection, loadInspection, clearInspection } from '../lib/inspectionStore'
+import { saveInspection, clearInspection, clearInspectionIf } from '../lib/inspectionStore'
+import { loadPending } from '../lib/pendingInspection'
+import { NO_INVENTORY, notDownloaded } from '../lib/offlineCache'
 import { toast } from '../lib/toast'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -15,10 +17,11 @@ import { decodeQRPayload } from '../utils/qrHelpers'
 import { loadOrgBranding } from '../utils/branding'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
+import LoadingNote from '../components/LoadingNote'
 import SignerField from '../components/SignerField'
 import { NO_SIGNER, signerName } from '../utils/signers'
 import { printedData } from '../utils/printed'
-import { formatSource } from '../lib/templates'
+import { formatSource, pdfBranding } from '../lib/templates'
 import { withTimeout } from '../lib/withTimeout'
 import { loadSigners } from '../lib/signerList'
 import { resolveSignatureLabels } from '../utils/signatureLabels'
@@ -71,6 +74,8 @@ export default function InspectSession() {
   const [sessionDate, setSessionDate] = useState(todayKey)
   const [startTime, setStartTime] = useState(() => timeLabel())
   const [rawExt, setRawExt] = useState([])
+  const [loaded, setLoaded] = useState(false) // false = todavía leyendo la caché
+  const [inventoryError, setInventoryError] = useState('')
   const [currentExt, setCurrentExt] = useState(null)
   const [checks, setChecks] = useState(defaultChecks())
   const [novedad, setNovedad] = useState('')
@@ -96,7 +101,7 @@ export default function InspectSession() {
 
   useEffect(() => {
     let alive = true
-    loadInspection(orgId, user.uid)
+    loadPending(orgId, user.uid)
       .then(d => { if (alive) setLocalDraft(d?.inspected?.length ? d : false) })
       .catch(() => { if (alive) setLocalDraft(false) })
     return () => { alive = false }
@@ -123,10 +128,12 @@ export default function InspectSession() {
       const snap = await withTimeout(getDoc(orgDoc(orgId)), 5000)
       if (snap.exists()) current = snap.data()
     } catch { /* sin conexión: la organización ya cargada */ }
+    const missing = 'El formato oficial aún no está en este dispositivo. Tu inspección sigue guardada: emite el informe cuando vuelva la conexión.'
+    if (!current && navigator.onLine === false) throw new Error(missing)
     if (!current?.templateId) return { current, source: current }
     try { return { current, source: await withTimeout(formatSource(current), 5000) } }
     catch (err) {
-      if (formatRef.current?.templateId !== current.templateId) throw err
+      if (formatRef.current?.templateId !== current.templateId) throw navigator.onLine === false ? new Error(missing) : err
       return { current, source: formatRef.current.source }
     }
   }
@@ -148,15 +155,17 @@ export default function InspectSession() {
   const discardLocal = () => { clearInspection(orgId, user.uid).catch(console.error); setLocalDraft(false); setConfirm(null) }
 
   useEffect(() => {
-    const init = async () => {
-      const [extSnap, draftSnap] = await Promise.all([
-        getDocs(extinguishersCol(orgId)),
-        getDoc(draftDoc(orgId, user.uid))
-      ])
-      setRawExt(extSnap.docs.map(d=>({id:d.id,...d.data()})))
-      if (draftSnap.exists()) setDraft(draftSnap.data().inspected || [])
-    }
-    init()
+    // Independientes: sin conexión, el borrador remoto puede faltar en la caché y cuenta como inexistente.
+    getDocs(extinguishersCol(orgId))
+      .then(snap => {
+        if (notDownloaded(snap)) setInventoryError(NO_INVENTORY)
+        else setRawExt(snap.docs.map(d=>({id:d.id,...d.data()})))
+        setLoaded(true)
+      })
+      .catch(err => setInventoryError('No se pudo cargar el inventario: ' + errorText(err)))
+    getDoc(draftDoc(orgId, user.uid))
+      .then(snap => { if (snap.exists()) setDraft(snap.data().inspected || []) })
+      .catch(() => {})
   }, [orgId])
 
   const allExt = rawExt.filter(sel.matches).sort(byPlaca)
@@ -256,6 +265,7 @@ export default function InspectSession() {
   const saveDraft = async () => {
     setConfirm(null); setActionError('')
     setSavingDraft(true)
+    const pausedAt = Date.now()
     try {
       const out = await commit(setDoc(draftDoc(orgId, user.uid), {
         sessionDate,
@@ -265,7 +275,7 @@ export default function InspectSession() {
         inspected: inspected.map(({photo:_,...rest})=>rest), // exclude File objects
         second, officer,
         savedAt: serverTimestamp(),
-      }), { ref: draftDoc(orgId, user.uid), onSynced: () => clearInspection(orgId, user.uid).catch(console.error) })
+      }), { ref: draftDoc(orgId, user.uid), onSynced: () => clearInspectionIf(orgId, user.uid, s => s.savedAt <= pausedAt).catch(console.error) })
       toast(`Sesión ${out==='queued'?'pendiente de sincronizar':'guardada'}. Llevas ${inspected.length} ${plural(inspected.length, 'extintor inspeccionado', 'extintores inspeccionados')}. Puedes retomar mañana.`, { ms:8000 })
       navigate('/')
     } catch(err) { setActionError('Error al guardar: '+errorText(err)) }
@@ -294,13 +304,13 @@ export default function InspectSession() {
   // Desde Hoy se retoma con las mismas funciones de arriba y se sigue escaneando.
   useEffect(() => {
     const asked = resumeAsked.current
-    if (!asked || localDraft === null) return
+    if (!asked || localDraft === null || !loaded) return
     resumeAsked.current = null
     if (asked.siteId) sel.setSiteId(asked.siteId)
     const scan = () => { if (!sel.multiple || asked.siteId) setPhase('scanning') } // sin sede: la elige primero
     if (localDraft) { resumeLocal(); scan() }
     else resumeDraft().then(ok => ok && scan())
-  }, [localDraft]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [localDraft, loaded]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleResumeDraft = () => {
     // La sesión del servidor no guarda fotos: una foto en pantalla también se perdería.
@@ -366,7 +376,9 @@ export default function InspectSession() {
         totalOmitidos:omitidos.length, createdAt:serverTimestamp(),
       }
       // 1) El informe primero: nunca se pierde por una foto pendiente
-      await commit(setDoc(reportRef, data), { ref: reportRef, onSynced: () => clearInspection(orgId, user.uid).catch(console.error) })
+      // La copia queda marcada con el informe: mientras esté en cola no se ofrece retomarla.
+      await saveInspection(orgId, user.uid, { sessionDate, startTime, siteId:sel.siteId, inspected, second, officer, reportId:reportRef.id }).catch(console.error)
+      await commit(setDoc(reportRef, data), { ref: reportRef, onSynced: () => clearInspectionIf(orgId, user.uid, s => s.reportId === reportRef.id).catch(console.error) })
       // 2) Fotos a la cola persistente (si una no se puede guardar, se avisa pero el informe ya existe)
       let lostPhotos = 0
       for (const p of photos) {
@@ -382,7 +394,7 @@ export default function InspectSession() {
         setGenPdf(true)
         // jsPDF y las fuentes del PDF se descargan solo ahora
         const { generateInspectionPDF } = await import('../utils/generatePDF')
-        const pdfDoc = generateInspectionPDF(data,items,omitidos,await loadOrgBranding(printed))
+        const pdfDoc = generateInspectionPDF(data,items,omitidos,await pdfBranding(printed))
         const { file: fileName, title } = reportTitle(data)
         const file = new File([pdfDoc.output('blob')], fileName, { type:'application/pdf' })
         if (navigator.canShare && navigator.canShare({ files:[file] })) {
@@ -402,6 +414,25 @@ export default function InspectSession() {
   const markAllOk = () => { setChecks(Object.fromEntries(CHECKS.map(c => [c.key, true]))); setConfirm(null) }
 
   const itemResults = CHECKS.map(c => checks[c.key]===true ? 'ok' : checks[c.key]===false ? 'no' : null)
+
+  if (inventoryError) return (
+    <div className="tap-56 min-h-dvh bg-page">
+      <TopBar title="Nueva inspección" back/>
+      <div className="px-4 py-5 space-y-3">
+        <div role="alert" className="alert-warn px-3.5 py-3 flex items-start gap-2.5">
+          <Icon name="cloudoff" size={20} /><p className="font-medium">{inventoryError}</p>
+        </div>
+        <ActionButton variant="secondary" icon="refresh" onClick={()=>window.location.reload()}>Reintentar</ActionButton>
+      </div>
+    </div>
+  )
+
+  if (!loaded) return (
+    <div className="min-h-dvh bg-page">
+      <TopBar title="Nueva inspección" back/>
+      <LoadingNote label="Cargando inventario..." />
+    </div>
+  )
 
   // START
   if (phase==='start') return (

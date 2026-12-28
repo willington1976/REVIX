@@ -12,6 +12,7 @@ import { BottomNav, EmptyState, ErrorNote, Icon, Num, PlatePicture } from '../co
 import { formatDate, todayKey } from '../utils/dates'
 import { plural } from '../utils/plural'
 import { errorText } from '../lib/errorText'
+import { notDownloaded } from '../lib/offlineCache'
 
 // Columnas de escritorio: encabezado y filas.
 const COLS = 'lg:grid lg:grid-cols-[9rem_9rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)] lg:gap-3 lg:items-center'
@@ -23,6 +24,7 @@ export default function Reports() {
   const sel = useSiteSelection()
   const [reports, setReports] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [collapsedYears, setCollapsedYears] = useState({})
   const [generatingId, setGeneratingId] = useState(null)
   const [failed, setFailed] = useState(null) // { id, message }
@@ -30,6 +32,7 @@ export default function Reports() {
   useEffect(() => {
     getDocs(query(reportsCol(orgId),orderBy('createdAt','desc')))
       .then(snap => {
+        if (notDownloaded(snap)) setLoadError('Sin conexión: los informes todavía no se han descargado en este dispositivo')
         const data = snap.docs.map(d=>({id:d.id,...d.data()}))
           .sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0))
         setReports(data)
@@ -40,6 +43,7 @@ export default function Reports() {
         setCollapsedYears(init)
         setLoading(false)
       })
+      .catch(err => { setLoadError('No se pudieron cargar los informes: ' + errorText(err)); setLoading(false) })
   }, [orgId])
 
   const handleOpen = async (r) => {
@@ -104,6 +108,8 @@ export default function Reports() {
 
       {loading ? (
         <LoadingNote className="px-4 py-6 text-[16px] text-ink-2" label="Cargando informes..." />
+      ) : loadError ? (
+        <ErrorNote className="mx-4 mt-4">{loadError}</ErrorNote>
       ) : reports.length===0 ? (
         <EmptyState className="pt-16" title="Sin informes aún" text="Los informes aparecen aquí al finalizar una inspección" />
       ) : (
