@@ -102,6 +102,22 @@ export async function setUserDisabledCore({ db, auth, caller, data }) {
   return { uid, disabled: data.disabled }
 }
 
+// Nombres de los usuarios activos de una organización, para elegir firmantes del informe.
+// Un inspector no puede leer los perfiles de otros: aquí solo salen uid y nombre.
+export async function listSignersCore({ db, caller, data }) {
+  if (!caller?.uid) throw new HttpsError('unauthenticated', 'Inicia sesión para continuar')
+  const me = (await db.collection('users').doc(caller.uid).get()).data()
+  const orgId = str(data?.orgId)
+  if (!me || me.active === false || !orgId || !['admin', 'inspector'].includes(me.role) || me.orgId !== orgId) {
+    throw denied('Solo puedes ver los usuarios de tu organización')
+  }
+  const snap = await db.collection('users').where('orgId', '==', orgId).get()
+  return snap.docs
+    .map(d => ({ uid: d.id, name: str(d.data().name), active: d.data().active, role: d.data().role }))
+    .filter(u => u.name && u.active !== false && ['admin', 'inspector'].includes(u.role))
+    .map(({ uid, name }) => ({ uid, name }))
+}
+
 export async function deleteUserCore({ db, auth, caller, data }) {
   const uid = await loadManageable({ db, caller, data })
   try { await auth.deleteUser(uid) } catch (err) { if (err.code !== 'auth/user-not-found') throw err }

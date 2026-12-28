@@ -6,7 +6,7 @@ import { getAuth } from 'firebase-admin/auth'
 import { getFirestore } from 'firebase-admin/firestore'
 import { getMessaging } from 'firebase-admin/messaging'
 import { runExpiryAlerts } from './runAlerts.js'
-import { createUserCore, setUserDisabledCore, deleteUserCore } from './users.js'
+import { createUserCore, setUserDisabledCore, deleteUserCore, listSignersCore } from './users.js'
 
 initializeApp()
 
@@ -26,3 +26,4 @@ const options = { enforceAppCheck: process.env.ENFORCE_APP_CHECK === 'true' }
 export const createOrgUser = onCall(options, run(createUserCore))
 export const setOrgUserDisabled = onCall(options, run(setUserDisabledCore))
 export const deleteOrgUser = onCall(options, run(deleteUserCore))
+export const listOrgSigners = onCall(options, run(listSignersCore))

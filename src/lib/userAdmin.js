@@ -7,3 +7,4 @@ const call = (name) => async (data) => (await httpsCallable(functions, name)(dat
 export const createOrgUser = call('createOrgUser')
 export const setOrgUserDisabled = call('setOrgUserDisabled')
 export const deleteOrgUser = call('deleteOrgUser')
+export const listOrgSigners = call('listOrgSigners')

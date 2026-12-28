@@ -31,11 +31,12 @@ vi.mock('../lib/paths', () => ({
   userDoc: (id) => id, orgDoc: (id) => id, siteDoc: (o, id) => id, extinguisherDoc: () => 'ext', draftDoc: () => 'draft',
   brandingLogoRef: () => 'logo', templateDoc: () => ({ id: 't' }), extinguisherPhotoPath: () => 'p', inspectionPhotoPath: () => 'p',
 }))
+vi.mock('../lib/signerList', () => ({ loadSigners: async () => [{ uid: 'u', name: 'Ana' }, { uid: 'b', name: 'Beto Díaz' }] }))
 vi.mock('../lib/offlineWrite', () => ({ commit: vi.fn(async () => 'synced') }))
 vi.mock('../lib/userAdmin', () => ({ setOrgUserDisabled: vi.fn(), deleteOrgUser: vi.fn() }))
 vi.mock('../lib/photoQueue', () => ({ compressImage: vi.fn(async () => new Blob(['x'])), enqueuePhoto: vi.fn() }))
 vi.mock('../lib/photoSync', () => ({ syncPhotos: vi.fn(async () => {}) }))
-vi.mock('../lib/inspectionStore', () => ({ loadInspection: async () => local, saveInspection: async () => {}, clearInspection: vi.fn(async () => {}) }))
+vi.mock('../lib/inspectionStore', () => ({ loadInspection: async () => local, saveInspection: vi.fn(async () => {}), clearInspection: vi.fn(async () => {}) }))
 vi.mock('../utils/generatePDF', () => ({ generateInspectionPDF: () => ({ output: () => new Blob(), save: () => {} }) }))
 vi.mock('../utils/branding', () => ({ loadOrgBranding: async () => ({}) }))
 vi.mock('html5-qrcode', () => ({ Html5Qrcode: class { start() { return Promise.resolve() } stop() { return Promise.resolve() } } }))
@@ -49,7 +50,7 @@ const { uploadBytes } = await import('firebase/storage')
 const { commit } = await import('../lib/offlineWrite')
 const { setOrgUserDisabled, deleteOrgUser } = await import('../lib/userAdmin')
 const { enqueuePhoto } = await import('../lib/photoQueue')
-const { clearInspection } = await import('../lib/inspectionStore')
+const { clearInspection, saveInspection } = await import('../lib/inspectionStore')
 const { default: UserManagement } = await import('./UserManagement')
 const { default: ExtinguisherDetail } = await import('./ExtinguisherDetail')
 const { default: InspectSession } = await import('./InspectSession')
@@ -251,5 +252,32 @@ describe('Cerrar sesión', () => {
     const el = await mount(<MemoryRouter><MyAccount /></MemoryRouter>)
     await confirms(el, { title: '¿Cerrar sesión?', label: 'Salir', spy: auth.logout,
       open: () => click(button(el, 'Cerrar sesión')) })
+  })
+})
+
+describe('Firmantes', () => {
+  const sel = (el, label) => el.querySelector(`select[aria-label="${label}"]`)
+  const open = async () => {
+    const el = await at('/inspect', '/inspect', InspectSession)
+    await click(button(el, 'Retomar inspección')); await click(button(el, 'Iniciar nueva inspección'))
+    return el
+  }
+  const summary = async (el) => { await click(button(el, 'Finalizar (falta 1)')); await click(button(el, 'Finalizar igual')) }
+
+  it('se eligen de la lista o se escriben, sin ofrecerse uno mismo, y se guardan', async () => {
+    local = { inspected: [item('e1')] }
+    const el = await open(); await summary(el)
+    expect(sel(el, 'Segundo inspector').textContent).not.toContain('Ana')
+    expect(sel(el, 'Oficial de Servicio').textContent).toContain('Ana')
+    await type(sel(el, 'Segundo inspector'), 'Beto Díaz')
+    await type(sel(el, 'Oficial de Servicio'), 'Otro')
+    await type(el.querySelector('input[aria-label="Nombre: Oficial de Servicio"]'), 'carla núñez')
+    expect(saveInspection.mock.calls.at(-1)[2]).toMatchObject({ second: { choice: 'Beto Díaz' }, officer: { choice: 'Otro', custom: 'carla núñez' } })
+  })
+  it('se conservan al retomar la inspección del dispositivo', async () => {
+    local = { inspected: [item('e1')], second: { choice: 'Beto Díaz', custom: '' }, officer: { choice: 'Otro', custom: 'Carla' } }
+    const el = await open(); await summary(el)
+    expect(sel(el, 'Segundo inspector').value).toBe('Beto Díaz')
+    expect(el.querySelector('input[aria-label="Nombre: Oficial de Servicio"]').value).toBe('Carla')
   })
 })
