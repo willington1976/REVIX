@@ -71,7 +71,7 @@ El PDF reproduce el formato MSER 5.0-12-006 v04 de la Aerocivil, que **no se pue
 ## Dónde están las acciones
 - **Hoy** (igual para admin e inspector; el superadmin sin modo soporte ve el selector de organización y en soporte no inspecciona):
   - Encabezado: organización y, debajo, OACI · nombre · rol.
-  - "Inspección de {mes}": días que faltan (hora de `America/Bogota`, `src/utils/month.js`), "X de Y equipos" (activos de la sede con informe este mes; con varias sedes, selector en la tarjeta) y "Nueva inspección".
+  - "Inspección de {mes}": días que faltan (`src/utils/month.js`), "X de Y equipos" (activos de la sede con informe este mes; con varias sedes, selector en la tarjeta) y "Nueva inspección".
   - "Continuar inspección": solo con una inspección sin terminar; la copia del dispositivo o, si no hay, `drafts/{uid}`. Navega a `/inspect` con `state.resume`, que la retoma con las mismas funciones de `InspectSession` y sigue en el escáner (con varias sedes y sede desconocida, se queda en el inicio para elegirla).
   - "Estado del inventario": Vencidos, Por vencer y Al día de todas las sedes, con la definición de las pestañas (`src/utils/inventoryTabs.js`); tarjetas blancas con borde de 1px del color de estado, sin fondo tintado; abren `/extinguishers?filter=`.
   - La notificación del navegador de vencimientos sale de `src/lib/expiryNotification.js`.
@@ -145,6 +145,16 @@ Producción usa el diseño "Grafito neutro" (fusionado a `main` en `160062b`, 20
 - **Estados (borde / fondo / texto / cifra):** peligro #E07B7B/#FDF3F2/#8A1C12/#B42318 · aviso #EBAE62/#FEF7EC/#7A4405/#A15C07 · correcto #7CC49A/#F0F8F3/#145A32/#1E7A45.
 - **Movimiento:** 150ms ease-out, apagado con `prefers-reduced-motion`.
 - **Utilidades:** `card`, `list-card`, `alert-danger|warn|ok`, `btn-primary`, `pressable`.
+
+## Ancho máximo (pantallas grandes)
+La app se limita a `--app-width` (640px, en `tokens.css`) centrada, aplicado a `#root`; el fondo gris llena la pantalla. En el celular no cambia nada. **Todo elemento `fixed`** (barras, avisos, hojas) debe llevar `app-width` (o `app-width-inset` si va con `inset-x-2`), porque no hereda el ancho de `#root`. El velo de las hojas sí cubre toda la pantalla.
+
+## Fechas: siempre en hora de Colombia
+**Toda fecha de día o de mes se deriva con `APP_TIMEZONE` (`America/Bogota`), nunca en UTC ni en la hora del dispositivo o del servidor.** Usar `src/utils/dates.js` (`todayKey`, `dateKey`, `monthKey`, `formatDate`, `timeLabel`, `addYears`); se copia a `functions/shared/`, así que no lleva imports.
+- No usar `toISOString().split('T')[0]`, `getDate()`, `getMonth()` ni `getFullYear()` para saber qué día o mes es.
+- Un `'YYYY-MM-DD'` guardado es un día de calendario: no se convierte de zona. Los días hasta un vencimiento son días de calendario (`daysUntil`: 0 = vence hoy, todavía no vencido), igual en la app y en `checkExtinguisherExpiry`.
+- `createdAt`, `savedAt` y demás marcas absolutas no cambian.
+- Los informes y borradores creados antes de esta regla después de las 7 p. m. guardan el día siguiente; no se corrigen (los informes son inmutables).
 
 ## Comandos
 `npm run build` · `npm run lint` · `npm test` (unitarias) · `npm run test:rules` (emuladores, requiere Java 21) · `npm run dev:emu`.
