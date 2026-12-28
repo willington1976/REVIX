@@ -4,7 +4,7 @@
 @font-face {
   font-family: 'Archivo';
   font-style: normal;
-  font-weight: 600;
+  font-weight: 500 600;
   font-display: swap;
   src: url('/fonts/archivo-latin.woff2') format('woff2');
 }
@@ -81,8 +81,34 @@
   --animate-stamp-in: stamp-in .4s cubic-bezier(.3,.7,.3,1) both;
 }
 
-/* Ancho máximo de la app en pantallas grandes (en el celular no cambia nada) */
+/* Dos distribuciones. Menos de 1024px: columna de hasta 640px centrada. Desde 1024px (`lg:`),
+   con el menú lateral en pantalla: todo el ancho junto al menú. Sin menú (ingreso, inspección) sigue en 640px. */
 :root { --app-width: 640px; }
+@media (min-width: 64rem) {
+  :root:has([data-side-nav]) { --app-width: 100%; --sidebar: 240px; }
+  body:has([data-side-nav]) #root { padding-left: var(--sidebar); }
+  /* Lo `fixed` no hereda el margen del menú. Los avisos flotantes no se estiran. */
+  .app-width.fixed { left: var(--sidebar, 0px); }
+  .app-width-inset.fixed { left: calc(var(--sidebar, 0px) + .5rem); max-width: 480px; }
+}
+
+/* Hoy crece con la altura de la pantalla (hasta 640px queda en el mínimo). La suma de pendientes es ~1:
+   lo que gana la pantalla lo absorben la tarjeta del mes y las filas, sin agrandar el hueco sobre el botón. */
+:root {
+  --hoy-extra: (100dvh - 640px);
+  --hoy-pad:     clamp(16px, 16px + var(--hoy-extra) * .12,  48px);
+  --hoy-done:    clamp(44px, 44px + var(--hoy-extra) * .1,   72px);
+  --hoy-bar-gap: clamp(12px, 12px + var(--hoy-extra) * .05,  24px);
+  --hoy-section: clamp(20px, 20px + var(--hoy-extra) * .06,  36px);
+  --hoy-row:     clamp(48px, 48px + var(--hoy-extra) * .18,  96px);
+  --hoy-row-gap: clamp(10px, 10px + var(--hoy-extra) * .02,  16px);
+  --hoy-num:     clamp(24px, 24px + var(--hoy-extra) * .03,  32px);
+  --hoy-icon:    clamp(20px, 20px + var(--hoy-extra) * .025, 26px);
+}
+/* "Continuar inspección" ocupa unos 100px: con ella se crece menos. */
+:root:has([aria-label="Continuar inspección"]) { --hoy-extra: (100dvh - 740px); }
+/* En escritorio Hoy no se estira con la altura: se queda en los mínimos. */
+@media (min-width: 64rem) { :root, :root:has([aria-label="Continuar inspección"]) { --hoy-extra: 0px; } }
 
 /* Títulos y cifras grandes: Archivo (cero sin barra) con cifras tabulares */
 @utility font-title { font-family: 'Archivo', 'Arial Narrow', sans-serif; font-weight: 600; font-variant-numeric: tabular-nums lining-nums; }
@@ -149,6 +175,12 @@
 
 /* Espacio inferior de las páginas con BottomNav: su altura (60 px + 1 px) + zona segura + aire */
 @utility pb-nav { padding-bottom: calc(61px + env(safe-area-inset-bottom) + 24px); }
+
+/* Acción fija sobre la BottomNav (Hoy): la página reserva solo la barra y los avisos flotantes suben. */
+@utility pb-navbar { padding-bottom: calc(61px + env(safe-area-inset-bottom)); }
+@utility above-nav { bottom: calc(61px + env(safe-area-inset-bottom)); }
+:root:has([data-bottom-action]) { --bottom-action: 80px; }
+@media (min-width: 64rem) { .pb-nav { padding-bottom: 32px; } }
 
 /* Flujo de inspección: áreas táctiles de 56 px */
 @utility tap-56 {

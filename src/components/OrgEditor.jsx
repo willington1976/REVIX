@@ -98,17 +98,17 @@ export default function OrgEditor({ org, canEditStatus = false, templates = [], 
   }
 
   return (
-    <div className="flex flex-col gap-3.5">
-      <div className={locked ? 'grid grid-cols-1 min-[420px]:grid-cols-[1fr_8rem] gap-3.5' : ''}>
+    <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-2 lg:items-start lg:[&>:is(h3,p,button,[role=alert])]:col-span-2">
+      <div className={locked ? 'grid grid-cols-1 min-[420px]:grid-cols-[1fr_8rem] gap-3.5' : 'lg:contents'}>
         <Field label="Nombre *" error={errors.name}><input {...typed.text} value={form.name} onChange={e=>set('name',e.target.value)} readOnly={locked} className={`${inputCls} ${lockCls}`}/></Field>
         {locked && <Field label="Código OACI"><input value={form.icaoCode || '—'} readOnly className={`${inputCls} ${lockCls}`}/></Field>}
       </div>
-      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5 lg:contents">
         <Field label="NIT *" error={errors.nit}><input {...typed.code} value={form.nit} onChange={e=>set('nit',e.target.value)} readOnly={locked} className={`${inputCls} num ${lockCls}`}/></Field>
         <Field label="Ciudad"><input value={form.city} onChange={e=>set('city',e.target.value)} className={inputCls}/></Field>
       </div>
       {canEditStatus && (
-        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5 lg:contents">
           <Field label="Sector">
             <select value={form.sector} onChange={e=>set('sector',e.target.value)} className={inputCls}>
               {SECTORS.map(s=><option key={s} value={s}>{s}</option>)}
@@ -127,7 +127,7 @@ export default function OrgEditor({ org, canEditStatus = false, templates = [], 
         <p className="text-[14px] text-ink-2 mt-1">Sale en la línea de firma de los informes. Vacío, queda en blanco.</p>
       </Field>
       {canEditStatus && (
-        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5 lg:contents">
           <Field label="Plantilla oficial">
             <select value={form.templateId} onChange={e=>set('templateId',e.target.value)} className={inputCls}>
               <option value="">Sin plantilla (encabezado propio)</option>

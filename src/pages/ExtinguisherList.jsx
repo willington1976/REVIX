@@ -24,6 +24,9 @@ function statusBadge(ext) {
   return {level:w.level, label:LEVEL_LABEL[w.level], plate:LEVEL_PLATE[w.level], detail:showDetail?w.label:''}
 }
 
+// Columnas de escritorio: las comparten el encabezado y las filas.
+const COLS = 'lg:grid lg:grid-cols-[1.1fr_1.2fr_1.6fr_.8fr_.7fr_1fr_7.5rem] lg:gap-3'
+
 const FILTER_TABS = [
   {v:'all',      l:'Todos'},
   {v:'ok',       l:'Al día'},
@@ -75,7 +78,7 @@ export default function ExtinguisherList() {
     <div className="min-h-dvh bg-page pb-nav">
       <TopBar title="Inventario de extintores"
         right={canRegister && (
-          <ActionButton variant="primary" icon="plus" block={false} className="shrink-0 !px-3 !text-[14px]"
+          <ActionButton variant="primary" icon="plus" block={false} className="shrink-0 !px-3 !text-[14px] lg:!hidden"
             onClick={()=>navigate('/extinguishers/new')}>
             Registrar extintor
           </ActionButton>
@@ -102,14 +105,16 @@ export default function ExtinguisherList() {
         )}
       </div>
 
+      {/* En escritorio: buscador, pestañas y botones en una sola fila */}
+      <div className="lg:flex lg:flex-wrap xl:flex-nowrap lg:items-center lg:gap-3 lg:px-4 lg:pb-3">
       {sel.multiple && (
-        <div className="px-4 pb-2">
+        <div className="px-4 pb-2 lg:p-0">
           <SiteSelect sites={sel.sites} value={sel.siteId} onChange={sel.setSiteId} allowAll label=""/>
         </div>
       )}
 
       {/* Búsqueda */}
-      <div className="px-4 pb-2">
+      <div className="px-4 pb-2 lg:p-0 lg:basis-full xl:basis-0 xl:grow">
         <div className="relative">
           <Icon name="search" size={20} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3 pointer-events-none" />
           <input value={search} onChange={e=>setSearch(e.target.value)} aria-label="Buscar"
@@ -118,7 +123,7 @@ export default function ExtinguisherList() {
       </div>
 
       {/* Filtros */}
-      <div className="flex border-b border-border px-1" role="tablist">
+      <div className="flex border-b border-border px-1 lg:border-b-0 lg:w-[300px] xl:w-[360px]" role="tablist">
         {FILTER_TABS.map(t=>(
           <button key={t.v} role="tab" aria-selected={filter===t.v} onClick={()=>setFilter(t.v)}
             className={`relative flex-1 min-h-12 px-1 text-[15px] leading-tight ${filter===t.v ? 'font-medium text-ink' : 'text-ink-3'}`}>
@@ -129,11 +134,25 @@ export default function ExtinguisherList() {
       </div>
 
       {canPrint && filtered.length>0 && (
-        <div className="px-4 py-2 flex flex-col gap-2">
+        <div className="px-4 py-2 flex flex-col gap-2 lg:p-0">
           <ErrorNote>{printError}</ErrorNote>
           <ActionButton variant="secondary" icon="download" onClick={downloadLabels} disabled={printing}>
             {printing ? 'Generando PDF…' : 'Etiquetas QR (PDF)'}
           </ActionButton>
+        </div>
+      )}
+      {canRegister && (
+        <div className="hidden lg:block">
+          <ActionButton variant="primary" icon="plus" onClick={()=>navigate('/extinguishers/new')}>Registrar extintor</ActionButton>
+        </div>
+      )}
+      </div>
+
+      {/* Encabezado de columnas, fijo bajo la barra superior */}
+      {!loading && filtered.length > 0 && (
+        <div aria-hidden="true" className={`hidden ${COLS} sticky z-10 mx-4 px-4 py-2 bg-page border-b border-border text-[13px] font-medium text-ink-2`}
+          style={{ top: 'calc(var(--support-offset, 0px) + 56px)' }}>
+          {['Serial / placa','Zona','Ubicación','Tipo','Capacidad','Estado','Recarga'].map(h => <span key={h}>{h}</span>)}
         </div>
       )}
 
@@ -147,22 +166,24 @@ export default function ExtinguisherList() {
             const Row = isInspector ? 'div' : 'button'
             return (
               <Row key={ext.id} {...(isInspector ? {} : { onClick:()=>navigate(`/extinguishers/${ext.id}`) })}
-                className="w-full flex items-start gap-3 min-h-[72px] px-4 py-3 border-b border-line text-left">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-baseline gap-2">
+                className={`w-full flex items-start gap-3 min-h-[72px] px-4 py-3 border-b border-line text-left ${COLS} lg:items-center lg:min-h-14`}>
+                <div className="flex-1 min-w-0 lg:contents">
+                  <div className="flex items-baseline gap-2 lg:min-w-0 lg:flex-wrap">
                     <span className="font-cond text-[20px] leading-tight">{ext.serial}</span>
                     {ext.placa && ext.placa !== ext.serial && <span className="num text-[14px] text-ink-3">#{ext.placa}</span>}
                   </div>
                   <p className="text-[15px] font-medium leading-tight">{ext.zone}</p>
-                  <p className="text-[14px] text-ink-2 truncate">{ext.exactLocation}</p>
-                  <p className="text-[14px] text-ink-2">{ext.type?.split(' ')[0]} · <Num>{`${ext.capacity} ${ext.capacityUnit}`}</Num></p>
+                  <p className="text-[14px] text-ink-2 truncate lg:whitespace-normal lg:break-words">{ext.exactLocation}</p>
+                  <p className="text-[14px] text-ink-2 lg:contents"><span>{ext.type?.split(' ')[0]}</span><span className="lg:hidden"> · </span><span><Num>{`${ext.capacity} ${ext.capacityUnit}`}</Num></span></p>
                 </div>
-                <div className="shrink-0 text-right flex flex-col items-end gap-1">
+                <div className="shrink-0 text-right flex flex-col items-end gap-1 lg:contents">
+                  <div className="flex flex-col items-end gap-1 empty:hidden lg:items-start lg:empty:flex">
                   {badge.plate
                     ? <StatusPlate status={badge.plate} label={badge.label} />
                     : badge.level==='none' && <span className="sentence text-[14px] text-ink-2">{badge.label}</span>}
                   {badge.detail && <p className="text-[13px] text-ink-2"><Num>{badge.detail}</Num></p>}
-                  {ext.expiryDate && <p className="num text-[14px]">{formatDate(ext.expiryDate)}</p>}
+                  </div>
+                  <p className={`num text-[14px] ${ext.expiryDate ? '' : 'hidden lg:block'}`}>{formatDate(ext.expiryDate) || '—'}</p>
                 </div>
               </Row>
             )

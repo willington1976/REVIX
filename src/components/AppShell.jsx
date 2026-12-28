@@ -8,7 +8,7 @@ export const SUPPORT_BAR_H = 48
 export function TopBar({ title, back, right }) {
   const navigate = useNavigate()
   return (
-    <div className="sticky z-10 bg-surface border-b border-line flex items-center min-h-14 pl-1 pr-3 gap-1"
+    <div className="sticky z-10 bg-surface lg:bg-page border-b border-line flex items-center min-h-14 pl-1 pr-3 gap-1"
          style={{ top: 'var(--support-offset, 0px)' }}>
       {back && (
         <button onClick={() => navigate(-1)} aria-label="Volver"

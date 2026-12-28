@@ -12,6 +12,9 @@ import { matchKey } from '../utils/normalize'
 import { ActionButton, ConfirmSheet, EmptyState, ErrorNote, Icon, PlatePicture, Sheet, SheetAction, inputCls, labelCls } from '../components/ui'
 import { errorText } from '../lib/errorText'
 
+// Columnas de escritorio: encabezado y filas.
+const COLS = 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_9rem_7rem] lg:gap-3 lg:items-center'
+
 export default function UserManagement() {
   const { user, profile, orgId, orgName } = useAuth()
   const [users, setUsers] = useState([])
@@ -117,7 +120,7 @@ export default function UserManagement() {
       />
 
       {/* Resumen */}
-      <div className="px-4 pt-3 pb-2 grid grid-cols-2 border-b border-border">
+      <div className="px-4 pt-3 pb-2 grid grid-cols-2 border-b border-border lg:max-w-[512px] lg:border-b-0">
         <div className="pb-2 pr-3 border-r border-border">
           <p className="font-title text-[28px] leading-none num">{users.filter(u=>u.active!==false).length}</p>
           <p className="text-[15px] text-ink-2">{plural(users.filter(u=>u.active!==false).length, 'Usuario activo', 'Usuarios activos')}</p>
@@ -128,7 +131,7 @@ export default function UserManagement() {
         </div>
       </div>
 
-      <div className="px-4 py-2">
+      <div className="px-4 py-2 lg:max-w-[512px]">
         <input type="search" value={search} onChange={e=>setSearch(e.target.value)} aria-label="Buscar usuario"
           placeholder="Buscar nombre o correo..." autoComplete="off" spellCheck={false} className={inputCls}/>
       </div>
@@ -144,6 +147,11 @@ export default function UserManagement() {
                 {code==='__none' ? 'Plataforma (sin organización)' : orgNameOf(code)}
               </h2>
               <div className="list-card mx-4">
+              <div aria-hidden="true" className="hidden lg:flex gap-3 px-4 py-2 border-b border-line text-[13px] font-medium text-ink-2">
+                <span className="w-10 shrink-0" />
+                <span className={`flex-1 min-w-0 ${COLS}`}>{['Nombre','Correo','Rol','Estado'].map(h => <span key={h}>{h}</span>)}</span>
+                <span className="w-12 shrink-0" />
+              </div>
               {orgUsers.map(u => {
                 const cfg = ROLE_CFG[u.role]||ROLE_CFG.inspector
                 const isMe = u.id === user?.uid
@@ -152,16 +160,17 @@ export default function UserManagement() {
                     <div className="size-10 shrink-0 bg-page border border-border flex items-center justify-center rounded-md" aria-hidden="true">
                       <span className="font-title text-[18px] leading-none">{u.name?.charAt(0)?.toUpperCase()||'?'}</span>
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium leading-tight truncate">
+                    <div className={`flex-1 min-w-0 ${COLS}`}>
+                      <p className="font-medium leading-tight truncate lg:whitespace-normal lg:break-words">
                         {u.name}{isMe && <span className="text-[14px] text-ink-2 font-normal"> (tú)</span>}
                       </p>
                       <p className="text-[14px] text-ink-2 truncate">{u.email}</p>
-                      <div className="flex gap-2 mt-1 items-center">
-                        <span className="text-[13px] border border-border rounded-md px-1.5 leading-snug">{cfg.label}</span>
+                      <div className="flex gap-2 mt-1 items-center lg:contents">
+                        <span className="text-[13px] border border-border rounded-md px-1.5 leading-snug lg:justify-self-start">{cfg.label}</span>
                         {u.active===false && (
                           <span className="inline-flex items-center gap-1 text-[13px] font-medium text-red"><PlatePicture status="exp" className="size-4" /><span className="sentence">INACTIVO</span></span>
                         )}
+                        {u.active!==false && <span className="hidden lg:inline text-[14px] text-ink-2">Activo</span>}
                       </div>
                     </div>
                     {canManage(u) && (
@@ -170,6 +179,7 @@ export default function UserManagement() {
                         <Icon name="more" size={24} />
                       </button>
                     )}
+                    {!canManage(u) && <span aria-hidden="true" className="hidden lg:block size-12 shrink-0" />}
                   </div>
                 )
               })}

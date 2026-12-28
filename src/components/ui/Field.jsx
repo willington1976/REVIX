@@ -32,7 +32,7 @@ export function Section({ title, children }) {
   return (
     <section>
       <h2 className="font-title text-[18px] leading-tight pb-2 mb-3.5 border-b border-border">{title}</h2>
-      <div className="flex flex-col gap-3.5">{children}</div>
+      <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-2 lg:items-start">{children}</div>
     </section>
   )
 }

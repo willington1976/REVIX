@@ -13,6 +13,9 @@ import { formatDate, todayKey } from '../utils/dates'
 import { plural } from '../utils/plural'
 import { errorText } from '../lib/errorText'
 
+// Columnas de escritorio: encabezado y filas.
+const COLS = 'lg:grid lg:grid-cols-[9rem_9rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)] lg:gap-3 lg:items-center'
+
 const MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
 
 export default function Reports() {
@@ -136,6 +139,9 @@ export default function Reports() {
                   <div key={mk}>
                     <p className="px-4 pt-4 pb-2 font-title text-[15px] text-ink-2">{monthLabel(mk)} <span className="num">{year}</span></p>
                     <div className="list-card mx-4">
+                    <div aria-hidden="true" className={`hidden ${COLS} pl-4 pr-14 py-2 border-b border-line text-[13px] font-medium text-ink-2`}>
+                      {['Fecha','Horario','Inspector','Cobertura','Resultado'].map(h => <span key={h}>{h}</span>)}
+                    </div>
                     {[...months[mk]].sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0)).map(r => {
                       const cov = r.totalRegistered>0 ? Math.round(((r.totalInspected||0)/r.totalRegistered)*100) : 100
                       const hasNov = (r.totalNovedad||0)>0
@@ -143,19 +149,19 @@ export default function Reports() {
                       return (
                         <Fragment key={r.id}>
                         <div className="flex items-stretch border-b border-line">
-                          <button onClick={()=>handleOpen(r)} disabled={!!generatingId} className="flex-1 min-w-0 text-left px-4 py-3 min-h-[88px]">
-                            <span className="flex items-baseline gap-2 flex-wrap">
+                          <button onClick={()=>handleOpen(r)} disabled={!!generatingId} className={`flex-1 min-w-0 text-left px-4 py-3 min-h-[88px] ${COLS} lg:min-h-14`}>
+                            <span className="flex items-baseline gap-2 flex-wrap lg:contents">
                               <span className="num font-medium text-[17px]">{formatDate(r.date)}</span>
                               <span className="num text-[15px] text-ink-2">{r.startTime||'--'} → {r.endTime||'--'}</span>
                             </span>
-                            <span className="block text-[15px] text-ink-2 truncate">{r.inspectorName}</span>
-                            <span className="flex items-center gap-2 mt-1.5">
+                            <span className="block text-[15px] text-ink-2 truncate lg:whitespace-normal">{r.inspectorName}</span>
+                            <span className="flex items-center gap-2 mt-1.5 lg:mt-0">
                               <span className="flex-1 h-1.5 rounded-xs bg-line overflow-hidden" aria-hidden="true">
                                 <span className={`block h-full ${cov===100 ? 'bg-green' : 'bg-ink'}`} style={{width:`${cov}%`}} />
                               </span>
                               <span className="num text-[14px]">{cov}%</span>
                             </span>
-                            <span className="flex flex-wrap items-center gap-x-4 gap-y-0.5 mt-1.5 text-[15px]">
+                            <span className="flex flex-wrap items-center gap-x-4 gap-y-0.5 mt-1.5 lg:mt-0 text-[15px]">
                               <span><span className="num font-medium">{r.totalInspected}</span> {plural(r.totalInspected, 'revisado', 'revisados')}</span>
                               <span className="inline-flex items-center gap-1"><PlatePicture status="ok" className="size-4" /><span className="num">{r.totalOk}</span></span>
                               {hasNov && <span className="inline-flex items-center gap-1"><PlatePicture status="nov" className="size-4" /><span className="num">{r.totalNovedad}</span></span>}

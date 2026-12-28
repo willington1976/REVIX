@@ -9,6 +9,7 @@ import { withTimeout } from '../lib/withTimeout'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
 import { useNotifications } from '../hooks/useNotifications'
 import { useSiteSelection } from '../hooks/useSiteSelection'
+import { useDesktop } from '../hooks/useDesktop'
 import SiteSelect from '../components/SiteSelect'
 import { LoadingView, useLoadTimeout } from '../components/LoadingNote'
 import { ActionButton, BottomNav, Icon, SiteSelector, labelCls } from '../components/ui'
@@ -19,9 +20,9 @@ import { plural } from '../utils/plural'
 const ROLE_LABEL = { superadmin:'Superadmin', admin:'Administrador', inspector:'Inspector' }
 
 const STATUS_CARDS = [
-  { tab:'expired', one:'Vencido', many:'Vencidos', border:'border-red-line', num:'text-red-num' },
-  { tab:'warning', one:'Por vencer', many:'Por vencer', border:'border-yellow-line', num:'text-yellow-num' },
-  { tab:'ok', one:'Al día', many:'Al día', border:'border-green-line', num:'text-green-num' },
+  { tab:'expired', one:'Vencido', many:'Vencidos', icon:'alert', border:'border-red-line', color:'text-red-num' },
+  { tab:'warning', one:'Por vencer', many:'Por vencer', icon:'clock', border:'border-yellow-line', color:'text-yellow-num' },
+  { tab:'ok', one:'Al día', many:'Al día', icon:'check', border:'border-green-line', color:'text-green-num' },
 ]
 
 // Marcadores del mismo tamaño que las tarjetas, para que la pantalla no salte al cargar.
@@ -29,15 +30,14 @@ function Skeletons() {
   const late = useLoadTimeout(true)
   return (
     <div role="status" aria-label="Cargando">
-      <div aria-hidden="true" className="card p-4">
+      <div aria-hidden="true" className="card px-4 py-(--hoy-pad)">
         <div className="h-6 w-2/3 rounded-xs bg-line" />
-        <div className="h-6 w-1/3 mt-3 rounded-xs bg-line" />
-        <div className="h-1.5 mt-2 rounded-xs bg-line" />
-        <div className="h-14 mt-4 rounded-md bg-line" />
+        <div className="h-11 w-1/3 mt-3 rounded-xs bg-line" />
+        <div className="h-2 mt-7 rounded-xs bg-line" />
       </div>
-      <div aria-hidden="true" className="h-5 w-1/2 mt-5 mb-2 rounded-xs bg-line" />
-      <div aria-hidden="true" className="grid grid-cols-3 gap-2">
-        {STATUS_CARDS.map(s => <div key={s.tab} className="h-20 rounded-xl bg-line" />)}
+      <div aria-hidden="true" className="h-5 w-1/2 mt-(--hoy-section) mb-2 rounded-xs bg-line" />
+      <div aria-hidden="true" className="grid gap-(--hoy-row-gap)">
+        {STATUS_CARDS.map(s => <div key={s.tab} className="h-(--hoy-row) rounded-xl bg-line" />)}
       </div>
       {late && <LoadingView className="mt-3 text-ink-2" timedOut onRetry={() => window.location.reload()} />}
     </div>
@@ -54,6 +54,7 @@ export default function Dashboard() {
   const [pickOrg, setPickOrg] = useState('')
   const noOrg = isSuperAdmin && !orgId
   const online = useOnlineStatus()
+  const desktop = useDesktop()
   useNotifications(user?.uid)
 
   useEffect(() => {
@@ -98,17 +99,24 @@ export default function Dashboard() {
   const draftSiteId = draft && (draft.siteId || data.extinguishers.find(e => e.id === draft.inspected[0].extinguisherId)?.siteId || '')
   const draftSite = draft && (sel.sites.find(s => s.id === draftSiteId) || (!sel.multiple && sel.sites[0]))
 
+  const canInspect = ready && !readOnly && data.extinguishers.length > 0
   const subtitle = [org?.icaoCode, profile?.name?.trim().split(/\s+/)[0], ROLE_LABEL[role]].filter(Boolean).join(' · ')
 
-  return (
-    <div className={`min-h-dvh bg-page pb-nav ${online ? '' : 'pt-10'}`}>
+  const newInspection = (
+    <ActionButton variant="primary" size="lg" icon="scan" onClick={()=>navigate('/inspect')}>
+      Nueva inspección
+    </ActionButton>
+  )
 
-      <header className="px-4 pt-4 pb-3 bg-surface border-b border-card">
+  return (
+    <div className={`min-h-dvh flex flex-col bg-page ${canInspect ? 'pb-navbar' : 'pb-nav'} ${online ? '' : 'pt-10'}`}>
+
+      <header className="px-4 pt-4 pb-3 bg-surface lg:bg-page border-b border-card">
         <h1 className="text-[17px] font-medium leading-snug min-h-6 break-words">{noOrg ? 'Plataforma' : orgName}</h1>
         <p className="text-[12px] text-ink-2">{subtitle}</p>
       </header>
 
-      <main className="px-4 pt-4">
+      <main className="flex-1 px-4 pt-4">
         {/* Superadmin: elegir organización para el modo soporte (solo lectura) */}
         {noOrg ? (
           <div className="card p-4">
@@ -122,9 +130,10 @@ export default function Dashboard() {
             </ActionButton>
           </div>
         ) : !ready ? <Skeletons /> : (
-          <>
+          // En escritorio: mes a la izquierda, estados a la derecha y "Continuar" debajo a todo el ancho.
+          <div className="lg:grid lg:grid-cols-2 lg:gap-4">
             {data.extinguishers.length === 0 ? (
-              <section className="card p-4" aria-label="Sin extintores">
+              <section className="card p-4 lg:col-span-2" aria-label="Sin extintores">
                 <p className="font-medium">Aún no hay extintores registrados</p>
                 <p className="text-[14px] text-ink-2 mt-1">
                   {role === 'admin' && !readOnly ? 'Regístralos en el Inventario para empezar a inspeccionar.' : 'Aparecerán en el Inventario cuando se registren.'}
@@ -132,29 +141,26 @@ export default function Dashboard() {
                 <ActionButton as={Link} to="/extinguishers" variant="secondary" icon="ext" className="mt-3">Ir al Inventario</ActionButton>
               </section>
             ) : (
-              <section className="card p-4" aria-label={`Inspección de ${month.name}`}>
+              <section className="card px-4 py-(--hoy-pad) lg:flex lg:flex-col" aria-label={`Inspección de ${month.name}`}>
                 <div className="flex items-baseline justify-between gap-3">
                   <h2 className="font-medium">Inspección de {month.name}</h2>
-                  <p className="shrink-0 text-[14px] text-ink-2 num">{daysLeftLabel(month.daysLeft)}</p>
+                  <p className="shrink-0 text-[12px] text-ink-2 num">{daysLeftLabel(month.daysLeft)}</p>
                 </div>
                 <SiteSelect sites={sel.sites} value={siteId} onChange={sel.setSiteId} label="" />
-                <p className="mt-2 text-[15px] text-ink-2">
-                  <b className="font-title text-[28px] text-ink">{progress.done}</b> de <b className="font-title text-[18px] text-ink">{progress.total}</b> {plural(progress.total, 'equipo', 'equipos')}
+                <p className="mt-3 num text-ink-3">
+                  <b className="font-title font-medium text-(length:--hoy-done) leading-none text-ink">{progress.done}</b> <span className="text-[length:calc(var(--hoy-done)/2)]">/ {progress.total}</span>
                 </p>
-                <div className="h-1.5 mt-2 rounded-xs bg-line overflow-hidden" role="progressbar" aria-label="Equipos inspeccionados este mes"
+                <p className="mt-1 text-[12px] text-ink-2">{plural(progress.total, 'equipo inspeccionado', 'equipos inspeccionados')} este mes</p>
+                <div className="h-2 mt-(--hoy-bar-gap) rounded-xs bg-line overflow-hidden" role="progressbar" aria-label="Equipos inspeccionados este mes"
                   aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done}>
                   <div className="h-full bg-ink" style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }} />
                 </div>
-                {!readOnly && (
-                  <ActionButton variant="primary" size="lg" icon="scan" className="mt-4" onClick={()=>navigate('/inspect')}>
-                    Nueva inspección
-                  </ActionButton>
-                )}
+                {desktop && canInspect && <div className="mt-auto pt-4">{newInspection}</div>}
               </section>
             )}
 
             {draft && (
-              <button type="button" aria-label="Continuar inspección" className="card pressable mt-3 w-full p-4 flex items-center gap-3 text-left"
+              <button type="button" aria-label="Continuar inspección" className="card pressable mt-3 lg:mt-0 lg:order-last lg:col-span-2 w-full p-4 flex items-center gap-3 text-left"
                 onClick={()=>navigate('/inspect', { state: { resume: { siteId: draftSiteId } } })}>
                 <Icon name="history" />
                 <span className="flex-1 min-w-0">
@@ -168,25 +174,34 @@ export default function Dashboard() {
             )}
 
             {data.extinguishers.length > 0 && (
-              <section className="mt-5" aria-label="Estado del inventario">
-                <h2 className="font-medium mb-2">Estado del inventario</h2>
-                <div className="grid grid-cols-3 gap-2">
+              <section className="mt-(--hoy-section) lg:mt-0 lg:flex lg:flex-col" aria-label="Estado del inventario">
+                <h2 className="text-[13px] font-medium mb-2 lg:sr-only">Estado del inventario</h2>
+                <div className="grid gap-(--hoy-row-gap) lg:flex-1 lg:auto-rows-fr">
                   {STATUS_CARDS.map(s => {
                     const n = data.extinguishers.filter(e => inTab(e, s.tab)).length
                     return (
                       <Link key={s.tab} to={`/extinguishers?filter=${s.tab}`}
-                        className={`card ${s.border} pressable min-h-20 p-3 flex flex-col justify-center`}>
-                        <span className={`font-title text-[32px] leading-none ${s.num}`}>{n}</span>
-                        <span className="mt-1 text-[13px] leading-tight text-ink-2">{plural(n, s.one, s.many)}</span>
+                        className={`card ${s.border} pressable min-h-(--hoy-row) px-4 py-2 flex items-center gap-3`}>
+                        <Icon name={s.icon} className={`size-(--hoy-icon) ${s.color}`} />
+                        <span className="flex-1 min-w-0 text-[15px]">{plural(n, s.one, s.many)}</span>
+                        <span className={`font-title text-(length:--hoy-num) leading-none ${s.color}`}>{n}</span>
+                        <Icon name="right" size={20} className="text-ink-3" />
                       </Link>
                     )
                   })}
                 </div>
               </section>
             )}
-          </>
+          </div>
         )}
       </main>
+
+      {/* Pegado sobre la barra de navegación: ocupa su sitio en el flujo, así que no tapa la última fila. */}
+      {canInspect && !desktop && (
+        <div data-bottom-action className="sticky above-nav bg-page px-3.5 py-3">
+          {newInspection}
+        </div>
+      )}
 
       {/* Aviso sin conexión */}
       {!online && (

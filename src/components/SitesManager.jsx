@@ -119,7 +119,7 @@ function SiteCard({ orgId, site, siteCount, activeCount, onChanged }) {
                 Sin zonas: al registrar extintores la zona se escribe como texto libre.
               </p>
             )}
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2 lg:grid lg:grid-cols-2">
               {zones.map((z, i) => (
                 <div key={i} className="flex gap-2">
                   <input {...typed.text} value={z} onChange={e=>renameZone(i, e.target.value)} aria-label={`Zona ${i+1}`} className={inputCls}/>

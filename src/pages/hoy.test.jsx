@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Pantalla Hoy: tarjeta del mes, "Continuar inspección" y tarjetas de estado.
+// Pantalla Hoy: tarjeta del mes, "Continuar inspección" y filas de estado.
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { act } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -52,12 +52,13 @@ beforeEach(() => { extinguishers = ext; local = undefined; cloud = null; auth.re
 afterEach(cleanup)
 
 describe('Hoy', () => {
-  it('encabezado y "X de Y equipos"', async () => {
+  it('encabezado, "X / Y" y el botón fuera de la tarjeta del mes', async () => {
     const el = await app()
     expect(el.querySelector('header').textContent).toBe('El AlcaravánSKYP · Ana · Inspector')
-    expect(el.textContent).toContain('1 de 4 equipos')
-    expect(el.textContent).not.toContain('equipos registrados')
-    expect(button(el, 'Nueva inspección')).toBeTruthy()
+    const card = el.querySelector('section[aria-label^="Inspección de"]')
+    expect(card.textContent).toContain('1 / 4equipos inspeccionados este mes')
+    expect(card.querySelector('button')).toBeNull()
+    expect(button(el, 'Nueva inspección').closest('[data-bottom-action]')).not.toBeNull()
   })
   it('sin extintores lleva al Inventario', async () => {
     extinguishers = []
@@ -77,10 +78,10 @@ describe('Hoy', () => {
     ['Vencidos', 'expired', ['V-1']],
     ['Por vencer', 'warning', ['P-1']],
     ['Al día', 'ok', ['A-1', 'A-2']],
-  ])('la tarjeta %s abre el Inventario en su pestaña', async (label, tab, serials) => {
+  ])('la fila %s abre el Inventario en su pestaña', async (label, tab, serials) => {
     const el = await app()
     const card = el.querySelector(`a[href="/extinguishers?filter=${tab}"]`)
-    expect(card.querySelector('span').textContent).toBe(String(serials.length))
+    expect(card.textContent).toBe((serials.length === 1 && label === 'Vencidos' ? 'Vencido' : label) + serials.length)
     await click(card)
     expect(el.querySelector('[role="tab"][aria-selected="true"]').textContent).toBe(label)
     for (const e of ext) expect(el.textContent.includes(e.serial)).toBe(serials.includes(e.serial))

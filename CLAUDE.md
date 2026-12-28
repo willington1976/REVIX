@@ -70,10 +70,12 @@ El PDF reproduce el formato MSER 5.0-12-006 v04 de la Aerocivil, que **no se pue
 
 ## Dónde están las acciones
 - **Hoy** (igual para admin e inspector; el superadmin sin modo soporte ve el selector de organización y en soporte no inspecciona):
+  De arriba hacia abajo, en columna flexible:
   - Encabezado: organización y, debajo, OACI · nombre · rol.
-  - "Inspección de {mes}": días que faltan (`src/utils/month.js`), "X de Y equipos" (activos de la sede con informe este mes; con varias sedes, selector en la tarjeta) y "Nueva inspección".
+  - Tarjeta del mes: "Inspección de {mes}" y días que faltan (`src/utils/month.js`); "X / Y" (activos de la sede con informe este mes; con varias sedes, selector) y barra de 8px. Sin botón.
   - "Continuar inspección": solo con una inspección sin terminar; la copia del dispositivo o, si no hay, `drafts/{uid}`. Navega a `/inspect` con `state.resume`, que la retoma con las mismas funciones de `InspectSession` y sigue en el escáner (con varias sedes y sede desconocida, se queda en el inicio para elegirla).
-  - "Estado del inventario": Vencidos, Por vencer y Al día de todas las sedes, con la definición de las pestañas (`src/utils/inventoryTabs.js`); tarjetas blancas con borde de 1px del color de estado, sin fondo tintado; abren `/extinguishers?filter=`.
+  - "Estado del inventario": tres filas de ancho completo (Vencidos, Por vencer, Al día, de todas las sedes) con la definición de las pestañas (`src/utils/inventoryTabs.js`); borde de 1px del color de estado, ícono, nombre, cifra y flecha; abren `/extinguishers?filter=`.
+  - "Nueva inspección": `sticky` sobre la BottomNav (`above-nav` + `pb-navbar`), al final de la página; el espacio sobrante queda entre las filas y el botón. No aparece sin extintores ni en soporte. El contenedor lleva `data-bottom-action`, que define `--bottom-action` para que los avisos flotantes (`SyncStatus`, `UpdatePrompt`) suban y no lo tapen.
   - La notificación del navegador de vencimientos sale de `src/lib/expiryNotification.js`.
 - **Inventario:** "Registrar extintor" en la barra superior (solo admin, nunca en modo soporte). "Etiquetas QR (PDF)" sigue sobre la lista.
 - **Cuenta → Administración:** "Usuarios" y "Organización y sedes" (admin) u "Organizaciones" (superadmin; en modo soporte sin "Usuarios"). El inspector no ve el bloque.
@@ -146,8 +148,13 @@ Producción usa el diseño "Grafito neutro" (fusionado a `main` en `160062b`, 20
 - **Movimiento:** 150ms ease-out, apagado con `prefers-reduced-motion`.
 - **Utilidades:** `card`, `list-card`, `alert-danger|warn|ok`, `btn-primary`, `pressable`.
 
-## Ancho máximo (pantallas grandes)
-La app se limita a `--app-width` (640px, en `tokens.css`) centrada, aplicado a `#root`; el fondo gris llena la pantalla. En el celular no cambia nada. **Todo elemento `fixed`** (barras, avisos, hojas) debe llevar `app-width` (o `app-width-inset` si va con `inset-x-2`), porque no hereda el ancho de `#root`. El velo de las hojas sí cubre toda la pantalla.
+## Dos distribuciones (celular y escritorio)
+El corte es **1024px** (`lg:` de Tailwind). **Toda pantalla nueva debe definir su versión de escritorio.**
+- **Menos de 1024px:** una columna de `--app-width` (640px, en `tokens.css`) centrada, con `BottomNav`.
+- **1024px o más:** menú lateral fijo de 240px (`components/ui/SideNav.jsx`; destinos y roles en `navItems.js`, compartidos con la barra inferior y con Cuenta) y contenido de hasta 1200px, centrado en el espacio restante, con 32px de margen (envoltorio en `App.jsx`). Sin barra inferior. Hojas y confirmaciones: diálogo centrado de 480px (`Sheet`). Listas como filas con columnas y encabezado; formularios en 2 columnas, con los campos largos a todo el ancho (`lg:col-span-2`); botones de bloque hasta 480px.
+- La distribución de escritorio la activa la presencia del menú (`:root:has([data-side-nav])`). **El ingreso y la inspección (`/inspect`) no tienen menú y siguen en 640px centrados.**
+- Los cambios de escritorio van con `lg:` (o en el `@media` de `tokens.css`), sin tocar lo que se ve por debajo. `useDesktop` solo cuando las clases no bastan.
+- **Todo elemento `fixed`** (barras, avisos, hojas) debe llevar `app-width` (o `app-width-inset` si va con `inset-x-2`): no hereda el ancho de `#root` ni el margen del menú. El velo de las hojas sí cubre toda la pantalla.
 
 ## Fechas: siempre en hora de Colombia
 **Toda fecha de día o de mes se deriva con `APP_TIMEZONE` (`America/Bogota`), nunca en UTC ni en la hora del dispositivo o del servidor.** Usar `src/utils/dates.js` (`todayKey`, `dateKey`, `monthKey`, `formatDate`, `timeLabel`, `addYears`); se copia a `functions/shared/`, así que no lleva imports.

@@ -84,7 +84,7 @@ export default function ExtinguisherForm() {
   if (savedId) return (
     <div className="min-h-dvh bg-page pb-20">
       <TopBar title="Extintor registrado" back/>
-      <div className="px-4 py-5 flex flex-col gap-4 items-center">
+      <div className="px-4 py-5 flex flex-col gap-4 items-center lg:max-w-[512px] lg:mx-auto">
         <div className="w-full text-center card p-5">
           <span className="inline-flex"><PlatePicture status="ok" className="size-8" /></span>
           <p className="font-medium text-green mt-2">Registrado correctamente</p>
@@ -118,7 +118,7 @@ export default function ExtinguisherForm() {
 
         {/* Sección: Identificación */}
         <Section title="Identificación">
-          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5 lg:contents">
             <Field label="Serial *" error={errors.serial}>
               <input {...typed.code} value={form.serial} onChange={e=>set('serial',e.target.value)} placeholder="EXT-001" className={`${inputCls} num`}/>
             </Field>
@@ -177,7 +177,7 @@ export default function ExtinguisherForm() {
               )}
             </>
           )}
-          <Field label="Ubicación exacta *">
+          <Field label="Ubicación exacta *" className="lg:col-span-2">
             <input {...typed.text} value={form.exactLocation} onChange={e=>set('exactLocation',e.target.value)}
               placeholder="Frente a puerta 3, columna izquierda" className={inputCls}/>
           </Field>
@@ -185,7 +185,7 @@ export default function ExtinguisherForm() {
 
         {/* Sección: Fechas */}
         <Section title="Fechas y certificaciones">
-          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5 lg:contents">
             <DateField label="Recarga" value={form.expiryDate} onChange={e=>set('expiryDate',e.target.value)}/>
             <DateField label="Última recarga" value={form.lastRecharge} onChange={e=>set('lastRecharge',e.target.value)}/>
             <DateField label="Último test hidrostático" value={form.lastHydroTest} onChange={e=>set('lastHydroTest',e.target.value)}/>

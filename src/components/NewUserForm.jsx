@@ -40,10 +40,10 @@ export default function NewUserForm({ title = 'Nuevo usuario', isSuperAdmin, own
   // ── NEW USER FORM ─────────────────────────────────────
     <div className="min-h-dvh bg-page pb-20">
       <TopBar title={title} back/>
-      <div className="px-4 py-5 flex flex-col gap-4">
+      <div className="px-4 py-5 flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start">
 
         {/* Selector de rol */}
-        <div>
+        <div className="lg:col-span-2">
           <p className={labelCls}>Rol</p>
           <div className={`grid gap-2 ${lockedRole ? 'grid-cols-1' : isSuperAdmin ? 'grid-cols-3' : 'grid-cols-2'}`} role="radiogroup" aria-label="Rol">
             {[
@@ -88,7 +88,7 @@ export default function NewUserForm({ title = 'Nuevo usuario', isSuperAdmin, own
 
         {/* Vista previa */}
         {form.name && (
-          <div className="card p-4 flex items-center gap-3">
+          <div className="card p-4 flex items-center gap-3 lg:col-span-2">
             <div className="size-10 shrink-0 bg-page border border-border flex items-center justify-center rounded-md" aria-hidden="true">
               <span className="font-title text-[18px] leading-none">{form.name.charAt(0).toUpperCase()}</span>
             </div>
@@ -100,9 +100,9 @@ export default function NewUserForm({ title = 'Nuevo usuario', isSuperAdmin, own
           </div>
         )}
 
-        <ErrorNote>{errors.action}</ErrorNote>
+        <ErrorNote className="lg:col-span-2">{errors.action}</ErrorNote>
 
-        <div className="grid grid-cols-2 gap-3 mt-1">
+        <div className="grid grid-cols-2 gap-3 mt-1 lg:col-span-2">
           <ActionButton variant="secondary" onClick={onCancel}>Cancelar</ActionButton>
           <ActionButton variant="primary" onClick={handleCreate} disabled={creating}>
             {creating?'Creando...':'Crear usuario'}

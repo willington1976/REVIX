@@ -33,13 +33,13 @@ export default function SyncStatus() {
   return (
     <>
       {msg && (
-        <div role="status" className={`${box} bottom-[156px] bg-surface border border-card rounded-md flex items-start gap-2`}>
+        <div role="status" className={`${box} bottom-[calc(156px+var(--bottom-action,0px))] bg-surface border border-card rounded-md flex items-start gap-2`}>
           <PlatePicture status="ok" className="size-4 mt-0.5" />
           <span>{msg}</span>
         </div>
       )}
       {user && (sum.pending > 0 || sum.errors > 0) && (
-        <div role="status" className={`${box} bottom-[76px] alert-warn`}>
+        <div role="status" className={`${box} bottom-[calc(76px+var(--bottom-action,0px))] alert-warn`}>
           {sum.pending > 0 && (
             <div className="flex items-center gap-2">
               <Icon name="cloudoff" size={18} />
