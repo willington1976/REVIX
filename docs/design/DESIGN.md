@@ -17,7 +17,7 @@ Antes y después: `grafito/comparacion.html` · Cobertura: `COBERTURA.md`.
 | ink-2 / ink-3 | #5F656D / #6B7178 | texto secundario / terciario |
 | red / yellow / green | #B7121F / #F3B800 / #1A6B3C | señal: pictogramas, texto suelto, botones destructivos y respuestas |
 
-Cajas de estado (alertas, insignias con caja y tarjetas de Hoy):
+Cajas de estado (alertas e insignias con caja). Las tarjetas de Hoy usan solo `-line` y `-num`, sobre `card` blanca y con la etiqueta en ink-2:
 
 | Estado | -line (borde 1px) | -soft (fondo) | -ink (texto) | -num (cifra) |
 |---|---|---|---|---|
@@ -70,9 +70,9 @@ Utilidades: `card`, `list-card` (lista en tarjeta, filas con divisor), `alert-da
 | red #B7121F | surface #FFFFFF | Estado Vencido y errores de campo | 6.73:1 | 4.5:1 | AA ✔ |
 | red #B7121F | page #F4F5F6 | Estado Vencido sobre fondo | 6.17:1 | 4.5:1 | AA ✔ |
 | red-ink #8A1C12 | red-soft #FDF3F2 | Alertas de peligro e insignia Vencido | 8.55:1 | 4.5:1 | AA ✔ |
-| red-num #B42318 | red-soft #FDF3F2 | Cifra de la tarjeta Vencidos | 6.04:1 | 4.5:1 | AA ✔ |
-| yellow-num #A15C07 | yellow-soft #FEF7EC | Cifra de la tarjeta Por vencer | 4.87:1 | 4.5:1 | AA ✔ |
-| green-num #1E7A45 | green-soft #F0F8F3 | Cifra de la tarjeta Al día | 4.95:1 | 4.5:1 | AA ✔ |
+| red-num #B42318 | surface #FFFFFF | Cifra de la tarjeta Vencidos | 6.57:1 | 4.5:1 | AA ✔ |
+| yellow-num #A15C07 | surface #FFFFFF | Cifra de la tarjeta Por vencer | 5.19:1 | 4.5:1 | AA ✔ |
+| green-num #1E7A45 | surface #FFFFFF | Cifra de la tarjeta Al día | 5.35:1 | 4.5:1 | AA ✔ |
 | red #B7121F | red-soft #FDF3F2 | Texto en rojo sobre fondo de peligro | 6.18:1 | 4.5:1 | AA ✔ |
 | ink #16181B | red-soft #FDF3F2 | Mensaje de la pantalla de error | 16.33:1 | 4.5:1 | AA ✔ |
 | green #1A6B3C | surface #FFFFFF | Estado Conforme | 6.54:1 | 4.5:1 | AA ✔ |

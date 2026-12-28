@@ -73,7 +73,7 @@ El PDF reproduce el formato MSER 5.0-12-006 v04 de la Aerocivil, que **no se pue
   - Encabezado: organización y, debajo, OACI · nombre · rol.
   - "Inspección de {mes}": días que faltan (hora de `America/Bogota`, `src/utils/month.js`), "X de Y equipos" (activos de la sede con informe este mes; con varias sedes, selector en la tarjeta) y "Nueva inspección".
   - "Continuar inspección": solo con una inspección sin terminar; la copia del dispositivo o, si no hay, `drafts/{uid}`. Navega a `/inspect` con `state.resume`, que la retoma con las mismas funciones de `InspectSession` y sigue en el escáner (con varias sedes y sede desconocida, se queda en el inicio para elegirla).
-  - "Estado del inventario": Vencidos, Por vencer y Al día de todas las sedes, con la definición de las pestañas (`src/utils/inventoryTabs.js`); abren `/extinguishers?filter=`.
+  - "Estado del inventario": Vencidos, Por vencer y Al día de todas las sedes, con la definición de las pestañas (`src/utils/inventoryTabs.js`); tarjetas blancas con borde de 1px del color de estado, sin fondo tintado; abren `/extinguishers?filter=`.
   - La notificación del navegador de vencimientos sale de `src/lib/expiryNotification.js`.
 - **Inventario:** "Registrar extintor" en la barra superior (solo admin, nunca en modo soporte). "Etiquetas QR (PDF)" sigue sobre la lista.
 - **Cuenta → Administración:** "Usuarios" y "Organización y sedes" (admin) u "Organizaciones" (superadmin; en modo soporte sin "Usuarios"). El inspector no ve el bloque.

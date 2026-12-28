@@ -19,9 +19,9 @@ import { plural } from '../utils/plural'
 const ROLE_LABEL = { superadmin:'Superadmin', admin:'Administrador', inspector:'Inspector' }
 
 const STATUS_CARDS = [
-  { tab:'expired', one:'Vencido', many:'Vencidos', box:'alert-danger', num:'text-red-num' },
-  { tab:'warning', one:'Por vencer', many:'Por vencer', box:'alert-warn', num:'text-yellow-num' },
-  { tab:'ok', one:'Al día', many:'Al día', box:'alert-ok', num:'text-green-num' },
+  { tab:'expired', one:'Vencido', many:'Vencidos', border:'border-red-line', num:'text-red-num' },
+  { tab:'warning', one:'Por vencer', many:'Por vencer', border:'border-yellow-line', num:'text-yellow-num' },
+  { tab:'ok', one:'Al día', many:'Al día', border:'border-green-line', num:'text-green-num' },
 ]
 
 // Marcadores del mismo tamaño que las tarjetas, para que la pantalla no salte al cargar.
@@ -175,9 +175,9 @@ export default function Dashboard() {
                     const n = data.extinguishers.filter(e => inTab(e, s.tab)).length
                     return (
                       <Link key={s.tab} to={`/extinguishers?filter=${s.tab}`}
-                        className={`${s.box} pressable rounded-xl shadow-card min-h-20 p-3 flex flex-col justify-center`}>
+                        className={`card ${s.border} pressable min-h-20 p-3 flex flex-col justify-center`}>
                         <span className={`font-title text-[32px] leading-none ${s.num}`}>{n}</span>
-                        <span className="mt-1 text-[13px] leading-tight">{plural(n, s.one, s.many)}</span>
+                        <span className="mt-1 text-[13px] leading-tight text-ink-2">{plural(n, s.one, s.many)}</span>
                       </Link>
                     )
                   })}
