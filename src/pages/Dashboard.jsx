@@ -66,23 +66,6 @@ export default function Dashboard() {
     )).catch(console.error)
   }, [noOrg])
 
-  const orgActions = [
-    { label:'Organizaciones', sub:'Crear y gestionar clientes', icon:'users', path:'/organizations' },
-    { label:'Usuarios', sub:'Gestión de acceso', icon:'users', path:'/users' },
-  ]
-  const adminActions = noOrg ? orgActions : [
-    ...(readOnly ? [] : [{ label:'Nueva inspección', sub:'Escanear extintores', icon:'scan', path:'/inspect', primary:true }]),
-    ...(readOnly ? [] : [{ label:'Registrar extintor', sub:'Añadir equipo + QR', icon:'plus', path:'/extinguishers/new' }]),
-    ...(readOnly ? [] : [{ label:'Usuarios', sub:'Gestión de acceso', icon:'users', path:'/users' }]),
-    ...(role==='admin' ? [{ label:'Organización y sedes', sub:'Datos, logo, sedes y zonas', icon:'building', path:'/sites' }] : []),
-    ...(role==='superadmin'?[{ label:'Organizaciones', sub:'Crear y gestionar clientes', icon:'users', path:'/organizations' }]:[]),
-  ]
-
-  const inspectorActions = [
-    { label:'Nueva inspección', sub:'Escanear extintores', icon:'scan', path:'/inspect', primary:true },
-  ]
-
-  const actions = role==='inspector' ? inspectorActions : adminActions
   const mes = new Date().toLocaleDateString('es-CO',{month:'long',year:'numeric'})
 
   return (
@@ -169,29 +152,14 @@ export default function Dashboard() {
         </section>
       )}
 
-      {/* Acciones */}
-      <section className="pt-5" aria-label="Acciones">
-        {actions.filter(a=>a.primary).map(a=>(
-          <div key={a.path} className="px-4 mb-4">
-            <ActionButton variant="primary" size="lg" icon={a.icon} onClick={()=>navigate(a.path)}>
-              {a.label}
-            </ActionButton>
-            <p className="mt-1.5 text-center text-[14px] text-ink-2">{a.sub}</p>
-          </div>
-        ))}
-        {actions.some(a=>!a.primary) && <p className="px-4 pb-2 font-title text-[18px] border-b border-border">Acciones</p>}
-        {actions.filter(a=>!a.primary).map(a=>(
-          <button key={a.path} onClick={()=>navigate(a.path)}
-            className="w-full min-h-16 px-4 flex items-center gap-3.5 text-left bg-surface border-b border-line">
-            <Icon name={a.icon} />
-            <span className="flex-1 min-w-0">
-              <span className="block font-medium leading-tight">{a.label}</span>
-              <span className="block text-[14px] text-ink-2"><Num>{a.sub}</Num></span>
-            </span>
-            <Icon name="right" size={20} className="text-ink-3" />
-          </button>
-        ))}
-      </section>
+      {!noOrg && !readOnly && (
+        <div className="px-4 pt-5 mb-4">
+          <ActionButton variant="primary" size="lg" icon="scan" onClick={()=>navigate('/inspect')}>
+            Nueva inspección
+          </ActionButton>
+          <p className="mt-1.5 text-center text-[14px] text-ink-2">Escanear extintores</p>
+        </div>
+      )}
 
       {/* Aviso sin conexión */}
       {!online && (

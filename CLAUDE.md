@@ -33,6 +33,11 @@ Pasos de consola del usuario, en orden y con casillas: [`docs/SEGURIDAD.md`](doc
 
 Desactivar y eliminar se validan en `functions/users.js` (la fuente de verdad); las reglas impiden que el admin cambie desde el navegador el perfil de otro admin. Con la empresa inactiva sus usuarios no escriben nada. Las `functions` y las reglas de Firestore de este cambio (rama `admin-eliminar`) **ya están desplegadas en producción** (26/12/2026).
 
+## Dónde están las acciones
+- **Hoy:** solo alerta de vencidos, estado del mes y "Nueva inspección" (el superadmin sin modo soporte ve el selector de organización).
+- **Inventario:** "Registrar extintor" en la barra superior (solo admin, nunca en modo soporte). "Etiquetas QR (PDF)" sigue sobre la lista.
+- **Cuenta → Administración:** "Usuarios" y "Organización y sedes" (admin) u "Organizaciones" (superadmin; en modo soporte sin "Usuarios"). El inspector no ve el bloque.
+
 ## Recuperar contraseña
 En `src/pages/Login.jsx`. La respuesta es la misma exista o no el correo (protección de enumeración): no distinguirlos. Probada el 26/12/2026 (correo recibido, enlace y nueva contraseña funcionando). Detalle en [`docs/AUTH.md`](docs/AUTH.md).
 - Firebase tiene bloqueada la edición de plantillas de correo en este proyecto ("Por el momento, no se pueden actualizar las plantillas"). Queda la estándar en español (Latinoamérica), con remitente `noreply@revix-bc8c4.firebaseapp.com`. `%APP_NAME%` toma el "Nombre público" del proyecto (Configuración del proyecto → General).
