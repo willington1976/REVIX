@@ -17,7 +17,7 @@ Antes y después: `grafito/comparacion.html` · Cobertura: `COBERTURA.md`.
 | ink-2 / ink-3 | #5F656D / #6B7178 | texto secundario / terciario |
 | red / yellow / green | #B7121F / #F3B800 / #1A6B3C | señal: pictogramas, texto suelto, botones destructivos y respuestas |
 
-Cajas de estado (alertas e insignias con caja). Las tarjetas de Hoy usan solo `-line` y `-num`, sobre `card` blanca y con la etiqueta en ink-2:
+Cajas de estado (alertas e insignias con caja). Las filas de estado de Hoy usan solo `-line` y `-num`, sobre `card` blanca, con la etiqueta en ink:
 
 | Estado | -line (borde 1px) | -soft (fondo) | -ink (texto) | -num (cifra) |
 |---|---|---|---|---|
@@ -26,7 +26,7 @@ Cajas de estado (alertas e insignias con caja). Las tarjetas de Hoy usan solo `-
 | green (correcto) | #7CC49A | #F0F8F3 | #145A32 | #1E7A45 |
 
 ## Tipografía
-- `font-title`: Archivo 600 con cifras tabulares (títulos y cifras grandes). Las cifras grandes van siempre aquí: su cero es liso; el de Atkinson (cuerpo) lleva barra.
+- `font-title`: Archivo 600 con cifras tabulares (títulos y cifras grandes; la cifra del mes en Hoy va en 500). Las cifras grandes van siempre aquí: su cero es liso; el de Atkinson (cuerpo) lleva barra.
 - `font-cond`: Archivo Narrow 600 con cifras tabulares (placas y seriales).
 - Cuerpo: Atkinson Hyperlegible Next 400 y 500, 16 px. No hay pesos mayores de 600.
 - Solo la inicial en mayúscula. Para textos que llegan en mayúsculas desde los datos se usa `sentence` (no se cambia el texto).

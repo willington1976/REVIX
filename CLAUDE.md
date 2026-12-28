@@ -70,10 +70,12 @@ El PDF reproduce el formato MSER 5.0-12-006 v04 de la Aerocivil, que **no se pue
 
 ## Dónde están las acciones
 - **Hoy** (igual para admin e inspector; el superadmin sin modo soporte ve el selector de organización y en soporte no inspecciona):
+  De arriba hacia abajo, en columna flexible:
   - Encabezado: organización y, debajo, OACI · nombre · rol.
-  - "Inspección de {mes}": días que faltan (`src/utils/month.js`), "X de Y equipos" (activos de la sede con informe este mes; con varias sedes, selector en la tarjeta) y "Nueva inspección".
+  - Tarjeta del mes: "Inspección de {mes}" y días que faltan (`src/utils/month.js`); "X / Y" (activos de la sede con informe este mes; con varias sedes, selector) y barra de 8px. Sin botón.
   - "Continuar inspección": solo con una inspección sin terminar; la copia del dispositivo o, si no hay, `drafts/{uid}`. Navega a `/inspect` con `state.resume`, que la retoma con las mismas funciones de `InspectSession` y sigue en el escáner (con varias sedes y sede desconocida, se queda en el inicio para elegirla).
-  - "Estado del inventario": Vencidos, Por vencer y Al día de todas las sedes, con la definición de las pestañas (`src/utils/inventoryTabs.js`); tarjetas blancas con borde de 1px del color de estado, sin fondo tintado; abren `/extinguishers?filter=`.
+  - "Estado del inventario": tres filas de ancho completo (Vencidos, Por vencer, Al día, de todas las sedes) con la definición de las pestañas (`src/utils/inventoryTabs.js`); borde de 1px del color de estado, ícono, nombre, cifra y flecha; abren `/extinguishers?filter=`.
+  - "Nueva inspección": `sticky` sobre la BottomNav (`above-nav` + `pb-navbar`), al final de la página; el espacio sobrante queda entre las filas y el botón. No aparece sin extintores ni en soporte. El contenedor lleva `data-bottom-action`, que define `--bottom-action` para que los avisos flotantes (`SyncStatus`, `UpdatePrompt`) suban y no lo tapen.
   - La notificación del navegador de vencimientos sale de `src/lib/expiryNotification.js`.
 - **Inventario:** "Registrar extintor" en la barra superior (solo admin, nunca en modo soporte). "Etiquetas QR (PDF)" sigue sobre la lista.
 - **Cuenta → Administración:** "Usuarios" y "Organización y sedes" (admin) u "Organizaciones" (superadmin; en modo soporte sin "Usuarios"). El inspector no ve el bloque.

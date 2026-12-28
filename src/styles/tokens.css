@@ -4,7 +4,7 @@
 @font-face {
   font-family: 'Archivo';
   font-style: normal;
-  font-weight: 600;
+  font-weight: 500 600;
   font-display: swap;
   src: url('/fonts/archivo-latin.woff2') format('woff2');
 }
@@ -149,6 +149,11 @@
 
 /* Espacio inferior de las páginas con BottomNav: su altura (60 px + 1 px) + zona segura + aire */
 @utility pb-nav { padding-bottom: calc(61px + env(safe-area-inset-bottom) + 24px); }
+
+/* Acción fija sobre la BottomNav (Hoy): la página reserva solo la barra y los avisos flotantes suben. */
+@utility pb-navbar { padding-bottom: calc(61px + env(safe-area-inset-bottom)); }
+@utility above-nav { bottom: calc(61px + env(safe-area-inset-bottom)); }
+:root:has([data-bottom-action]) { --bottom-action: 80px; }
 
 /* Flujo de inspección: áreas táctiles de 56 px */
 @utility tap-56 {
