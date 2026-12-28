@@ -22,7 +22,7 @@ export function BottomNav() {
   const items = ITEMS.filter(it => (!it.roles || it.roles.includes(profile?.role)) && (!it.needsOrg || orgId))
   return (
     <nav aria-label="Principal"
-      className="fixed bottom-0 inset-x-0 z-20 grid bg-surface border-t border-line shadow-bar pb-[env(safe-area-inset-bottom)]"
+      className="fixed bottom-0 inset-x-0 app-width z-20 grid bg-surface border-t border-card pb-[env(safe-area-inset-bottom)]"
       style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
       {items.map(({ to, label, icon, end }) => (
         <NavLink key={to} to={to} end={end}

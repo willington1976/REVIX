@@ -6,6 +6,7 @@
 //   npm run emu:seed
 import { pathToFileURL } from 'node:url'
 import { requireEmulator, EMU_HOSTS } from './emu-env.mjs'
+import { addYears, dateKey } from '../src/utils/dates.js'
 
 export const TEST_PASSWORD = 'Revix-test-2026' // contraseña de PRUEBA, no es real
 export const USERS = [
@@ -15,13 +16,9 @@ export const USERS = [
 ]
 
 const day = 24 * 3600 * 1000
-const iso = (offsetDays) => new Date(Date.now() + offsetDays * day).toISOString().split('T')[0]
+const iso = (offsetDays) => dateKey(new Date(Date.now() + offsetDays * day))
 // fecha de última prueba hidrostática para que venza en `offsetDays` con un intervalo de `years`
-const hydroLast = (years, offsetDays) => {
-  const d = new Date(Date.now() + offsetDays * day)
-  d.setUTCFullYear(d.getUTCFullYear() - years)
-  return d.toISOString().split('T')[0]
-}
+const hydroLast = (years, offsetDays) => addYears(iso(offsetDays), -years)
 
 const base = { capacityUnit: 'kg', airportCode: 'EYP', airportName: 'El Yopal', createdBy: 'Admin El Yopal', active: true }
 

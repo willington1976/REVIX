@@ -2,7 +2,7 @@ import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { REVIX_LOGO } from './revixLogo'
 import { resolveSignatureLabels } from './signatureLabels'
-import { formatDate } from './formatDate'
+import { formatDate } from './dates'
 import { titleName } from './signers'
 
 // Réplica del formato oficial MSER 5.0-12-006 v04 (docs/formatos/MSER-5.0-12-006-v04.docx).

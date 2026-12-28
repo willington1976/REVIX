@@ -88,7 +88,7 @@ export default function NewUserForm({ title = 'Nuevo usuario', isSuperAdmin, own
 
         {/* Vista previa */}
         {form.name && (
-          <div className="bg-surface border border-line rounded-xl p-4 flex items-center gap-3">
+          <div className="card p-4 flex items-center gap-3">
             <div className="size-10 shrink-0 bg-page border border-border flex items-center justify-center rounded-md" aria-hidden="true">
               <span className="font-title text-[18px] leading-none">{form.name.charAt(0).toUpperCase()}</span>
             </div>

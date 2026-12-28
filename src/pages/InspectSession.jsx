@@ -7,7 +7,7 @@ import { syncPhotos } from '../lib/photoSync'
 import { saveInspection, loadInspection, clearInspection } from '../lib/inspectionStore'
 import { toast } from '../lib/toast'
 import { useAuth } from '../contexts/AuthContext'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Html5Qrcode } from 'html5-qrcode'
 import { TopBar, AppFooter } from '../components/AppShell'
 import { reportTitle } from '../utils/reportMeta'
@@ -23,7 +23,8 @@ import { withTimeout } from '../lib/withTimeout'
 import { loadSigners } from '../lib/signerList'
 import { resolveSignatureLabels } from '../utils/signatureLabels'
 import { ActionButton, ConfirmSheet, DateField, ErrorNote, FieldError, GaugeIllustration, Icon, Logo, Num, PlatePicture, ProgressBoxes, Sheet, StatusPlate, labelCls, textareaCls, typed } from '../components/ui'
-import { formatDate } from '../utils/formatDate'
+import { formatDate, timeLabel, todayKey } from '../utils/dates'
+import { daysUntil } from '../utils/expiry'
 import { byPlaca } from '../utils/byPlaca'
 import { plural } from '../utils/plural'
 import { errorText } from '../lib/errorText'
@@ -50,6 +51,7 @@ export default function InspectSession() {
   const { user, profile, orgId, org, orgName } = useAuth()
   const sel = useSiteSelection()
   const navigate = useNavigate()
+  const resumeAsked = useRef(useLocation().state?.resume) // "Continuar inspección" de Hoy
   const scannerRef = useRef(null)
   const qrInstanceRef = useRef(null)
   const lockRef = useRef(false)
@@ -66,8 +68,8 @@ export default function InspectSession() {
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => { window.removeEventListener('scroll', onScroll); setCompactHead(false) }
   }, [phase])
-  const [sessionDate, setSessionDate] = useState(new Date().toISOString().split('T')[0])
-  const [startTime, setStartTime] = useState(new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'}))
+  const [sessionDate, setSessionDate] = useState(todayKey)
+  const [startTime, setStartTime] = useState(() => timeLabel())
   const [rawExt, setRawExt] = useState([])
   const [currentExt, setCurrentExt] = useState(null)
   const [checks, setChecks] = useState(defaultChecks())
@@ -286,8 +288,20 @@ export default function InspectSession() {
       setSecond(saved.second || NO_SIGNER); setOfficer(saved.officer || NO_SIGNER)
       setDraft(saved.inspected || [])
       setShowDraftModal(false)
+      return true
     } catch(err) { setActionError('Error al retomar: '+errorText(err)) }
   }
+  // Desde Hoy se retoma con las mismas funciones de arriba y se sigue escaneando.
+  useEffect(() => {
+    const asked = resumeAsked.current
+    if (!asked || localDraft === null) return
+    resumeAsked.current = null
+    if (asked.siteId) sel.setSiteId(asked.siteId)
+    const scan = () => { if (!sel.multiple || asked.siteId) setPhase('scanning') } // sin sede: la elige primero
+    if (localDraft) { resumeLocal(); scan() }
+    else resumeDraft().then(ok => ok && scan())
+  }, [localDraft]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const handleResumeDraft = () => {
     // La sesión del servidor no guarda fotos: una foto en pantalla también se perdería.
     const replaced = inspected.filter(i => i.photo || !draft?.some(d => d.extinguisherId === i.extinguisherId))
@@ -335,7 +349,7 @@ export default function InspectSession() {
         if (photo) photos.push({ blob: photo, storagePath: photoPath })
         return { ...rest, photoPath }
       })
-      const endTime = new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'})
+      const endTime = timeLabel()
       const omitidos = pending.map(e=>({serial:e.serial,zone:e.zone,exactLocation:e.exactLocation}))
       const { current, source } = await currentFormat()
       const printed = printedData({
@@ -400,7 +414,7 @@ export default function InspectSession() {
           <p className="text-[15px] text-ink-2 mt-1">{orgName}{sel.site ? ` · ${sel.site.name}` : ''}</p>
         </div>
 
-        <div className="grid grid-cols-2 bg-surface border border-line rounded-xl">
+        <div className="grid grid-cols-2 card">
           <div className="py-3 px-4 border-r border-line">
             <p className="font-title text-[32px] leading-none num">{allExt.length}</p>
             <p className="text-[15px] text-ink-2 mt-1">A inspeccionar</p>
@@ -489,9 +503,9 @@ export default function InspectSession() {
 
       <div className="flex-1 px-4 pt-4 flex flex-col gap-3">
         {camError && (
-          <div role="alert" className="bg-red-soft border border-red rounded-xl p-4 text-center">
-            <Icon name="cloudoff" size={32} className="mx-auto text-red mb-2" />
-            <p className="font-title text-[20px] text-red mb-1">Cámara no disponible</p>
+          <div role="alert" className="alert-danger p-4 text-center">
+            <Icon name="cloudoff" size={32} className="mx-auto mb-2" />
+            <p className="font-title text-[20px] mb-1">Cámara no disponible</p>
             <p className="mb-3">REVIX necesita acceso a la cámara trasera para escanear QRs.</p>
             <div className="bg-surface border border-line rounded-md p-3 text-left">
               <p className="font-medium text-[15px] mb-1">Cómo activarlo</p>
@@ -506,7 +520,7 @@ export default function InspectSession() {
           </div>
         )}
         {scanError && (
-          <div role="alert" className="flex items-start gap-2.5 border border-yellow bg-yellow-soft text-yellow-ink rounded-md px-3.5 py-3">
+          <div role="alert" className="flex items-start gap-2.5 alert-warn px-3.5 py-3">
             <Icon name="alert" size={20} /><p className="font-medium">{scanError}</p>
           </div>
         )}
@@ -528,13 +542,13 @@ export default function InspectSession() {
         <p className="font-medium text-center">Apunta al QR pegado en el extintor</p>
 
         <div className="grid grid-cols-2 gap-2.5">
-          <div className="bg-surface border border-line rounded-xl p-3">
+          <div className="card p-3">
             <p className="flex items-center gap-1.5 font-medium text-[15px] mb-2"><Icon name="history" size={18} /><span>{plural(pending.length, 'Pendiente', 'Pendientes')} (<span className="tabular-nums">{pending.length}</span>)</span></p>
             <div className="overflow-y-auto space-y-1" style={{maxHeight:120}}>
               {pending.map((e,i)=><p key={i} className="font-cond text-[16px] truncate">{e.serial}</p>)}
             </div>
           </div>
-          <div className="bg-surface border border-line rounded-xl p-3">
+          <div className="card p-3">
             <p className="flex items-center gap-1.5 font-medium text-[15px] mb-2"><Icon name="check" size={18} /><span>{plural(inspected.length, 'Revisado', 'Revisados')} (<span className="tabular-nums">{inspected.length}</span>)</span></p>
             <div className="overflow-y-auto space-y-1" style={{maxHeight:120}}>
               {inspected.map((item,i)=>(
@@ -630,7 +644,7 @@ export default function InspectSession() {
       <div className="flex-1 pt-4">
         <div className="px-4 space-y-3">
           {(currentExt?.photoContext||currentExt?.photoClose) && (
-            <div className="bg-surface border border-line rounded-xl overflow-hidden">
+            <div className="card overflow-hidden">
               <p className="font-medium text-[15px] px-3 pt-2.5 pb-2">Guía de ubicación</p>
               <div className={`grid gap-1.5 px-3 pb-3 ${currentExt.photoContext&&currentExt.photoClose?'grid-cols-2':'grid-cols-1'}`}>
                 {currentExt.photoContext&&<div><img src={currentExt.photoContext} alt="" className="w-full rounded-md object-cover" style={{height:96}}/><p className="text-[13px] text-ink-2 text-center mt-1">Entorno</p></div>}
@@ -639,10 +653,10 @@ export default function InspectSession() {
             </div>
           )}
 
-          <div className="bg-surface border border-line rounded-xl px-4 py-3 grid grid-cols-3 gap-2 text-center">
+          <div className="card px-4 py-3 grid grid-cols-3 gap-2 text-center">
             <div><p className="text-[14px] text-ink-2">Tipo</p><p className="font-medium leading-tight">{currentExt?.type?.split(' ')[0]}</p></div>
             <div><p className="text-[14px] text-ink-2">Capacidad</p><p className="font-medium leading-tight num">{currentExt?.capacity} {currentExt?.capacityUnit}</p></div>
-            <div><p className="text-[14px] text-ink-2">Recarga</p><p className={`font-medium leading-tight num ${currentExt?.expiryDate&&(new Date(currentExt.expiryDate)-new Date())<0?'text-red':''}`}>{currentExt?.expiryDate?formatDate(currentExt.expiryDate):'--'}</p></div>
+            <div><p className="text-[14px] text-ink-2">Recarga</p><p className={`font-medium leading-tight num ${daysUntil(currentExt?.expiryDate)<0?'text-red':''}`}>{currentExt?.expiryDate?formatDate(currentExt.expiryDate):'--'}</p></div>
           </div>
         </div>
 
@@ -685,7 +699,7 @@ export default function InspectSession() {
         </div>
 
         <div className="px-4 pt-4 space-y-4">
-          <div className="bg-surface border border-line rounded-xl p-4">
+          <div className="card p-4">
             <label className={labelCls} htmlFor="obs-novedad">
               Observaciones {hasNovedad?<span className="text-red">· requerida</span>:'· opcional'}
             </label>
@@ -695,7 +709,7 @@ export default function InspectSession() {
             <FieldError>{novedadError}</FieldError>
           </div>
 
-          <div className="bg-surface border border-line rounded-xl p-4">
+          <div className="card p-4">
             <p className="font-medium text-[14px] mb-2.5">Foto de evidencia (opcional)</p>
             {photoPreview?(
               <div>
@@ -713,7 +727,7 @@ export default function InspectSession() {
         </div>
       </div>
 
-      <div className="fixed bottom-0 inset-x-0 z-20 bg-surface border-t border-line shadow-bar px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="fixed bottom-0 inset-x-0 app-width z-20 bg-surface border-t border-card px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
         {!allChecked&&<p className="text-[15px] font-medium text-center mb-2">{plural(9-doneCount, 'Falta', 'Faltan')} <Num>{`${9-doneCount}`}</Num> {plural(9-doneCount, 'ítem', 'ítems')} por marcar</p>}
         <ActionButton variant="primary" size="lg" onClick={handleSaveCheck} disabled={!allChecked}>
           Guardar y escanear siguiente
@@ -765,7 +779,7 @@ export default function InspectSession() {
         </div>
 
         {pending.length>0&&(
-          <div className="mx-4 bg-yellow-soft border border-yellow rounded-xl p-4">
+          <div className="mx-4 alert-warn p-4">
             <p className="flex items-center gap-2 font-medium text-yellow-ink mb-2"><Icon name="alert" /><span>{plural(pending.length, 'No inspeccionado', 'No inspeccionados')} (<span className="tabular-nums">{pending.length}</span>)</span></p>
             {pending.map((e,i)=><p key={i}><b className="font-cond">{e.serial}</b> · {e.zone}</p>)}
           </div>
@@ -796,7 +810,7 @@ export default function InspectSession() {
           ))}
         </div>
       </div>
-      <div className="fixed bottom-0 inset-x-0 z-20 bg-surface border-t border-line shadow-bar px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="fixed bottom-0 inset-x-0 app-width z-20 bg-surface border-t border-card px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <ErrorNote className="mb-2">{actionError}</ErrorNote>
         <ActionButton variant="primary" size="lg" icon="download" onClick={()=>setConfirm('finish')} disabled={saving}>
           {genPdf ? 'Generando PDF…' : saving ? 'Guardando...' : 'Finalizar y generar PDF'}

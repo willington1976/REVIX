@@ -2,17 +2,19 @@
 // reglas porque las Cloud Functions se despliegan por separado: si cambias
 // umbrales o intervalos aquí, cámbialos allí también (ver functions/index.js).
 import { defaultHydroYears } from './extinguisherTypes.js'
+import { addYears, dateKey } from './dates.js'
 
 export const CRITICAL_DAYS = 30
 export const WARNING_DAYS = 60
 const DAY_MS = 1000 * 60 * 60 * 24
 
-// Días hasta una fecha 'YYYY-MM-DD' (negativo = ya venció). null si no hay fecha.
+// Días de calendario desde hoy (en Colombia) hasta una fecha 'YYYY-MM-DD': 0 = vence hoy, negativo = ya venció.
+// null si no hay fecha.
 export function daysUntil(date, now = new Date()) {
   if (!date) return null
   const t = new Date(date).getTime()
   if (Number.isNaN(t)) return null
-  return Math.ceil((t - now.getTime()) / DAY_MS)
+  return Math.round((t - new Date(dateKey(now)).getTime()) / DAY_MS)
 }
 
 // vencido: < 0 · crítico: <= 30 · advertencia: <= 60 · ok: > 60 · none: sin fecha
@@ -44,11 +46,7 @@ export function hydroIntervalYears(ext) {
 
 // Fecha ('YYYY-MM-DD') en que vence la prueba hidrostática, o null.
 export function hydroExpiryDate(ext) {
-  if (!ext?.lastHydroTest) return null
-  const d = new Date(ext.lastHydroTest)
-  if (Number.isNaN(d.getTime())) return null
-  d.setUTCFullYear(d.getUTCFullYear() + hydroIntervalYears(ext))
-  return d.toISOString().split('T')[0]
+  return ext?.lastHydroTest ? addYears(ext.lastHydroTest, hydroIntervalYears(ext)) : null
 }
 
 // Controles con fecha de un extintor: agente y prueba hidrostática.

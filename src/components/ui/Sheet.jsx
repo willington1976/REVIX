@@ -5,7 +5,7 @@ export function Sheet({ onClose, title, subtitle, children }) {
   return (
     <div className="fixed inset-0 z-50 bg-scrim flex items-end justify-center" onClick={onClose} role="presentation">
       <div role="dialog" aria-modal="true" aria-label={title} onClick={e => e.stopPropagation()}
-        className="w-full max-w-[480px] bg-surface rounded-t-xl pt-2.5 pb-[max(1.5rem,env(safe-area-inset-bottom))] max-h-[92vh] overflow-y-auto">
+        className="w-full app-width bg-surface rounded-t-xl shadow-sheet pt-2.5 pb-[max(1.5rem,env(safe-area-inset-bottom))] max-h-[92vh] overflow-y-auto">
         <div className="w-11 h-1 bg-border rounded-xs mx-auto mb-2" />
         {title && (
           <h3 className="px-4 pt-1 pb-3 font-title text-[20px] leading-tight">

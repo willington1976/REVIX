@@ -1,7 +1,7 @@
 import { Icon } from './Icon'
 
 const VARIANT = {
-  primary: 'bg-ink text-white',
+  primary: 'btn-primary',
   secondary: 'bg-surface border border-border text-ink',
   danger: 'bg-red text-white',                                   // solo borrar o desactivar
   ok: 'bg-green text-white',                                     // respuesta OK marcada
@@ -19,7 +19,7 @@ export function ActionButton({ variant = 'secondary', size = 'md', icon, as: Tag
   const extra = Tag === 'button' && rest.type === undefined ? { type: 'button' } : {}
   return (
     <Tag {...extra} {...rest}
-      className={`${block ? 'flex w-full' : 'inline-flex'} items-center justify-center gap-2 px-4 py-2 rounded-md font-medium leading-tight text-center select-none
+      className={`${block ? 'flex w-full' : 'inline-flex'} items-center justify-center gap-2 px-4 py-2 rounded-md pressable font-medium leading-tight text-center select-none
         disabled:bg-line disabled:text-ink-2 disabled:border-transparent disabled:cursor-not-allowed disabled:no-underline
         ${VARIANT[variant]} ${SIZE[size]} ${className}`}>
       {icon && <Icon name={icon} size={20} />}

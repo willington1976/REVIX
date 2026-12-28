@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeAll } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { syncShared, SHARED_FILES } from '../../scripts/sync-functions-shared.mjs'
-import { alertChecks } from '../../src/utils/expiry.js'
+import { alertChecks, daysUntil, worstStatus } from '../../src/utils/expiry.js'
+import { inTab } from '../../src/utils/inventoryTabs.js'
 import { defaultHydroYears } from '../../src/utils/extinguisherTypes.js'
 
-const NOW = new Date('2026-06-01T00:00:00Z')
+const NOW = new Date('2026-06-01T12:00:00Z') // 1 de junio en Colombia
 let fn, shared
 
 beforeAll(async () => {
@@ -103,5 +104,21 @@ describe('notificaciones por organización', () => {
     ])
     expect(m.title).toContain('1 extintor vencido')
     expect(fn.worstPerExtinguisher([{ serial: 'A', level: 'advertencia' }, { serial: 'A', level: 'critico' }])).toEqual([{ serial: 'A', level: 'critico' }])
+  })
+})
+
+describe('un extintor que vence hoy', () => {
+  const ext = { serial: 'S-1', type: 'CO2', expiryDate: '2026-12-28' }
+  it.each([['00:00'], ['06:00'], ['19:30'], ['23:50']])('a las %s es igual en el cliente y en la function', (hora) => {
+    const now = new Date(`2026-12-28T${hora}:00-05:00`)
+    expect(daysUntil(ext.expiryDate, now)).toBe(0)
+    expect(worstStatus(ext, now).level).toBe('critico')
+    expect(inTab(ext, 'warning', now)).toBe(true)
+    expect(fn.collectAlerts([ext], now)).toMatchObject([{ daysLeft: 0, level: 'critico' }])
+  })
+  it('al día siguiente está vencido', () => {
+    const now = new Date('2026-12-29T00:10:00-05:00')
+    expect(worstStatus(ext, now).level).toBe('vencido')
+    expect(fn.collectAlerts([ext], now)[0].level).toBe('vencido')
   })
 })

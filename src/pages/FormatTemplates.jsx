@@ -74,11 +74,11 @@ export default function FormatTemplates({ openId: initial, onChanged }) {
         {openId === 'new' ? 'Cancelar' : 'Nueva plantilla'}
       </ActionButton>
       {openId === 'new' && (
-        <section className="bg-surface border border-line rounded-xl p-4"><TemplateEditor template={{}} onSaved={saved}/></section>
+        <section className="card p-4"><TemplateEditor template={{}} onSaved={saved}/></section>
       )}
       {templates.length === 0 && openId !== 'new' && <EmptyState title="Aún no hay plantillas" />}
       {templates.map(t => (
-        <div key={t.id} className="bg-surface border border-line rounded-xl">
+        <div key={t.id} className="card">
           <button onClick={()=>setOpenId(openId === t.id ? null : t.id)} aria-expanded={openId === t.id}
             className="w-full min-h-16 px-4 py-3 flex items-center gap-3 text-left">
             <span className="flex-1 min-w-0 font-title text-[17px] leading-tight">{t.name}</span>

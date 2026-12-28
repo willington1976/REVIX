@@ -69,7 +69,12 @@ El PDF reproduce el formato MSER 5.0-12-006 v04 de la Aerocivil, que **no se pue
 - **Datos existentes:** callable `normalizeOrgData` (`functions/normalizeData.js`, solo superadmin; Organizaciones → "Normalizar datos"). Simula por defecto; aplicar pide NORMALIZAR. Toca `users.name`, `organizations` (stationLeader, icaoCode, nit; no el nombre), sedes (nombre, dirección, zonas) y extintores (placa, serial, zona, ubicación). Nunca `reports` ni `formatTemplates`. Un serial o placa que quedaría repetido en la organización, o unas zonas repetidas, se reportan como conflicto y no se aplican.
 
 ## Dónde están las acciones
-- **Hoy:** solo alerta de vencidos, estado del mes y "Nueva inspección" (el superadmin sin modo soporte ve el selector de organización).
+- **Hoy** (igual para admin e inspector; el superadmin sin modo soporte ve el selector de organización y en soporte no inspecciona):
+  - Encabezado: organización y, debajo, OACI · nombre · rol.
+  - "Inspección de {mes}": días que faltan (`src/utils/month.js`), "X de Y equipos" (activos de la sede con informe este mes; con varias sedes, selector en la tarjeta) y "Nueva inspección".
+  - "Continuar inspección": solo con una inspección sin terminar; la copia del dispositivo o, si no hay, `drafts/{uid}`. Navega a `/inspect` con `state.resume`, que la retoma con las mismas funciones de `InspectSession` y sigue en el escáner (con varias sedes y sede desconocida, se queda en el inicio para elegirla).
+  - "Estado del inventario": Vencidos, Por vencer y Al día de todas las sedes, con la definición de las pestañas (`src/utils/inventoryTabs.js`); tarjetas blancas con borde de 1px del color de estado, sin fondo tintado; abren `/extinguishers?filter=`.
+  - La notificación del navegador de vencimientos sale de `src/lib/expiryNotification.js`.
 - **Inventario:** "Registrar extintor" en la barra superior (solo admin, nunca en modo soporte). "Etiquetas QR (PDF)" sigue sobre la lista.
 - **Cuenta → Administración:** "Usuarios" y "Organización y sedes" (admin) u "Organizaciones" (superadmin; en modo soporte sin "Usuarios"). El inspector no ve el bloque.
 
@@ -111,7 +116,7 @@ En `src/pages/Login.jsx`. La respuesta es la misma exista o no el correo (protec
 - Contadores con `plural(n, singular, plural)` (`src/utils/plural.js`), que devuelve solo la palabra.
 - El vencimiento `expiryDate` se llama "Recarga" en pantalla (el campo no cambia; el PDF del informe tampoco).
 - Listas de extintores con `byPlaca` (orden natural por placa o serial).
-- Alerta de Hoy: cuenta extintores (no vencimientos), cada uno en su peor estado; con más de 5 en un estado, resumen por causa, 5 críticos y "Ver todos" (`/extinguishers?filter=expired|warning`).
+- Los conteos por estado cuentan extintores (no vencimientos), cada uno en su peor estado.
 - Etiquetas QR: un solo diseño en `src/utils/qrLabels.js` (individual y por lote desde Inventario, admin/superadmin y nunca en modo soporte; como el superadmin solo ve inventario en modo soporte, en la práctica es del admin). `scripts/import-inventario.mjs` conserva su diseño viejo (con id de organización).
 - Contraseñas: mínimo 10 en toda la app y en `createOrgUser`, que reutiliza cuentas de Auth sin perfil en `users`.
 - Pruebas de componentes: `src/test/dom.js` (jsdom) y `src/test/pdfQr.js` (decodifica los QR de un PDF).
@@ -133,6 +138,23 @@ La rama `ajustes-admin` (ubicación de las acciones, eliminar sede vacía y conf
 
 ## Diseño
 Producción usa el diseño "Grafito neutro" (fusionado a `main` en `160062b`, 2026-12-26). [`docs/design/DESIGN.md`](docs/design/DESIGN.md) describe el sistema vigente; cobertura y antes/después en `docs/design/COBERTURA.md` y `docs/design/grafito/comparacion.html`. Además de las convenciones de arriba: solo colores de `tokens.css`, sin `uppercase` ni pesos mayores de 600.
+
+**Regla: los cambios visuales se hacen solo por tokens (`tokens.css`) y componentes compartidos**, sin estilos sueltos por pantalla. Prohibido: degradados, brillos, vidrio o blur, sombras de color o grandes y difusas, neumorfismo, rebotes.
+- **Elevación, 2 niveles:** `shadow-card` (tarjetas y listas) y `shadow-sheet` (solo hojas y confirmaciones). `shadow-button` es el relieve del primario.
+- **Radios:** 12px tarjetas (`rounded-xl`), 10px botones, alertas y campos (`rounded-md`), 4px casillas. Borde de tarjeta `card` #E6E8EB; los campos siguen con `border` #888E97.
+- **Estados (borde / fondo / texto / cifra):** peligro #E07B7B/#FDF3F2/#8A1C12/#B42318 · aviso #EBAE62/#FEF7EC/#7A4405/#A15C07 · correcto #7CC49A/#F0F8F3/#145A32/#1E7A45.
+- **Movimiento:** 150ms ease-out, apagado con `prefers-reduced-motion`.
+- **Utilidades:** `card`, `list-card`, `alert-danger|warn|ok`, `btn-primary`, `pressable`.
+
+## Ancho máximo (pantallas grandes)
+La app se limita a `--app-width` (640px, en `tokens.css`) centrada, aplicado a `#root`; el fondo gris llena la pantalla. En el celular no cambia nada. **Todo elemento `fixed`** (barras, avisos, hojas) debe llevar `app-width` (o `app-width-inset` si va con `inset-x-2`), porque no hereda el ancho de `#root`. El velo de las hojas sí cubre toda la pantalla.
+
+## Fechas: siempre en hora de Colombia
+**Toda fecha de día o de mes se deriva con `APP_TIMEZONE` (`America/Bogota`), nunca en UTC ni en la hora del dispositivo o del servidor.** Usar `src/utils/dates.js` (`todayKey`, `dateKey`, `monthKey`, `formatDate`, `timeLabel`, `addYears`); se copia a `functions/shared/`, así que no lleva imports.
+- No usar `toISOString().split('T')[0]`, `getDate()`, `getMonth()` ni `getFullYear()` para saber qué día o mes es.
+- Un `'YYYY-MM-DD'` guardado es un día de calendario: no se convierte de zona. Los días hasta un vencimiento son días de calendario (`daysUntil`: 0 = vence hoy, todavía no vencido), igual en la app y en `checkExtinguisherExpiry`.
+- `createdAt`, `savedAt` y demás marcas absolutas no cambian.
+- Los informes y borradores creados antes de esta regla después de las 7 p. m. guardan el día siguiente; no se corrigen (los informes son inmutables).
 
 ## Comandos
 `npm run build` · `npm run lint` · `npm test` (unitarias) · `npm run test:rules` (emuladores, requiere Java 21) · `npm run dev:emu`.

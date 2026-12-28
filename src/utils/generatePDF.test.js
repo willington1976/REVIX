@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { generateInspectionPDF } from './generatePDF'
+import { dateKey } from './dates'
 
 const item = { serial: 'EXT-1', zone: 'Bodega', exactLocation: 'Puerta 2', type: 'CO2', capacity: '5 kg',
   checks: { pressure: true, pasador: true, seal: true, paint: true, handle: true, hose: true, nozzle: true, cylinder: true, signage: false },
@@ -44,6 +45,12 @@ describe('generateInspectionPDF', () => {
     const t = text(generateInspectionPDF(insp, [item]))
     expect(t).toContain('05/11/2026')
     expect(t).toContain('15/03/2024')
+  })
+  it('un informe de las 7:30 p. m. del 31 de diciembre en Colombia imprime 31/12/2026', () => {
+    const date = dateKey(new Date('2027-01-01T00:30:00Z'))
+    const t = text(generateInspectionPDF({ ...insp, date }, [item]))
+    expect(t).toContain('31/12/2026')
+    expect(t).not.toContain('01/01/2027')
   })
   it('con logo propio y logo inválido no lanza', () => {
     const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='

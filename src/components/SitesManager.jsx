@@ -91,7 +91,7 @@ function SiteCard({ orgId, site, siteCount, activeCount, onChanged }) {
   }
 
   return (
-    <div className={`border border-border rounded-xl ${isActive ? 'bg-surface' : 'bg-page'}`}>
+    <div className={`card ${isActive ? '' : 'bg-page'}`}>
       <button onClick={()=>setOpen(o=>!o)} aria-expanded={open}
         className="w-full min-h-14 px-3.5 py-2 flex items-center gap-2.5 text-left">
         <Icon name="down" size={20} className={`transition-transform ${open ? '' : '-rotate-90'}`} />
@@ -133,7 +133,7 @@ function SiteCard({ orgId, site, siteCount, activeCount, onChanged }) {
                 <input {...typed.text} value={newZone} onChange={e=>setNewZone(e.target.value)} placeholder="Nueva zona" aria-label="Nueva zona"
                   onKeyDown={e=>{ if (e.key==='Enter') addZone() }} className={inputCls}/>
                 <button onClick={addZone} aria-label="Agregar zona"
-                  className="size-12 shrink-0 flex items-center justify-center bg-ink text-white rounded-md">
+                  className="size-12 shrink-0 flex items-center justify-center btn-primary pressable rounded-md">
                   <Icon name="plus" />
                 </button>
               </div>
@@ -230,7 +230,7 @@ export default function SitesManager({ orgId, onChanged }) {
         <input {...typed.text} value={newSite.name} onChange={e=>setNewSite(p=>({...p,name:e.target.value}))} placeholder="Nueva sede" aria-label="Nueva sede" className={inputCls}/>
         <input {...typed.text} value={newSite.address} onChange={e=>setNewSite(p=>({...p,address:e.target.value}))} placeholder="Dirección" aria-label="Dirección de la nueva sede" className={inputCls}/>
         <button onClick={create} aria-label="Agregar sede"
-          className="h-12 min-[480px]:size-12 shrink-0 flex items-center justify-center bg-ink text-white rounded-md">
+          className="h-12 min-[480px]:size-12 shrink-0 flex items-center justify-center btn-primary pressable rounded-md">
           <Icon name="plus" />
         </button>
       </div>

@@ -1,7 +1,7 @@
 // Ficha del equipo: serial, sede y campos separados por líneas finas.
 export function InspectionTag({ serial, subtitle, icon, children, className = '' }) {
   return (
-    <div className={`bg-surface border border-line rounded-xl text-ink overflow-hidden ${className}`}>
+    <div className={`card text-ink overflow-hidden ${className}`}>
       {serial && (
         <div className="flex items-center gap-3 px-4 py-3">
           {icon && <span className="shrink-0 text-ink-3">{icon}</span>}

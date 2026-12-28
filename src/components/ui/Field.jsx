@@ -9,7 +9,7 @@ export function FieldError({ children }) {
 // Error de una acción (guardar, eliminar...): recuadro junto al botón que la lanzó.
 export function ErrorNote({ children, className = '' }) {
   return children ? (
-    <div role="alert" className={`flex items-start gap-2.5 border border-red bg-red-soft text-red rounded-md px-3.5 py-2.5 text-[15px] font-medium text-left ${className}`}>
+    <div role="alert" className={`flex items-start gap-2.5 alert-danger px-3.5 py-2.5 text-[15px] font-medium text-left ${className}`}>
       <Icon name="alert" size={20} />
       <p className="min-w-0 break-words">{children}</p>
     </div>

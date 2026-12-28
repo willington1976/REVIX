@@ -117,7 +117,7 @@ export default function Organizations() {
       <TopBar title="Organizaciones" back
         right={
           <button onClick={()=>setShowForm(s=>!s)} aria-label={showForm ? 'Cerrar formulario' : 'Nueva organización'}
-            className="size-12 shrink-0 flex items-center justify-center bg-ink text-white rounded-md">
+            className="size-12 shrink-0 flex items-center justify-center btn-primary pressable rounded-md">
             <Icon name={showForm ? 'x' : 'plus'} size={24} />
           </button>
         }/>
@@ -126,7 +126,7 @@ export default function Organizations() {
         <ActionButton variant="secondary" icon="file" onClick={()=>setTemplatesView({})}>Plantillas oficiales</ActionButton>
         <ActionButton variant="secondary" icon="pen" onClick={()=>setNormalizing(true)}>Normalizar datos</ActionButton>
         {showForm && (
-          <section className="bg-surface border border-line rounded-xl p-4 flex flex-col gap-3.5">
+          <section className="card p-4 flex flex-col gap-3.5">
             <h2 className={h2}>Nueva organización</h2>
             <Field label="Nombre *" error={errors.name}><input {...typed.text} value={form.name} onChange={e=>set('name',e.target.value)} className={inputCls}/></Field>
             <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5">
@@ -160,7 +160,7 @@ export default function Organizations() {
         )}
 
         {justCreated && (
-          <section className="bg-surface border border-line rounded-xl p-4 flex flex-col gap-3" role="status">
+          <section className="card p-4 flex flex-col gap-3" role="status">
             <p>Organización <b>{justCreated.name}</b> creada.</p>
             <ActionButton variant="primary" onClick={()=>setAdminFor(justCreated)}>Crear administrador de esta organización</ActionButton>
             <ActionButton variant="secondary" onClick={()=>setJustCreated(null)}>Ahora no</ActionButton>
@@ -172,7 +172,7 @@ export default function Organizations() {
         ) : orgs.length === 0 ? (
           <EmptyState title="Aún no hay organizaciones" />
         ) : orgs.map(o => (
-          <div key={o.id} className={`border border-line rounded-xl ${o.active===false ? 'bg-page' : 'bg-surface'}`}>
+          <div key={o.id} className={`card ${o.active===false ? 'bg-page' : ''}`}>
             <button onClick={()=>toggleOrg(o.id)} aria-expanded={openId === o.id}
               className="w-full min-h-16 px-4 py-3 flex items-center gap-3 text-left">
               <span className="flex-1 min-w-0">

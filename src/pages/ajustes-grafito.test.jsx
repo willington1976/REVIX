@@ -30,6 +30,7 @@ vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth }))
 vi.mock('../hooks/useSiteSelection', () => ({ useSiteSelection: () => ({ matches: () => true, multiple: false, sites: [], setSiteId: () => {} }) }))
 vi.mock('../components/AppShell', () => ({ TopBar: () => null, AppFooter: () => null }))
 vi.mock('../components/ui/BottomNav', () => ({ BottomNav: () => null }))
+vi.mock('../hooks/useNotifications', () => ({ useNotifications: () => {} }))
 
 const page = async (path) => (await import(path)).default
 const at = (url, route, Page) => mount(<MemoryRouter initialEntries={[url]}><Routes><Route path={route} element={<Page />} /></Routes></MemoryRouter>)
@@ -79,7 +80,7 @@ describe('Textos', () => {
     Notification.permission = 'granted'
     vi.stubGlobal('Notification', Notification)
     docs = [ext]
-    await at('/', '/', await page('../components/AlertsBanner'))
+    await at('/', '/', await page('./Dashboard'))
     await act(async () => {})
     expect(Notification.mock.calls[0][1].body).toBe('1 extintor vencido en Org')
   })

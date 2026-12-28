@@ -9,7 +9,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { reportBranding } from '../lib/templates'
 import { TopBar } from '../components/AppShell'
 import { BottomNav, EmptyState, ErrorNote, Icon, Num, PlatePicture } from '../components/ui'
-import { formatDate } from '../utils/formatDate'
+import { formatDate, todayKey } from '../utils/dates'
 import { plural } from '../utils/plural'
 import { errorText } from '../lib/errorText'
 
@@ -30,7 +30,7 @@ export default function Reports() {
         const data = snap.docs.map(d=>({id:d.id,...d.data()}))
           .sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0))
         setReports(data)
-        const currentYear = new Date().getFullYear().toString()
+        const currentYear = todayKey().slice(0,4)
         const years = [...new Set(data.map(r=>r.date?.slice(0,4)).filter(Boolean))]
         const init = {}
         years.forEach(y=>{ if(y!==currentYear) init[y]=true })
@@ -110,7 +110,7 @@ export default function Reports() {
             const collapsed = collapsedYears[year]
             const st = yearStats(months)
             const monthKeys = Object.keys(months).sort((a,b)=>b.localeCompare(a))
-            const isCurrent = year===new Date().getFullYear().toString()
+            const isCurrent = year===todayKey().slice(0,4)
 
             return (
               <section key={year}>
@@ -134,14 +134,15 @@ export default function Reports() {
                 {/* Meses */}
                 {!collapsed && monthKeys.map(mk => (
                   <div key={mk}>
-                    <p className="px-4 pt-4 pb-2 bg-page border-b border-border font-title text-[15px] text-ink-2">{monthLabel(mk)} <span className="num">{year}</span></p>
+                    <p className="px-4 pt-4 pb-2 font-title text-[15px] text-ink-2">{monthLabel(mk)} <span className="num">{year}</span></p>
+                    <div className="list-card mx-4">
                     {[...months[mk]].sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0)).map(r => {
                       const cov = r.totalRegistered>0 ? Math.round(((r.totalInspected||0)/r.totalRegistered)*100) : 100
                       const hasNov = (r.totalNovedad||0)>0
                       const hasOmit = (r.totalOmitidos||0)>0
                       return (
                         <Fragment key={r.id}>
-                        <div className="flex items-stretch bg-surface border-b border-line">
+                        <div className="flex items-stretch border-b border-line">
                           <button onClick={()=>handleOpen(r)} disabled={!!generatingId} className="flex-1 min-w-0 text-left px-4 py-3 min-h-[88px]">
                             <span className="flex items-baseline gap-2 flex-wrap">
                               <span className="num font-medium text-[17px]">{formatDate(r.date)}</span>
@@ -172,6 +173,7 @@ export default function Reports() {
                         </Fragment>
                       )
                     })}
+                    </div>
                   </div>
                 ))}
               </section>

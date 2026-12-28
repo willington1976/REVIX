@@ -67,7 +67,7 @@ function ResetPassword({ email, setEmail, until, setUntil, onBack }) {
         <FieldError>{emailError}</FieldError>
       </div>
 
-      {sent && <p role="status" className="border border-green bg-green-soft text-green rounded-md px-3.5 py-2.5 text-[15px] font-medium">{SENT}</p>}
+      {sent && <p role="status" className="alert-ok px-3.5 py-2.5 text-[15px] font-medium">{SENT}</p>}
       <ErrorNote>{error}</ErrorNote>
 
       <ActionButton type="submit" variant="primary" size="lg" disabled={sending || wait > 0} className="mt-1">
@@ -138,7 +138,7 @@ export default function Login() {
         </div>
 
         {error && (
-          <div role="alert" className="flex items-start gap-2.5 border border-red bg-red-soft text-red rounded-md px-3.5 py-2.5 text-[15px] font-medium">
+          <div role="alert" className="flex items-start gap-2.5 alert-danger px-3.5 py-2.5 text-[15px] font-medium">
             <Icon name="alert" size={20} />
             <p>{error}</p>
           </div>

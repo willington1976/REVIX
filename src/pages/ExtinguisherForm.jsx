@@ -85,7 +85,7 @@ export default function ExtinguisherForm() {
     <div className="min-h-dvh bg-page pb-20">
       <TopBar title="Extintor registrado" back/>
       <div className="px-4 py-5 flex flex-col gap-4 items-center">
-        <div className="w-full text-center bg-surface border border-line rounded-xl p-5">
+        <div className="w-full text-center card p-5">
           <span className="inline-flex"><PlatePicture status="ok" className="size-8" /></span>
           <p className="font-medium text-green mt-2">Registrado correctamente</p>
           <p className="font-cond text-[36px] leading-none mt-1 break-words">{form.serial}</p>
@@ -93,7 +93,7 @@ export default function ExtinguisherForm() {
         </div>
 
         {/* QR */}
-        <div className="bg-white p-4 border border-line rounded-xl">
+        <div className="card p-4">
           <QRCode value={qrValue} size={200} level="H"/>
         </div>
         <p className="text-[15px] text-ink-2 text-center">Imprime y pega este QR en el extintor físico</p>
