@@ -1,0 +1,45 @@
+// Plantillas oficiales de formato (formatTemplates/{id}).
+import { getDoc, getDocs, setDoc, serverTimestamp } from 'firebase/firestore'
+import { uploadBytes, getDownloadURL } from 'firebase/storage'
+import { templatesCol, templateDoc, templateLogoRef } from './paths'
+import { headerData, headerForm, logoExt, logoError } from '../utils/headerForm'
+
+export async function listTemplates() {
+  const snap = await getDocs(templatesCol())
+  return snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.name || '').localeCompare(b.name || ''))
+}
+
+// Cada logo va a una ruta nueva: los informes ya emitidos siguen apuntando al suyo.
+export async function uploadTemplateLogo(templateId, file) {
+  const r = templateLogoRef(templateId, `logo-${Date.now()}.${logoExt(file)}`)
+  await uploadBytes(r, file, { contentType: file.type })
+  return getDownloadURL(r)
+}
+
+// Copia el encabezado actual de una organización. Si su logo no se puede copiar, no se crea nada.
+export async function templateFromOrg(org) {
+  const ref = templateDoc()
+  let logoUrl = ''
+  if (org.logoUrl) {
+    const res = await fetch(org.logoUrl)
+    if (!res.ok) throw new Error(`No se pudo descargar el logo (HTTP ${res.status})`)
+    const blob = await res.blob()
+    const problem = logoError(blob)
+    if (problem) throw new Error(problem)
+    logoUrl = await uploadTemplateLogo(ref.id, blob)
+  }
+  const data = headerData(headerForm(org))
+  const name = [data.formCode, data.formVersion && `v${data.formVersion}`].filter(Boolean).join(' ') || org.name
+  await setDoc(ref, { name, logoUrl, ...data, createdAt: serverTimestamp() })
+  return ref.id
+}
+
+// Encabezado vigente de una organización: el de su plantilla o el propio. -> objeto con logoUrl,
+// formCode, formVersion, formApprovalDate y signatureLabels. Lanza si la plantilla no está disponible:
+// es mejor no emitir que emitir con un encabezado que no es el oficial.
+export async function formatSource(org) {
+  if (!org?.templateId) return org || {}
+  const snap = await getDoc(templateDoc(org.templateId))
+  if (!snap.exists()) throw new Error('No se encontró la plantilla oficial de la organización')
+  return snap.data()
+}

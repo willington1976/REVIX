@@ -1,6 +1,6 @@
 import { describe, it, beforeAll, beforeEach, afterAll } from 'vitest'
 import { assertSucceeds, assertFails } from '@firebase/rules-unit-testing'
-import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where } from 'firebase/firestore'
+import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where, writeBatch } from 'firebase/firestore'
 import { createEnv, seed, U } from './setup.js'
 
 let env
@@ -306,5 +306,36 @@ describe('informes íntegros', () => {
     await assertFails(deleteDoc(doc(as(U.adminB), 'organizations/orgA/reports/r1')))
     await assertSucceeds(deleteDoc(doc(as(U.adminA), 'organizations/orgA/reports/r1')))
     await assertSucceeds(deleteDoc(doc(as(U.sa), 'organizations/orgB/reports/r1')))
+  })
+})
+
+describe('plantillas oficiales', () => {
+  beforeEach(() => env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'formatTemplates/t1'), { name: 'T1' })
+  }))
+  it('cualquier usuario activo las lee; desactivado o sin sesión, no', async () => {
+    for (const uid of [U.sa, U.adminA, U.inspB]) await assertSucceeds(getDocs(collection(as(uid), 'formatTemplates')))
+    await assertFails(getDoc(doc(as(U.inspBlocked), 'formatTemplates/t1')))
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'formatTemplates/t1')))
+  })
+  it('el admin y el inspector NO las escriben', async () => {
+    for (const uid of [U.adminA, U.inspA]) {
+      const db = as(uid)
+      await assertFails(setDoc(doc(db, 'formatTemplates/nueva'), { name: 'x' }))
+      await assertFails(updateDoc(doc(db, 'formatTemplates/t1'), { formCode: 'x' }))
+      await assertFails(deleteDoc(doc(db, 'formatTemplates/t1')))
+      await assertFails(setDoc(doc(db, 'templateUsage/t1'), { orgIds: [] }))
+    }
+  })
+  it('el superadmin crea, edita y borra una que nadie usa', async () => {
+    const db = as(U.sa)
+    await assertSucceeds(setDoc(doc(db, 'formatTemplates/nueva'), { name: 'x' }))
+    await assertSucceeds(updateDoc(doc(db, 'formatTemplates/t1'), { formCode: 'y' }))
+    await assertSucceeds(deleteDoc(doc(db, 'formatTemplates/t1')))
+  })
+  it('no se borra una plantilla en uso', async () => {
+    const db = as(U.sa)
+    await assertSucceeds(setDoc(doc(db, 'templateUsage/t1'), { orgIds: ['orgA'] }))
+    await assertFails(deleteDoc(doc(db, 'formatTemplates/t1')))
   })
 })

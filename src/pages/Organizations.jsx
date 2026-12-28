@@ -7,6 +7,8 @@ import { TopBar, AppFooter } from '../components/AppShell'
 import NewUserForm from '../components/NewUserForm'
 import OrgEditor from '../components/OrgEditor'
 import SitesManager from '../components/SitesManager'
+import FormatTemplates from './FormatTemplates'
+import { templateFromOrg } from '../lib/templates'
 import { ActionButton, EmptyState, ErrorNote, Field, Icon, Num, PlatePicture, inputCls } from '../components/ui'
 import { errorText } from '../lib/errorText'
 
@@ -24,6 +26,9 @@ export default function Organizations() {
   const [adminFor, setAdminFor] = useState(null) // organización a la que se crea el administrador
   const [justCreated, setJustCreated] = useState(null) // organización recién creada
   const [errors, setErrors] = useState({})
+  const [templatesView, setTemplatesView] = useState(null) // null = lista de organizaciones · { openId }
+  const [copying, setCopying] = useState(false)
+  const [copyError, setCopyError] = useState('')
   const set = (k, v) => { setForm(p => ({ ...p, [k]: v })); setErrors({}) }
 
   const load = async () => {
@@ -34,7 +39,14 @@ export default function Organizations() {
   }
   useEffect(() => { load() }, [])
 
-  const toggleOrg = (orgId) => setOpenId(openId === orgId ? null : orgId)
+  const toggleOrg = (orgId) => { setOpenId(openId === orgId ? null : orgId); setCopyError('') }
+
+  const copyToTemplate = async (org) => {
+    setCopying(true); setCopyError('')
+    try { setTemplatesView({ openId: await templateFromOrg(org) }) }
+    catch (err) { setCopyError('Error al crear la plantilla: ' + errorText(err)) }
+    finally { setCopying(false) }
+  }
 
   const handleCreate = async () => {
     const found = {}
@@ -66,6 +78,17 @@ export default function Organizations() {
 
   const h2 = 'font-title text-[18px] leading-tight pb-2 mb-3.5 border-b border-border'
 
+  if (templatesView) return (
+    <div className="min-h-dvh bg-page pb-20">
+      <TopBar title="Plantillas oficiales"/>
+      <div className="p-4 flex flex-col gap-4">
+        <ActionButton variant="text" icon="left" onClick={()=>setTemplatesView(null)}>Volver a organizaciones</ActionButton>
+        <FormatTemplates openId={templatesView.openId}/>
+      </div>
+      <AppFooter/>
+    </div>
+  )
+
   return (
     <div className="min-h-dvh bg-page pb-20">
       <TopBar title="Organizaciones" back
@@ -77,6 +100,7 @@ export default function Organizations() {
         }/>
 
       <div className="p-4 flex flex-col gap-4">
+        <ActionButton variant="secondary" icon="file" onClick={()=>setTemplatesView({})}>Plantillas oficiales</ActionButton>
         {showForm && (
           <section className="bg-surface border border-line rounded-xl p-4 flex flex-col gap-3.5">
             <h2 className={h2}>Nueva organización</h2>
@@ -132,6 +156,14 @@ export default function Organizations() {
                 <SitesManager orgId={o.id}/>
                 <h3 className={h2}>Datos de la organización</h3>
                 <OrgEditor key={o.id} org={o} canEditStatus onSaved={load}/>
+                {!o.templateId && (
+                  <>
+                    <ErrorNote>{copyError}</ErrorNote>
+                    <ActionButton variant="secondary" icon="file" onClick={()=>copyToTemplate(o)} disabled={copying}>
+                      {copying ? 'Creando...' : 'Crear plantilla a partir de esta organización'}
+                    </ActionButton>
+                  </>
+                )}
               </div>
             )}
           </div>

@@ -28,7 +28,7 @@ vi.mock('firebase/auth', () => ({ updatePassword: vi.fn(), reauthenticateWithCre
 vi.mock('../lib/paths', () => ({
   usersCol: () => 'users', orgsCol: () => 'orgs', sitesCol: () => 'sites', extinguishersCol: () => 'extinguishers', reportsCol: () => 'reports',
   userDoc: (id) => id, orgDoc: (id) => id, siteDoc: (o, id) => id, extinguisherDoc: () => 'ext', draftDoc: () => 'draft',
-  brandingLogoRef: () => 'logo', extinguisherPhotoPath: () => 'p', inspectionPhotoPath: () => 'p',
+  brandingLogoRef: () => 'logo', templateDoc: () => ({ id: 't' }), extinguisherPhotoPath: () => 'p', inspectionPhotoPath: () => 'p',
 }))
 vi.mock('../lib/offlineWrite', () => ({ commit: vi.fn(async () => 'synced') }))
 vi.mock('../lib/userAdmin', () => ({ setOrgUserDisabled: vi.fn(), deleteOrgUser: vi.fn() }))

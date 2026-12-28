@@ -45,6 +45,15 @@ service firebase.storage {
       allow delete: if isSuperAdmin() || (isOrgAdmin(orgId) && orgIsActive(orgId));
     }
 
+    // ── Logos de plantillas oficiales: rutas versionadas que no se sobrescriben ni se borran ──
+    match /formatTemplates/{templateId}/{file} {
+      allow read: if isAuth() && userProfile().get('active', true) != false;
+      allow create: if isSuperAdmin() && resource == null
+        && request.resource.contentType.matches('image/(png|jpeg)')
+        && request.resource.size <= 1 * 1024 * 1024;
+      allow update, delete: if false;
+    }
+
     // Rutas antiguas (inspections/**, extinguishers/**): CERRADAS. Las fotos migradas se muestran con
     // download URL (con token), que no depende de estas reglas; ningún código las lee por ruta.
   }

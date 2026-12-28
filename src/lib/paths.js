@@ -21,6 +21,11 @@ export const reportDoc = (orgId, reportId) => doc(reportsCol(orgId), reportId)
 // La ruta antigua drafts/current (uno por empresa) ya no se lee.
 export const draftDoc = (orgId, uid) => doc(collection(orgDoc(orgId), 'drafts'), uid)
 
+// Plantillas oficiales de formato. templateDoc() sin id crea una referencia nueva.
+export const templatesCol = () => collection(db, 'formatTemplates')
+export const templateDoc = (id) => (id ? doc(templatesCol(), id) : doc(templatesCol()))
+export const templateUsageDoc = (id) => doc(db, 'templateUsage', id)
+
 export const usersCol = () => collection(db, 'users')
 export const userDoc = (uid) => doc(db, 'users', uid)
 
@@ -34,6 +39,9 @@ export const extinguisherPhotoPath = (orgId, extId, type) =>
 export const inspectionPhotoPath = (orgId, reportId, extId) =>
   `organizations/${orgId}/inspections/${reportId}_${extId}.jpg`
 
-// Logo de la organización para el encabezado del PDF (PNG o JPEG, máx. 1 MB)
-export const brandingLogoRef = (orgId, ext) =>
-  ref(storage, `organizations/${orgId}/branding/logo.${ext}`)
+// Logo del encabezado del PDF (PNG o JPEG, máx. 1 MB). `file` lleva marca de tiempo: nunca se
+// sobrescribe, porque cada informe guarda la URL del logo con el que se emitió.
+export const brandingLogoRef = (orgId, file) =>
+  ref(storage, `organizations/${orgId}/branding/${file}`)
+export const templateLogoRef = (templateId, file) =>
+  ref(storage, `formatTemplates/${templateId}/${file}`)

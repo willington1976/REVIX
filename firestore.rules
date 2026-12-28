@@ -74,6 +74,23 @@ service cloud.firestore {
       }
     }
 
+    // ── Plantillas oficiales de formato ──────────────────────────
+    // Las lee cualquier usuario activo; solo el superadmin las escribe.
+    match /formatTemplates/{templateId} {
+      allow read: if isAuth() && isActiveUser();
+      allow create, update: if isSuperAdmin();
+      // No se borra una plantilla que use alguna organización (ver templateUsage).
+      allow delete: if isSuperAdmin()
+        && (!exists(/databases/$(database)/documents/templateUsage/$(templateId))
+            || get(/databases/$(database)/documents/templateUsage/$(templateId)).data.get('orgIds', []).size() == 0);
+    }
+
+    // Qué organizaciones usan cada plantilla: las reglas no pueden consultar, así que se anota
+    // en el mismo batch que cambia organizations/{orgId}.templateId.
+    match /templateUsage/{templateId} {
+      allow read, write: if isSuperAdmin();
+    }
+
     // ── users/{uid} ──────────────────────────────────────────────
     match /users/{uid} {
       allow read: if isAuth() && (
