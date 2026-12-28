@@ -138,6 +138,14 @@ La rama `ajustes-admin` (ubicación de las acciones, eliminar sede vacía y conf
 - [ ] Probar el PDF con una inspección real.
 - [ ] Aplicar "Normalizar datos" en producción (superadmin → Cuenta → Organizaciones).
 
+## Carga diferida y tamaño del paquete
+- **Pantalla nueva:** en `App.jsx` con `lazy(() => import(...))`; solo Hoy e ingreso van en la primera carga. Mientras llega se ve `components/Skeletons.jsx`.
+- **Librería pesada nueva** (PDF, escáner, gráficas…): `await import()` al usarla, o importada solo desde una pantalla perezosa. Nunca desde `App`, `Dashboard`, `Login`, contextos o componentes compartidos.
+- Ningún fragmento del build pasa de 500 KB; Firebase se reparte en `vite.config.js` (`codeSplitting`). Todos los `.js` deben quedar en el precache del service worker.
+
+## Reglas de Storage: nada de leer null
+`firestore.get()` de un documento que no existe devuelve `null`. Comprobar `!= null` antes de leer `.data` (como `userProfile` y `orgIsActive` en `storage.rules`) y leer campos con `.get('campo', valor)`; el caso sin documento debe negar. `request.auth` y `resource` se comprueban igual antes de leer sus campos.
+
 ## Diseño
 Producción usa el diseño "Grafito neutro" (fusionado a `main` en `160062b`, 2026-12-26). [`docs/design/DESIGN.md`](docs/design/DESIGN.md) describe el sistema vigente; cobertura y antes/después en `docs/design/COBERTURA.md` y `docs/design/grafito/comparacion.html`. Además de las convenciones de arriba: solo colores de `tokens.css`, sin `uppercase` ni pesos mayores de 600.
 
