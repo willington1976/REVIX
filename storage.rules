@@ -5,19 +5,22 @@ service firebase.storage {
     // Rol y organización se leen de Firestore con firestore.get() (máx. 2 lecturas por solicitud:
     // el perfil del usuario y el documento de la organización).
     function isAuth() { return request.auth != null; }
+    // firestore.get() de un documento que no existe devuelve null: nunca leer .data sin comprobarlo.
     function userProfile() {
-      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
+      let user = firestore.get(/databases/(default)/documents/users/$(request.auth.uid));
+      return user != null ? user.data : {};   // sin perfil: sin rol, así que no entra en nada
     }
     // Un usuario desactivado (active == false) no puede actuar: ni siquiera el superadmin.
-    function isSuperAdmin() { return isAuth() && userProfile().get('active', true) != false && userProfile().role == 'superadmin'; }
+    function isSuperAdmin() { return isAuth() && userProfile().get('active', true) != false && userProfile().get('role', '') == 'superadmin'; }
     function isMember(orgId) {
-      return isAuth() && userProfile().role in ['admin', 'inspector']
+      return isAuth() && userProfile().get('role', '') in ['admin', 'inspector']
         && userProfile().get('active', true) != false
         && userProfile().get('orgId', null) == orgId;
     }
     function isOrgAdmin(orgId) { return isMember(orgId) && userProfile().role == 'admin'; }
     function orgIsActive(orgId) {
-      return firestore.get(/databases/(default)/documents/organizations/$(orgId)).data.get('active', true) != false;
+      let org = firestore.get(/databases/(default)/documents/organizations/$(orgId));
+      return org != null && org.data.get('active', true) != false;
     }
 
     function isImage() { return request.resource.contentType.matches('image/.*'); }
@@ -47,7 +50,8 @@ service firebase.storage {
 
     // ── Logos de plantillas oficiales: rutas versionadas que no se sobrescriben ni se borran ──
     match /formatTemplates/{templateId}/{file} {
-      allow read: if isAuth() && userProfile().get('active', true) != false;
+      allow read: if isAuth() && userProfile().get('role', '') != ''
+        && userProfile().get('active', true) != false;
       allow create: if isSuperAdmin() && resource == null
         && request.resource.contentType.matches('image/(png|jpeg)')
         && request.resource.size <= 1 * 1024 * 1024;

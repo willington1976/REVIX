@@ -1,6 +1,7 @@
 import { describe, it, beforeAll, beforeEach, afterAll } from 'vitest'
 import { assertSucceeds, assertFails } from '@firebase/rules-unit-testing'
 import { ref, uploadBytes, getBytes, deleteObject } from 'firebase/storage'
+import { doc, setDoc } from 'firebase/firestore'
 import { createEnv, seed, U } from './setup.js'
 
 let env
@@ -110,5 +111,27 @@ describe('logos de plantillas oficiales', () => {
     await assertFails(up(U.sa, path, 1000, 'image/png'))
     await assertFails(deleteObject(ref(store(U.sa), path)))
     await assertSucceeds(getBytes(ref(store(U.inspB), path)))
+  })
+})
+
+describe('documentos que no existen en Firestore (firestore.get devuelve null)', () => {
+  it('cuenta sin perfil: no lee ni escribe nada', async () => {
+    for (const path of ['organizations/orgA/branding/logo.png', 'organizations/orgA/extinguishers/e1_close']) {
+      await assertFails(getBytes(ref(store('stranger'), path)))
+      await assertFails(deleteObject(ref(store('stranger'), path)))
+    }
+    await assertFails(up('stranger', 'organizations/orgA/inspections/9_E1', 100, 'image/jpeg'))
+    await assertFails(up('stranger', 'formatTemplates/t1/logo-9.png', 100, 'image/png'))
+    await assertSucceeds(up(U.sa, 'formatTemplates/t1/logo-9.png', 100, 'image/png'))
+    await assertFails(getBytes(ref(store('stranger'), 'formatTemplates/t1/logo-9.png')))
+    await assertSucceeds(getBytes(ref(store(U.inspA), 'formatTemplates/t1/logo-9.png')))
+  })
+  it('organización sin documento: sus miembros no suben ni borran; el superadmin sí sube', async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), 'users/huerfano'), { role: 'admin', orgId: 'orgGone' }))
+    await assertFails(up('huerfano', 'organizations/orgGone/inspections/1_E1', 100, 'image/jpeg'))
+    await assertFails(up('huerfano', 'organizations/orgGone/branding/logo.png', 100, 'image/png'))
+    await assertSucceeds(up(U.sa, 'organizations/orgGone/inspections/2_E1', 100, 'image/jpeg'))
+    await assertFails(deleteObject(ref(store('huerfano'), 'organizations/orgGone/inspections/2_E1')))
   })
 })
