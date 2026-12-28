@@ -1,7 +1,7 @@
 // Plantillas oficiales de formato (formatTemplates/{id}).
-import { getDoc, getDocs, setDoc, serverTimestamp } from 'firebase/firestore'
+import { arrayRemove, arrayUnion, getDoc, getDocs, setDoc, serverTimestamp } from 'firebase/firestore'
 import { uploadBytes, getDownloadURL } from 'firebase/storage'
-import { templatesCol, templateDoc, templateLogoRef } from './paths'
+import { templatesCol, templateDoc, templateLogoRef, templateUsageDoc } from './paths'
 import { headerData, headerForm, logoExt, logoError } from '../utils/headerForm'
 
 export async function listTemplates() {
@@ -42,4 +42,10 @@ export async function formatSource(org) {
   const snap = await getDoc(templateDoc(org.templateId))
   if (!snap.exists()) throw new Error('No se encontró la plantilla oficial de la organización')
   return snap.data()
+}
+
+// Anota en el batch que orgId deja la plantilla `before` y usa `after` (las reglas lo exigen).
+export function trackTemplateUse(batch, orgId, before, after) {
+  if (before) batch.set(templateUsageDoc(before), { orgIds: arrayRemove(orgId) }, { merge: true })
+  if (after) batch.set(templateUsageDoc(after), { orgIds: arrayUnion(orgId) }, { merge: true })
 }

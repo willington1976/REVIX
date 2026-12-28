@@ -1,5 +1,7 @@
-import { useState } from 'react'
-import { updateDoc, serverTimestamp } from 'firebase/firestore'
+import { useEffect, useState } from 'react'
+import { updateDoc, writeBatch, serverTimestamp } from 'firebase/firestore'
+import { db } from '../firebase'
+import { formatSource, trackTemplateUse } from '../lib/templates'
 import { uploadBytes, getDownloadURL } from 'firebase/storage'
 import { orgDoc, brandingLogoRef } from '../lib/paths'
 import { toast } from '../lib/toast'
@@ -11,12 +13,14 @@ import { errorText } from '../lib/errorText'
 const SECTORS = ['Empresa','Aeropuerto','Colegio','Hospital','Conjunto residencial','Otro']
 
 // Datos de la organización y su identidad para el PDF.
-// El sector y el estado activo solo los cambia el superadmin (canEditStatus).
-export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
+// Sector, estado activo, plantilla oficial y código OACI solo los cambia el superadmin (canEditStatus).
+// Con plantilla, el encabezado se muestra en solo lectura y el admin tampoco cambia el nombre.
+export default function OrgEditor({ org, canEditStatus = false, templates = [], onSaved }) {
   const [form, setForm] = useState({
     name: org.name || '', nit: org.nit || '', city: org.city || '',
     sector: org.sector || 'Empresa', active: org.active !== false,
     ...headerForm(org),
+    templateId: org.templateId || '', icaoCode: org.icaoCode || '', stationLeader: org.stationLeader || '',
   })
   const [logoUrl, setLogoUrl] = useState(org.logoUrl || '')
   const [saving, setSaving] = useState(false)
@@ -25,13 +29,26 @@ export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
   const [confirmOff, setConfirmOff] = useState(false)
   const [newLogo, setNewLogo] = useState(null) // archivo pendiente de confirmar
   const set = (k, v) => { setForm(p => ({ ...p, [k]: v })); setErrors({}) }
-  const sigErrors = headerErrors(form)
+  const linked = !!form.templateId
+  const lockName = !canEditStatus && linked
+  const sigErrors = linked ? {} : headerErrors(form)
+
+  // El admin no recibe la lista: lee la plantilla de su organización.
+  const [ownTemplate, setOwnTemplate] = useState(null)
+  useEffect(() => {
+    if (canEditStatus || !org.templateId) return
+    formatSource(org).then(setOwnTemplate)
+      .catch(err => setErrors({ logo: 'No se pudo cargar el formato oficial: ' + errorText(err) }))
+  }, [org.templateId])  // eslint-disable-line react-hooks/exhaustive-deps
+  const template = canEditStatus ? templates.find(t => t.id === form.templateId) : ownTemplate
 
   const handleSave = async (confirmed) => {
     const found = {}
     if (!form.name.trim()) found.name = 'El nombre es obligatorio'
     if (!form.nit.trim()) found.nit = 'El NIT es obligatorio'
-    if (Object.keys(sigErrors).length) found.save = 'Revisa los cargos que firman'
+    if (canEditStatus && form.icaoCode && form.icaoCode.length !== 4) found.icaoCode = 'Son 4 letras, por ejemplo SKYP'
+    if (found.icaoCode) found.save = 'Revisa el código OACI'
+    else if (Object.keys(sigErrors).length) found.save = 'Revisa los cargos que firman'
     else if (found.name || found.nit) found.save = 'Nombre y NIT son obligatorios'
     setErrors(found)
     if (found.save) return
@@ -39,12 +56,19 @@ export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
     setSaving(true)
     try {
       const data = {
-        name: form.name.trim(), nit: form.nit.trim(), city: form.city.trim(),
-        ...headerData(form),
+        nit: form.nit.trim(), city: form.city.trim(), stationLeader: form.stationLeader.trim(),
+        ...(lockName ? {} : { name: form.name.trim() }),
+        ...(linked ? {} : headerData(form)),
+        ...(canEditStatus ? { sector: form.sector, active: form.active, templateId: form.templateId, icaoCode: form.icaoCode } : {}),
         updatedAt: serverTimestamp(),
-        ...(canEditStatus ? { sector: form.sector, active: form.active } : {}),
       }
-      await updateDoc(orgDoc(org.id), data)
+      const before = org.templateId || ''
+      if (canEditStatus && form.templateId !== before) {
+        const batch = writeBatch(db)
+        batch.update(orgDoc(org.id), data)
+        trackTemplateUse(batch, org.id, before, form.templateId)
+        await batch.commit()
+      } else await updateDoc(orgDoc(org.id), data)
       onSaved?.({ ...org, ...data, logoUrl })
       toast('Organización actualizada')
     } catch (err) { setErrors({ save: 'Error al guardar: ' + errorText(err) }) } finally { setSaving(false) }
@@ -72,7 +96,7 @@ export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
 
   return (
     <div className="flex flex-col gap-3.5">
-      <Field label="Nombre *" error={errors.name}><input value={form.name} onChange={e=>set('name',e.target.value)} className={inputCls}/></Field>
+      <Field label="Nombre *" error={errors.name}><input value={form.name} onChange={e=>set('name',e.target.value)} readOnly={lockName} className={`${inputCls} ${lockName ? 'bg-page text-ink-2' : ''}`}/></Field>
       <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5">
         <Field label="NIT *" error={errors.nit}><input value={form.nit} onChange={e=>set('nit',e.target.value)} className={`${inputCls} num`}/></Field>
         <Field label="Ciudad"><input value={form.city} onChange={e=>set('city',e.target.value)} className={inputCls}/></Field>
@@ -92,8 +116,35 @@ export default function OrgEditor({ org, canEditStatus = false, onSaved }) {
         </div>
       )}
 
-      <HeaderFields title="Encabezado del informe PDF (opcional)" form={form} set={set} setForm={setForm}
-        logoUrl={logoUrl} uploading={uploading} onLogo={handleLogo} error={errors.logo}/>
+      <Field label="Líder de Estación">
+        <input value={form.stationLeader} onChange={e=>set('stationLeader',e.target.value)} maxLength={80} className={inputCls}/>
+        <p className="text-[14px] text-ink-2 mt-1">Sale en la línea de firma de los informes. Vacío, queda en blanco.</p>
+      </Field>
+      {canEditStatus && (
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5">
+          <Field label="Plantilla oficial">
+            <select value={form.templateId} onChange={e=>set('templateId',e.target.value)} className={inputCls}>
+              <option value="">Sin plantilla (encabezado propio)</option>
+              {templates.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Código OACI" error={errors.icaoCode}>
+            <input value={form.icaoCode} onChange={e=>set('icaoCode',e.target.value.toUpperCase().replace(/[^A-Z]/g,''))} maxLength={4} placeholder="SKYP" className={inputCls}/>
+          </Field>
+        </div>
+      )}
+
+      {!linked ? (
+        <HeaderFields title="Encabezado del informe PDF (opcional)" form={form} set={set} setForm={setForm}
+          logoUrl={logoUrl} uploading={uploading} onLogo={handleLogo} error={errors.logo}/>
+      ) : (
+        <>
+          <p className="text-[14px] font-medium">Formato oficial administrado por REVIX{canEditStatus ? '. Se edita en Plantillas oficiales.' : ''}</p>
+          {template
+            ? <HeaderFields title="Encabezado del informe PDF" form={headerForm(template)} logoUrl={template.logoUrl} readOnly/>
+            : <ErrorNote>{errors.logo}</ErrorNote>}
+        </>
+      )}
 
       <ErrorNote>{errors.save}</ErrorNote>
       <ActionButton variant="primary" size="lg" onClick={handleSave} disabled={saving}>

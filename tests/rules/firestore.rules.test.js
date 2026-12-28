@@ -339,3 +339,45 @@ describe('plantillas oficiales', () => {
     await assertFails(deleteDoc(doc(db, 'formatTemplates/t1')))
   })
 })
+
+describe('organización con plantilla oficial', () => {
+  beforeEach(() => env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore()
+    await setDoc(doc(db, 'formatTemplates/t1'), { name: 'T1' })
+    await setDoc(doc(db, 'formatTemplates/t2'), { name: 'T2' })
+    await setDoc(doc(db, 'templateUsage/t1'), { orgIds: ['orgA'] })
+    await updateDoc(doc(db, 'organizations/orgA'), { templateId: 't1', icaoCode: 'SKYP' })
+  }))
+  const orgA = (uid) => doc(as(uid), 'organizations/orgA')
+  const header = { logoUrl: 'https://x/y.png', formCode: 'C', formVersion: '1', formApprovalDate: '1/1/2026', signatureLabels: { inspector: 'X' }, templateId: '', icaoCode: 'SKBO', name: 'Otro' }
+
+  it('el admin NO cambia el encabezado, la plantilla, el código OACI ni el nombre', async () => {
+    for (const [k, v] of Object.entries(header)) await assertFails(updateDoc(orgA(U.adminA), { [k]: v }))
+  })
+  it('el admin sí cambia stationLeader, NIT y ciudad', async () => {
+    await assertSucceeds(updateDoc(orgA(U.adminA), { stationLeader: 'Ana', nit: '5', city: 'Yopal' }))
+  })
+  it('el superadmin cambia todo eso', async () => {
+    await assertSucceeds(updateDoc(orgA(U.sa), { formCode: 'C', name: 'Oficial', icaoCode: 'SKBO', stationLeader: 'B' }))
+    await assertFails(updateDoc(orgA(U.sa), { icaoCode: 'sk1' }))
+  })
+  it('sin plantilla el admin edita como hoy, pero no asigna plantilla ni OACI', async () => {
+    const orgB = doc(as(U.adminB), 'organizations/orgB')
+    await assertSucceeds(updateDoc(orgB, { name: 'N', logoUrl: 'https://x', formCode: 'C', signatureLabels: {}, stationLeader: 'L' }))
+    await assertFails(updateDoc(orgB, { templateId: 't1' }))
+    await assertFails(updateDoc(orgB, { icaoCode: 'SKYP' }))
+  })
+  it('asignar o quitar la plantilla exige anotar el uso, y una plantilla en uso no se borra', async () => {
+    const db = as(U.sa)
+    await assertFails(updateDoc(orgA(U.sa), { templateId: 't2' }))
+    await assertFails(updateDoc(orgA(U.sa), { templateId: '' }))
+    await assertFails(deleteDoc(doc(db, 'formatTemplates/t1')))
+    const batch = writeBatch(db)
+    batch.update(doc(db, 'organizations/orgA'), { templateId: 't2' })
+    batch.set(doc(db, 'templateUsage/t1'), { orgIds: [] })
+    batch.set(doc(db, 'templateUsage/t2'), { orgIds: ['orgA'] })
+    await assertSucceeds(batch.commit())
+    await assertSucceeds(deleteDoc(doc(db, 'formatTemplates/t1')))
+    await assertFails(deleteDoc(doc(db, 'formatTemplates/t2')))
+  })
+})

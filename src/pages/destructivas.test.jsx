@@ -24,6 +24,7 @@ vi.mock('firebase/firestore', () => ({
   doc: vi.fn(() => ({ id: 'r1' })), query: vi.fn((c) => c), where: vi.fn(), orderBy: vi.fn(), limit: vi.fn(), getCountFromServer: vi.fn(),
 }))
 vi.mock('firebase/storage', () => ({ uploadBytes: vi.fn(), getDownloadURL: vi.fn(async () => 'u'), deleteObject: vi.fn() }))
+vi.mock('../firebase', () => ({ db: {} }))
 vi.mock('firebase/auth', () => ({ updatePassword: vi.fn(), reauthenticateWithCredential: vi.fn(), EmailAuthProvider: {} }))
 vi.mock('../lib/paths', () => ({
   usersCol: () => 'users', orgsCol: () => 'orgs', sitesCol: () => 'sites', extinguishersCol: () => 'extinguishers', reportsCol: () => 'reports',
@@ -163,7 +164,7 @@ describe('Organización', () => {
   const org = { id: 'EYP', name: 'Aeropuerto', nit: '900', logoUrl: 'https://x/logo.png' }
   it('desactivar', async () => {
     const el = await mount(<OrgEditor org={org} canEditStatus />)
-    await type([...el.querySelectorAll('select')].at(-1), '0')
+    await type([...el.querySelectorAll('select')].find(s => s.textContent.includes('Inactiva')), '0')
     await confirms(el, { title: '¿Desactivar Aeropuerto?', label: 'Desactivar', spy: updateDoc,
       open: () => click(button(el, 'Guardar organización')) })
   })

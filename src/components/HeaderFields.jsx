@@ -14,7 +14,7 @@ const SIG_FIELDS = [
 const Sub = ({ children }) => <h3 className="font-title text-[16px] leading-tight pt-2">{children}</h3>
 
 export default function HeaderFields({ title, form, set, setForm, logoUrl, uploading, onLogo, error, readOnly }) {
-  const sigErrors = headerErrors(form)
+  const sigErrors = readOnly ? {} : headerErrors(form)
   const reset = () => setForm(p => ({ ...p, sigInspector: '', sigResponsable: '', sigSupervisor: '', sigColumn: '' }))
   const lock = readOnly ? 'bg-page text-ink-2' : ''
   return (
