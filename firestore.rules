@@ -44,12 +44,12 @@ service cloud.firestore {
       return isSuperAdmin() && validIcao()
         && (before == after || (canLink(after, orgId) && (before == '' || !usedBy(before, orgId))));
     }
-    // Lo que el admin puede editar. Con plantilla oficial, ni el encabezado ni el nombre.
+    // Lo que el admin puede editar. Con plantilla oficial, ni el encabezado, ni el nombre, ni el NIT.
     function adminOrgKeys() {
       return resource.data.get('templateId', '') == ''
         ? ['name', 'nit', 'city', 'logoUrl', 'formCode', 'formVersion', 'formApprovalDate',
            'signatureLabels', 'stationLeader', 'updatedAt']
-        : ['nit', 'city', 'stationLeader', 'updatedAt'];
+        : ['city', 'stationLeader', 'updatedAt'];
     }
 
     // ── organizations/{orgId} ────────────────────────────────────

@@ -8,6 +8,13 @@ describe('firmantes', () => {
     expect(titleName('óscar ibáñez')).toBe('Óscar Ibáñez')
     expect(titleName(undefined)).toBe('')
   })
+  it('partículas en minúscula salvo al inicio', () => {
+    expect(titleName('ANA DE LA CRUZ')).toBe('Ana de la Cruz')
+    expect(titleName('pérez Y gómez')).toBe('Pérez y Gómez')
+    expect(titleName('juan del río de los santos e hijas de las casas')).toBe('Juan del Río de los Santos e Hijas de las Casas')
+    expect(titleName('de la hoz')).toBe('De la Hoz')
+    expect(titleName('delia e. lara')).toBe('Delia E. Lara')
+  })
   it('lista, "Otro" escrito o vacío', () => {
     expect(signerName({ choice: 'Ana Ruiz', custom: 'x' })).toBe('Ana Ruiz')
     expect(signerName({ choice: 'Otro', custom: ' Juan ' })).toBe('Juan')

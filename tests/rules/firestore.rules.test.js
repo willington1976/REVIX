@@ -354,8 +354,12 @@ describe('organización con plantilla oficial', () => {
   it('el admin NO cambia el encabezado, la plantilla, el código OACI ni el nombre', async () => {
     for (const [k, v] of Object.entries(header)) await assertFails(updateDoc(orgA(U.adminA), { [k]: v }))
   })
-  it('el admin sí cambia stationLeader, NIT y ciudad', async () => {
-    await assertSucceeds(updateDoc(orgA(U.adminA), { stationLeader: 'Ana', nit: '5', city: 'Yopal' }))
+  it('con plantilla el admin no cambia el NIT; el superadmin sí', async () => {
+    await assertFails(updateDoc(orgA(U.adminA), { nit: '5' }))
+    await assertSucceeds(updateDoc(orgA(U.sa), { nit: '5' }))
+  })
+  it('el admin sí cambia stationLeader y ciudad', async () => {
+    await assertSucceeds(updateDoc(orgA(U.adminA), { stationLeader: 'Ana', city: 'Yopal' }))
   })
   it('el superadmin cambia todo eso', async () => {
     await assertSucceeds(updateDoc(orgA(U.sa), { formCode: 'C', name: 'Oficial', icaoCode: 'SKBO', stationLeader: 'B' }))

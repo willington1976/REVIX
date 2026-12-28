@@ -14,7 +14,7 @@ const SECTORS = ['Empresa','Aeropuerto','Colegio','Hospital','Conjunto residenci
 
 // Datos de la organización y su identidad para el PDF.
 // Sector, estado activo, plantilla oficial y código OACI solo los cambia el superadmin (canEditStatus).
-// Con plantilla, el encabezado se muestra en solo lectura y el admin tampoco cambia el nombre.
+// Con plantilla, el encabezado se muestra en solo lectura y el admin tampoco cambia el nombre ni el NIT.
 export default function OrgEditor({ org, canEditStatus = false, templates = [], onSaved }) {
   const [form, setForm] = useState({
     name: org.name || '', nit: org.nit || '', city: org.city || '',
@@ -30,7 +30,8 @@ export default function OrgEditor({ org, canEditStatus = false, templates = [], 
   const [newLogo, setNewLogo] = useState(null) // archivo pendiente de confirmar
   const set = (k, v) => { setForm(p => ({ ...p, [k]: v })); setErrors({}) }
   const linked = !!form.templateId
-  const lockName = !canEditStatus && linked
+  const locked = !canEditStatus && linked  // admin con plantilla: nombre y NIT fijos
+  const lockCls = locked ? 'bg-page text-ink-2' : ''
   const sigErrors = linked ? {} : headerErrors(form)
 
   // El admin no recibe la lista: lee la plantilla de su organización.
@@ -44,8 +45,8 @@ export default function OrgEditor({ org, canEditStatus = false, templates = [], 
 
   const handleSave = async (confirmed) => {
     const found = {}
-    if (!form.name.trim()) found.name = 'El nombre es obligatorio'
-    if (!form.nit.trim()) found.nit = 'El NIT es obligatorio'
+    if (!locked && !form.name.trim()) found.name = 'El nombre es obligatorio'
+    if (!locked && !form.nit.trim()) found.nit = 'El NIT es obligatorio'
     if (canEditStatus && form.icaoCode && form.icaoCode.length !== 4) found.icaoCode = 'Son 4 letras, por ejemplo SKYP'
     if (found.icaoCode) found.save = 'Revisa el código OACI'
     else if (Object.keys(sigErrors).length) found.save = 'Revisa los cargos que firman'
@@ -56,8 +57,8 @@ export default function OrgEditor({ org, canEditStatus = false, templates = [], 
     setSaving(true)
     try {
       const data = {
-        nit: form.nit.trim(), city: form.city.trim(), stationLeader: form.stationLeader.trim(),
-        ...(lockName ? {} : { name: form.name.trim() }),
+        city: form.city.trim(), stationLeader: form.stationLeader.trim(),
+        ...(locked ? {} : { name: form.name.trim(), nit: form.nit.trim() }),
         ...(linked ? {} : headerData(form)),
         ...(canEditStatus ? { sector: form.sector, active: form.active, templateId: form.templateId, icaoCode: form.icaoCode } : {}),
         updatedAt: serverTimestamp(),
@@ -96,9 +97,12 @@ export default function OrgEditor({ org, canEditStatus = false, templates = [], 
 
   return (
     <div className="flex flex-col gap-3.5">
-      <Field label="Nombre *" error={errors.name}><input value={form.name} onChange={e=>set('name',e.target.value)} readOnly={lockName} className={`${inputCls} ${lockName ? 'bg-page text-ink-2' : ''}`}/></Field>
+      <div className={locked ? 'grid grid-cols-1 min-[420px]:grid-cols-[1fr_8rem] gap-3.5' : ''}>
+        <Field label="Nombre *" error={errors.name}><input value={form.name} onChange={e=>set('name',e.target.value)} readOnly={locked} className={`${inputCls} ${lockCls}`}/></Field>
+        {locked && <Field label="Código OACI"><input value={form.icaoCode || '—'} readOnly className={`${inputCls} ${lockCls}`}/></Field>}
+      </div>
       <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3.5">
-        <Field label="NIT *" error={errors.nit}><input value={form.nit} onChange={e=>set('nit',e.target.value)} className={`${inputCls} num`}/></Field>
+        <Field label="NIT *" error={errors.nit}><input value={form.nit} onChange={e=>set('nit',e.target.value)} readOnly={locked} className={`${inputCls} num ${lockCls}`}/></Field>
         <Field label="Ciudad"><input value={form.city} onChange={e=>set('city',e.target.value)} className={inputCls}/></Field>
       </div>
       {canEditStatus && (

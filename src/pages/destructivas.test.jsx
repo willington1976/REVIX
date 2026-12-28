@@ -169,6 +169,15 @@ describe('Organización', () => {
     await confirms(el, { title: '¿Desactivar Aeropuerto?', label: 'Desactivar', spy: updateDoc,
       open: () => click(button(el, 'Guardar organización')) })
   })
+  it('admin con plantilla: nombre, NIT y OACI en solo lectura y no se envían', async () => {
+    const el = await mount(<OrgEditor org={{ ...org, templateId: 't', icaoCode: 'SKYP' }} />)
+    const locked = [...el.querySelectorAll('input[readonly]')].map(i => i.value)
+    expect(locked).toEqual(expect.arrayContaining(['Aeropuerto', '900', 'SKYP']))
+    await click(button(el, 'Guardar organización'))
+    const sent = updateDoc.mock.calls[0][1]
+    expect(sent).not.toHaveProperty('nit')
+    expect(sent).not.toHaveProperty('name')
+  })
   it('reemplazar el logo', async () => {
     const el = await mount(<OrgEditor org={org} />)
     await confirms(el, { title: '¿Reemplazar el logo de Aeropuerto?', label: 'Reemplazar', spy: uploadBytes,

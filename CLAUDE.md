@@ -20,7 +20,7 @@ Pasos de consola del usuario, en orden y con casillas: [`docs/SEGURIDAD.md`](doc
 |---|---|---|---|
 | Ver empresas | todas | la suya | la suya |
 | Crear empresas, cambiar sector o activarlas | sí | no | no |
-| Editar datos de la empresa | sí | sí (con plantilla oficial: ni nombre ni encabezado) | no |
+| Editar datos de la empresa | sí | sí (con plantilla oficial: ni nombre, ni NIT, ni encabezado) | no |
 | Editar logo, clave, versión, fecha y cargos | sí | solo sin plantilla oficial | no |
 | Plantillas oficiales, asignarlas y código OACI | sí | no (lee la suya) | no (lee la suya) |
 | Editar el Líder de Estación | sí | sí | no |
