@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { doc, getDoc, setDoc, deleteDoc, getDocs, serverTimestamp } from 'firebase/firestore'
-import { extinguishersCol, extinguisherDoc, reportsCol, draftDoc, inspectionPhotoPath } from '../lib/paths'
+import { orgDoc, extinguishersCol, extinguisherDoc, reportsCol, draftDoc, inspectionPhotoPath } from '../lib/paths'
 import { commit } from '../lib/offlineWrite'
 import { compressImage, enqueuePhoto } from '../lib/photoQueue'
 import { syncPhotos } from '../lib/photoSync'
@@ -16,7 +16,10 @@ import { loadOrgBranding } from '../utils/branding'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
 import SignerField from '../components/SignerField'
-import { NO_SIGNER } from '../utils/signers'
+import { NO_SIGNER, signerName } from '../utils/signers'
+import { printedData } from '../utils/printed'
+import { formatSource } from '../lib/templates'
+import { withTimeout } from '../lib/withTimeout'
 import { loadSigners } from '../lib/signerList'
 import { resolveSignatureLabels } from '../utils/signatureLabels'
 import { ActionButton, ConfirmSheet, DateField, ErrorNote, FieldError, GaugeIllustration, Icon, Logo, Num, PlatePicture, ProgressBoxes, Sheet, StatusPlate, labelCls, textareaCls } from '../components/ui'
@@ -101,6 +104,29 @@ export default function InspectSession() {
     loadSigners(orgId).then(list => { if (alive) setPeople(list) })
     return () => { alive = false }
   }, [orgId])
+
+  // El formato oficial y su logo se dejan listos al empezar: al emitir puede no haber conexión.
+  const formatRef = useRef(null)   // { templateId, source }
+  useEffect(() => {
+    if (!org?.templateId) return
+    formatSource(org).then(source => { formatRef.current = { templateId: org.templateId, source }; return loadOrgBranding(source) })
+      .catch(console.error)
+  }, [org?.templateId])  // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Lo que se va a imprimir, con la organización y la plantilla más recientes que se puedan leer.
+  const currentFormat = async () => {
+    let current = org
+    try {
+      const snap = await withTimeout(getDoc(orgDoc(orgId)), 5000)
+      if (snap.exists()) current = snap.data()
+    } catch { /* sin conexión: la organización ya cargada */ }
+    if (!current?.templateId) return { current, source: current }
+    try { return { current, source: await withTimeout(formatSource(current), 5000) } }
+    catch (err) {
+      if (formatRef.current?.templateId !== current.templateId) throw err
+      return { current, source: formatRef.current.source }
+    }
+  }
 
   // Autoguardado en cada cambio (solo cuando ya se decidió retomar/descartar)
   useEffect(() => {
@@ -310,8 +336,13 @@ export default function InspectSession() {
       })
       const endTime = new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'})
       const omitidos = pending.map(e=>({serial:e.serial,zone:e.zone,exactLocation:e.exactLocation}))
+      const { current, source } = await currentFormat()
+      const printed = printedData({
+        source, org:current, orgName:current?.name||orgName, siteName:sel.site?.name,
+        inspector:profile.name, second:signerName(second), officer:signerName(officer),
+      })
       const data = {
-        orgId, orgName:orgName||orgId, orgNit:org?.nit||'',
+        orgId, orgName:orgName||orgId, orgNit:org?.nit||'', printed,
         siteId:sel.siteId||'', siteName:sel.site?.name||'',
         date:sessionDate, startTime, endTime, inspectorName:profile.name, inspectorUid:user.uid,
         items, omitidos, totalRegistered:allExt.length, totalInspected:items.length,
@@ -336,7 +367,7 @@ export default function InspectSession() {
         setGenPdf(true)
         // jsPDF y las fuentes del PDF se descargan solo ahora
         const { generateInspectionPDF } = await import('../utils/generatePDF')
-        const pdfDoc = generateInspectionPDF(data,items,omitidos,await loadOrgBranding(org))
+        const pdfDoc = generateInspectionPDF(data,items,omitidos,await loadOrgBranding(printed))
         const { file: fileName, title } = reportTitle(data)
         const file = new File([pdfDoc.output('blob')], fileName, { type:'application/pdf' })
         if (navigator.canShare && navigator.canShare({ files:[file] })) {

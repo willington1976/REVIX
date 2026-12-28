@@ -3,6 +3,7 @@ import { arrayRemove, arrayUnion, getDoc, getDocs, setDoc, serverTimestamp } fro
 import { uploadBytes, getDownloadURL } from 'firebase/storage'
 import { templatesCol, templateDoc, templateLogoRef, templateUsageDoc } from './paths'
 import { headerData, headerForm, logoExt, logoError } from '../utils/headerForm'
+import { loadOrgBranding } from '../utils/branding'
 
 export async function listTemplates() {
   const snap = await getDocs(templatesCol())
@@ -49,3 +50,6 @@ export function trackTemplateUse(batch, orgId, before, after) {
   if (before) batch.set(templateUsageDoc(before), { orgIds: arrayRemove(orgId) }, { merge: true })
   if (after) batch.set(templateUsageDoc(after), { orgIds: arrayUnion(orgId) }, { merge: true })
 }
+
+// Encabezado del PDF de un informe: su copia guardada; los anteriores usan los datos actuales.
+export const reportBranding = async (report, org) => loadOrgBranding(report.printed ?? await formatSource(org))

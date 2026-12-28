@@ -12,12 +12,12 @@ const ext = { id: 'e1', serial: 'S-e1', placa: 'Y-1', zone: 'Torre', type: 'CO2'
 const users = [{ id: 'b', name: 'Beto', role: 'inspector', orgId: 'EYP', active: true }]
 const orgs = [{ id: 'EYP', name: 'Aeropuerto' }, { id: 'OTRA', name: 'Colegio' }]
 const sites = [{ id: 'n', name: 'Norte', active: true, zones: ['Hangar'] }, { id: 's', name: 'Sur', active: true, zones: [] }]
-let auth, local, draft
+let auth, local, draft, docs
 
 const snap = (list) => ({ docs: list.map(d => ({ id: d.id, data: () => d })), size: list.length, empty: !list.length })
 vi.mock('firebase/firestore', () => ({
   getDocs: vi.fn(async (col) => snap({ users, orgs, sites, extinguishers: [ext, { ...ext, id: 'e2', serial: 'S-e2' }] }[col] || [])),
-  getDoc: vi.fn(async (ref) => ref === 'draft'
+  getDoc: vi.fn(async (ref) => docs[ref] ? { exists: () => true, data: () => docs[ref] } : ref === 'draft'
     ? { exists: () => !!draft, data: () => ({ inspected: draft }) }
     : { id: 'e1', exists: () => true, data: () => ext }),
   updateDoc: vi.fn(), deleteDoc: vi.fn(), setDoc: vi.fn(), addDoc: vi.fn(), serverTimestamp: vi.fn(),
@@ -29,7 +29,7 @@ vi.mock('firebase/auth', () => ({ updatePassword: vi.fn(), reauthenticateWithCre
 vi.mock('../lib/paths', () => ({
   usersCol: () => 'users', orgsCol: () => 'orgs', sitesCol: () => 'sites', extinguishersCol: () => 'extinguishers', reportsCol: () => 'reports',
   userDoc: (id) => id, orgDoc: (id) => id, siteDoc: (o, id) => id, extinguisherDoc: () => 'ext', draftDoc: () => 'draft',
-  brandingLogoRef: () => 'logo', templateDoc: () => ({ id: 't' }), extinguisherPhotoPath: () => 'p', inspectionPhotoPath: () => 'p',
+  brandingLogoRef: () => 'logo', templateDoc: (id) => id || { id: 't' }, extinguisherPhotoPath: () => 'p', inspectionPhotoPath: () => 'p',
 }))
 vi.mock('../lib/signerList', () => ({ loadSigners: async () => [{ uid: 'u', name: 'Ana' }, { uid: 'b', name: 'Beto Díaz' }] }))
 vi.mock('../lib/offlineWrite', () => ({ commit: vi.fn(async () => 'synced') }))
@@ -62,7 +62,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   URL.createObjectURL = () => 'blob:x'
   auth = { user: { uid: 'u' }, profile: { name: 'Ana', role: 'superadmin' }, orgId: 'EYP', orgName: 'Aeropuerto', sites: [], readOnly: false, logout: vi.fn() }
-  local = null; draft = null
+  local = null; draft = null; docs = {}
 })
 afterEach(cleanup)
 
@@ -279,5 +279,15 @@ describe('Firmantes', () => {
     const el = await open(); await summary(el)
     expect(sel(el, 'Segundo inspector').value).toBe('Beto Díaz')
     expect(el.querySelector('input[aria-label="Nombre: Oficial de Servicio"]').value).toBe('Carla')
+  })
+  it('el informe guarda una copia de lo que se imprime', async () => {
+    docs = { EYP: { name: 'El Alcaraván', templateId: 'tpl', icaoCode: 'SKYP', stationLeader: 'luis peña' }, tpl: { formCode: 'MSER', logoUrl: '' } }
+    auth.org = docs.EYP
+    local = { inspected: [item('e1')], second: { choice: 'Beto Díaz', custom: '' }, officer: { choice: 'Otro', custom: 'carla núñez' } }
+    const el = await open(); await summary(el)
+    await click(button(el, 'Finalizar y generar PDF')); await click(button(dialog(el), 'Emitir informe'))
+    await vi.waitFor(() => expect(setDoc).toHaveBeenCalled())
+    expect(setDoc.mock.calls[0][1].printed).toMatchObject({ formCode: 'MSER', orgName: 'El Alcaraván', icaoCode: 'SKYP',
+      signers: { inspector: 'Ana', second: 'Beto Díaz', officer: 'Carla Núñez', leader: 'Luis Peña' } })
   })
 })
