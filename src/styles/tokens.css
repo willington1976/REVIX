@@ -79,6 +79,7 @@
   --default-transition-timing-function: cubic-bezier(0, 0, .2, 1);
 
   --animate-stamp-in: stamp-in .4s cubic-bezier(.3,.7,.3,1) both;
+  --animate-load-dot: load-dot 1.2s ease-in-out infinite both;
 }
 
 /* Dos distribuciones. Menos de 1024px: columna de hasta 640px centrada. Desde 1024px (`lg:`),
@@ -217,6 +218,11 @@
 @keyframes stamp-in {
   from { opacity: 0; transform: rotate(-3deg) scale(1.25); }
   to   { opacity: 1; transform: rotate(-3deg) scale(1); }
+}
+
+@keyframes load-dot {
+  0%, 100% { opacity: .25; transform: scale(.6); }
+  50%      { opacity: 1; transform: scale(1); }
 }
 
 @media (prefers-reduced-motion: reduce) {

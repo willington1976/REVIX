@@ -56,6 +56,8 @@ Utilidades: `card`, `list-card` (lista en tarjeta, filas con divisor), `alert-da
 - Avisos: `alert-*` (borde completo de 1 px, fondo tenue, radio 10 px).
 - Marca: "REVIX" en Archivo 600, X roja. Íconos: `python docs/design/grafito/make_icons.py`.
 
+- Indicador de carga (`pages/Splash.jsx`): tres puntos de 10px separados 10px, en `red-num`, `yellow-num` y `green-num`, con `role="status"` y etiqueta "Cargando". `animate-load-dot`: 1,2 s en bucle, ease-in-out, escala 0,6→1 y opacidad 0,25→1, desfase de 0,16 s. Con `prefers-reduced-motion` quedan quietos al 70 % de opacidad. Es la única animación en bucle.
+
 ## Dos distribuciones (celular y escritorio)
 El corte es **1024px** (`lg:` de Tailwind). **Toda pantalla nueva debe definir su versión de escritorio.**
 - **Menos de 1024px:** una columna de `--app-width` (640px, en `tokens.css`) centrada, con `BottomNav`.
