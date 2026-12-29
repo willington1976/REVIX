@@ -14,6 +14,7 @@ import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
 import { ActionButton, DateField, ErrorNote, Field, FieldError, PlatePicture, Section, inputCls, typed } from '../components/ui'
 import { errorText } from '../lib/errorText'
+import { parseCapacity } from '../utils/capacityRules'
 import { code, freeText, matchKey, properName } from '../utils/normalize'
 
 const EMPTY = {
@@ -50,12 +51,15 @@ export default function ExtinguisherForm() {
     const finalZone = properName(form.zone)
     const serial = code(form.serial)
     const data = { ...form, serial, placa: code(form.placa), exactLocation: freeText(form.exactLocation) }
+    const capacity = parseCapacity(form.capacity, form.capacityUnit)
     const found = {}
     if (!serial) found.serial = 'Campo obligatorio'
     if (!finalZone) found.zone = 'Campo obligatorio'
     if (!data.exactLocation) found.exactLocation = 'Campo obligatorio'
     if (!finalType) found.type = 'Campo obligatorio'
     if (!form.capacity) found.capacity = 'Campo obligatorio'
+    else if (capacity.error) found.capacity = capacity.error
+    else data.capacity = capacity.value
     if (!hydroIntervalYears) found.hydro = hydro.choice === 'otro' ? 'Escribe los años (1 a 30)' : 'Elige el intervalo'
     if (sel.sites.length>0 && !sel.siteId) found.site = 'Selecciona la sede'
     if (Object.keys(found).length) found.save = 'Completa los campos obligatorios'

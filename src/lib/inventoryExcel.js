@@ -2,6 +2,7 @@
 // La validación de los datos es del servidor (functions/importInventory.js); esto solo los pasa a texto.
 import { AGENTS, HOMOLOGATION, HYDRO, MAX_HYDRO_YEARS, UNITS, findAgent } from '../utils/catalog'
 import { matchKey } from '../utils/normalize'
+import { parseCapacity } from '../utils/capacityRules'
 
 export const TEMPLATE_VERSION = 'REVIX-INV-3'
 export const MAX_BYTES = 2 * 1024 * 1024
@@ -17,7 +18,7 @@ export const COLUMNS = [
   { key: 'serial', header: 'Serial', required: true, width: 18, help: 'No puede repetirse ni existir ya en el inventario.' },
   { key: 'placa', header: 'Placa', width: 18, help: 'Placa de inventario. Si la escribes, tampoco puede repetirse.' },
   { key: 'type', header: 'Tipo', required: true, width: 28, help: 'Elige de la lista.' },
-  { key: 'capacity', header: 'Capacidad', required: true, width: 12, help: 'Solo el número. Ejemplo: 10 o 4,5 (en gramos, sin punto de miles: 2500). La lista sugiere las habituales del tipo; puedes escribir otra.' },
+  { key: 'capacity', header: 'Capacidad', required: true, width: 12, help: 'Solo el número. Ejemplo: 10 o 4,5 (en gramos, entero: 2500). La lista sugiere las habituales del tipo; puedes escribir otra.' },
   { key: 'capacityUnit', header: 'Unidad', width: 10, help: 'lb, kg, g, L o gal. Vacío: kg.' },
   { key: 'expiryDate', header: 'Próxima recarga (vence)', width: 26, date: true, help: 'La fecha FUTURA en que vence la carga actual (dd/mm/aaaa). Debe ser posterior a "Última recarga".' },
   { key: 'lastRecharge', header: 'Última recarga', width: 18, date: true, help: 'La fecha PASADA en que se recargó por última vez (dd/mm/aaaa). No puede ser posterior a hoy.' },
@@ -145,10 +146,12 @@ export async function readInventory(file) {
       const { value } = line.getCell(i)
       // Nunca se usa el resultado guardado de una fórmula.
       if (value?.formula !== undefined || value?.sharedFormula !== undefined) { formulas.push({ row, column: column.header }); continue }
-      const text = cellText(value)
+      // Un número de Excel ya está interpretado: su decimal va con coma para no leerlo como miles.
+      const text = column.key === 'capacity' && typeof value === 'number' ? String(value).replace('.', ',') : cellText(value)
       if (text) data[column.key] = text
     }
     if (Object.keys(data).length === 1 || matchKey(data.serial) === matchKey(EXAMPLE)) return
+    if (data.capacity) data.capacity = parseCapacity(data.capacity, data.capacityUnit).value ?? data.capacity // con error: lo reporta la function
     rows.push(data)
     if (rows.length > MAX_ROWS) throw new TemplateError(`El archivo tiene más de ${MAX_ROWS} filas`)
   })

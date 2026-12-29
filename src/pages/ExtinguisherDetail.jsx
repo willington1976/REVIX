@@ -20,6 +20,7 @@ import { zoneModel, zoneValue, OTHER } from '../utils/otherOption'
 import { formatDate } from '../utils/dates'
 import { plural } from '../utils/plural'
 import { errorText } from '../lib/errorText'
+import { parseCapacity } from '../utils/capacityRules'
 import { code, freeText, matchKey, properName } from '../utils/normalize'
 
 // Lo guardado antes del catálogo se lleva a sus códigos para editarlo.
@@ -132,6 +133,11 @@ export default function ExtinguisherDetail() {
     if (!data.serial) { setErrors({ save: 'Indica el serial' }); return }
     if (!data.exactLocation) { setErrors({ exactLocation: 'Indica la ubicación exacta', save: 'Indica la ubicación exacta' }); return }
     if (!hydroIntervalYears) { setErrors({ hydro: hydro.choice === 'otro' ? 'Escribe los años (1 a 30)' : 'Elige el intervalo', save: 'Elige el intervalo hidrostático' }); return }
+    if (form.capacity) {
+      const { value, error } = parseCapacity(form.capacity, form.capacityUnit)
+      if (error) { setErrors({ capacity: error, save: error }); return }
+      data.capacity = value
+    }
     setSaving(true)
     try {
       // Solo si cambió el serial: no puede quedar igual al de otro extintor.
@@ -144,7 +150,6 @@ export default function ExtinguisherDetail() {
         ...data,
         siteId: form.siteId || '',
         type: finalType,
-        capacity: form.capacity,
         capacityUnit: form.capacityUnit,
         expiryDate: form.expiryDate,
         lastRecharge: form.lastRecharge,
@@ -323,7 +328,7 @@ export default function ExtinguisherDetail() {
               </Field>
               <AgentField label="Tipo" value={typeSel} onChange={chooseType}/>
               <CapacityFields label="Capacidad" type={typeSel.choice} capacity={form.capacity} unit={form.capacityUnit}
-                onCapacity={v=>set('capacity',v)} onUnit={v=>set('capacityUnit',v)}/>
+                onCapacity={v=>set('capacity',v)} onUnit={v=>set('capacityUnit',v)} error={errors.capacity}/>
               <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3 lg:contents">
                 <DateField label="Recarga" value={form.expiryDate} onChange={e=>set('expiryDate',e.target.value)}/>
                 <DateField label="Última recarga" value={form.lastRecharge} onChange={e=>set('lastRecharge',e.target.value)}/>

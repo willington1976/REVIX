@@ -82,14 +82,17 @@ describe('generateInspectionPDF', () => {
   })
   it('el agente marca la misma casilla con código o con el texto viejo; nunca imprime su nombre', () => {
     // x (en puntos) de la "X" de cada casilla del formato.
-    const column = (type) => {
-      const t = text(generateInspectionPDF(insp, [{ ...item, type }]))
+    const column = (type, printed = { rev: 2 }) => {
+      const t = text(generateInspectionPDF({ ...insp, printed }, [{ ...item, type }]))
       return /([\d.]+) [\d.]+ Td\n\(X\) Tj/.exec(t)[1]
     }
     const boxes = { pqs: column('PQS (Polvo Químico Seco)'), co2: column('CO2'), agua: column('Agua'), sol: column('Halotron'), otro: column('Clase D') }
     expect(new Set(Object.values(boxes)).size).toBe(5)
     for (const a of AGENTS) expect([a.code, column(a.code)]).toEqual([a.code, boxes[a.column]])
-    expect(column('Espuma AFFF')).toBe(boxes.sol)
+    for (const type of ['afff', 'Espuma AFFF', 'Espuma']) expect([type, column(type)]).toEqual([type, boxes.otro]) // AFFF marca OTRO
+    expect(column('halotron')).toBe(boxes.sol)
+    // Un informe ya emitido (sin printed.rev) no cambia: AFFF siguió en SOLKAFLAM.
+    for (const printed of [null, { orgName: 'X' }]) expect(column('Espuma AFFF', printed)).toBe(boxes.sol)
     expect(column('Halón 1301')).toBe(boxes.otro)
   })
   it('la estructura es la de las muestras de referencia: mismo encabezado y mismas columnas', () => {

@@ -74,11 +74,12 @@ El PDF reproduce el formato MSER 5.0-12-006 v04 de la Aerocivil, que **no se pue
 - **Se guarda `code`** (el intervalo: el número de años o `'no_aplica'`). Un valor nuevo se agrega **solo en el catálogo**; no escribir listas de tipos, unidades u homologación en otro lado.
 - **Leer siempre con `findAgent` / `findUnit` / `findHomologation`** (o `agentLabel`, etc.): aceptan códigos y los textos viejos. Informes, borradores y datos sin convertir los siguen teniendo. No comparar `type` con textos.
 - "Otro" con texto libre guarda el texto (sin texto, `otro`).
-- **PDF:** el formato marca el agente con una "X" (`column`), no imprime su `pdf`. Homologación: `vencida` imprime "VENCIDO" y `sin_holograma` deja la celda en blanco, como antes.
+- **PDF:** el formato marca el agente con una "X" (`column`), no imprime su `pdf`. AFFF marca OTRO y Halotron SOLKAFLAM. Los informes sin `printed.rev` (anteriores) se marcan solo por texto, con AFFF en SOLKAFLAM: **no cambiar esa rama**, los informes emitidos no cambian. Homologación: `vencida` imprime "VENCIDO" y `sin_holograma` deja la celda en blanco, como antes.
 - **Intervalo:** sugerido por familia (`hydro`); la familia PQS obliga a elegir (formulario, ficha e importación). `no_aplica` no genera vencimientos. Los extintores guardados sin intervalo se calculan como antes (`fallbackHydroYears`).
 - Las capacidades y unidades por agente son sugerencias; nunca obligan.
+- **Número de capacidad** (formato colombiano): se interpreta solo con `parseCapacity` (`src/utils/capacityRules.js`; formulario, ficha, lectura del Excel y function). En **g** es entero y el punto o espacio son miles ("2.500" = 2500; "2,5" es error). En lb, kg, L y gal, coma o punto son decimales. Se guarda con punto y sin miles; las sugerencias van sin separador (2500). El campo es de texto (`inputMode="decimal"`), no `type="number"`.
 - **Datos existentes:** callable `migrateCatalog` (`functions/migrateCatalog.js`, solo superadmin; Organizaciones → "Actualizar catálogo"). Simula por defecto; aplicar pide ACTUALIZAR. Solo toca `extinguishers`; lo que no reconoce se reporta y no cambia.
-- **Falta (lo hace el usuario):** desplegar `migrateCatalog`, `importExtinguishers` y `checkExtinguisherExpiry`, unir la rama, esperar a que los celulares actualicen la app (una versión vieja muestra los códigos tal cual) y después "Actualizar catálogo".
+- **Falta (lo hace el usuario):** desplegar `migrateCatalog`, `importExtinguishers` y `checkExtinguisherExpiry` (después de unir la rama a `main`), esperar a que los celulares actualicen la app (una versión vieja muestra los códigos tal cual) y después "Actualizar catálogo".
 
 ## Dónde están las acciones
 - **Hoy** (igual para admin e inspector; el superadmin sin modo soporte ve el selector de organización y en soporte no inspecciona):

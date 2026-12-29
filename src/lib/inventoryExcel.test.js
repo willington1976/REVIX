@@ -50,6 +50,11 @@ describe('lectura', () => {
     const { rows } = await readInventory(await filled([{ serial: 'A-1', capacity: 4.5, expiryDate: new Date(Date.UTC(2027, 0, 31)) }]))
     expect(rows).toEqual([{ row: 3, serial: 'A-1', capacity: '4.5', expiryDate: '2027-01-31' }])
   })
+  it('lee la capacidad en formato colombiano; un decimal en gramos queda para que la function lo rechace', async () => {
+    const cases = [['2.500', 'g'], ['2,5', 'lb'], [2.125, 'g'], [2500, 'g']]
+    const { rows } = await readInventory(await filled(cases.map(([capacity, capacityUnit], i) => ({ serial: `A-${i}`, capacity, capacityUnit }))))
+    expect(rows.map(r => r.capacity)).toEqual(['2500', '2.5', '2,125', '2500'])
+  })
   it('ignora las fórmulas y lo avisa', async () => {
     const { rows, formulas } = await readInventory(await filled([{ serial: 'A-1', placa: { formula: 'A1', result: 'NO' } }]))
     expect(rows).toEqual([{ row: 3, serial: 'A-1' }])

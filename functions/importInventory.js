@@ -5,7 +5,7 @@
 import { HttpsError } from 'firebase-functions/v2/https'
 import { code, freeText, matchKey, properName } from './shared/normalize.js'
 import { MAX_HYDRO_YEARS, UNITS, findAgent, findHomologation, findUnit, parseHydro, suggestedHydroYears } from './shared/catalog.js'
-import { capacityWarnings } from './shared/capacityRules.js'
+import { capacityWarnings, parseCapacity } from './shared/capacityRules.js'
 import { todayKey } from './shared/dates.js'
 
 export const MAX_ROWS = 1000
@@ -61,13 +61,13 @@ function validateRow(raw, sites) {
   data.type = agent?.code
   if (!data.type) fail('type', v.type ? 'Tipo no permitido: usa la lista' : 'Campo obligatorio')
 
-  const capacity = v.capacity.replace(',', '.')
-  if (!capacity) fail('capacity', 'Campo obligatorio')
-  else if (!/^\d+(\.\d+)?$/.test(capacity) || !(Number(capacity) > 0)) fail('capacity', 'Debe ser un número mayor que 0')
-  data.capacity = capacity
-
   data.capacityUnit = v.capacityUnit ? findUnit(v.capacityUnit)?.code : 'kg'
   if (!data.capacityUnit) fail('capacityUnit', `Unidad no permitida: ${UNITS.map(u => u.code).join(', ')}`)
+
+  const parsed = parseCapacity(v.capacity, data.capacityUnit)
+  if (!v.capacity) fail('capacity', 'Campo obligatorio')
+  else if (parsed.error) fail('capacity', parsed.error)
+  data.capacity = parsed.value ?? v.capacity
 
   for (const k of DATE_FIELDS) {
     data[k] = v[k] ? parseDate(v[k]) : ''

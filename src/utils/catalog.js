@@ -22,7 +22,7 @@ export const AGENTS = [
   agent('solkaflam', 'Solkaflam 123', 'SOLKAFLAM', 'Solkaflam 123', 'halogenado', 'sol', 12, 'g',
     [2500, 3000, 3700, 4000, 7000, 9000], ['Solkaflam', 'Solkaflan', 'Solkaflan 123']),
   agent('halotron', 'Halotron', 'HALOTRON', 'Halotron', 'halogenado', 'sol', 12, 'lb', [], ['Halotron I', 'Halotron 1']),
-  agent('afff', 'AFFF', 'AFFF', 'AFFF', 'espuma', 'sol', 5, 'L', [6, 8, 9], ['Espuma AFFF', 'Espuma', 'Espuma (AFFF)']),
+  agent('afff', 'AFFF', 'AFFF', 'AFFF', 'espuma', 'otro', 5, 'L', [6, 8, 9], ['Espuma AFFF', 'Espuma', 'Espuma (AFFF)']),
   agent('agua', 'Agua presurizada', 'AGUA', 'Agua presurizada', 'agua', 'agua', 5, 'L', [2, 3, 5, 6, 9], ['Agua', 'Agua a presión']),
   agent('agente_humectante', 'Agente humectante', 'HUMECTANTE', 'Agente humectante', 'agua', 'agua', 5, 'L'),
   agent('quimico_k', 'Químico húmedo clase K', 'K', 'Químico húmedo K', 'quimico_k', 'otro', 5, 'L', [], ['Clase K']),

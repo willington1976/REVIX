@@ -93,6 +93,12 @@ describe('importExtinguishers', () => {
     expect(r.warnings.map(w => [w.row, w.field])).toEqual([[2, 'capacityUnit'], [3, 'capacityUnit'], [4, 'capacity']])
     expect((await confirm(rows)).created).toBe(4)
   })
+  it('capacidad en formato colombiano: miles en gramos, coma decimal en lb', async () => {
+    const rows = [row('a', { capacityUnit: 'g', capacity: '2.500' }), row('b', { capacityUnit: 'lb', capacity: '2,5' }), row('c', { capacityUnit: 'g', capacity: '2,5' })]
+    expect((await dry(rows)).errors.map(e => [e.row, e.field])).toEqual([[4, 'capacity']])
+    await confirm(rows)
+    expect(Object.fromEntries((await exts()).filter(e => e.importId === ID).map(e => [e.serial, e.capacity]))).toEqual({ A: '2500', B: '2.5' })
+  })
   it('acepta los textos de Excel y guarda códigos; g y gal; PQS obliga a elegir el intervalo', async () => {
     const rows = [
       row('a', { type: 'PQS ABC', hydroIntervalYears: '12 años', capacityUnit: 'lb', homolograma: 'No aplica' }),

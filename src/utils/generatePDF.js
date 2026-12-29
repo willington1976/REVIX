@@ -45,17 +45,18 @@ function chk(val) {
 }
 
 // El formato marca el agente con "X" en una casilla; no imprime su nombre.
-function tipoBucket(type) {
+// `legacy`: informe sin `printed.rev`. Se imprime como salió al emitirlo (solo por texto; AFFF en SOLKAFLAM).
+function tipoBucket(type, legacy) {
   if (!type) return {pos:'',sol:'',co2:'',agua:'',otro:''}
-  const column = findAgent(type)?.column
+  const column = !legacy && findAgent(type)?.column
   if (column) return {pos:'',sol:'',co2:'',agua:'',otro:'', [column === 'pqs' ? 'pos' : column]:'X'}
-  // Texto libre que no está en el catálogo (también en informes anteriores).
+  // Texto libre que no está en el catálogo, o informe anterior.
   const t = type.toUpperCase()
   if (t.includes('CO2'))                                         return {pos:'',sol:'',co2:'X',agua:'',otro:''}
   if (t.includes('AGUA'))                                        return {pos:'',sol:'',co2:'',agua:'X',otro:''}
   if (t.includes('PQS')||t.includes('POLVO'))                   return {pos:'X',sol:'',co2:'',agua:'',otro:''}
   if (t.includes('HALOTRON')||t.includes('SOLKAFLAM')||
-      t.includes('ESPUMA')||t.includes('AFFF'))                 return {pos:'',sol:'X',co2:'',agua:'',otro:''}
+      (legacy && (t.includes('ESPUMA')||t.includes('AFFF'))))     return {pos:'',sol:'X',co2:'',agua:'',otro:''}
   return                                                                {pos:'',sol:'',co2:'',agua:'',otro:'X'}
 }
 
@@ -190,7 +191,7 @@ export function generateInspectionPDF(inspection, extinguishers, omitidos=[], br
   const inspectors = [signers.inspector || inspection.inspectorName, signers.second].map(titleName).filter(Boolean).join(' – ')
 
   const rows = extinguishers.map((e,i) => {
-    const tb  = tipoBucket(e.type)
+    const tb  = tipoBucket(e.type, !inspection.printed?.rev)
     return [
       i+1,
       `${e.zone||''}\n${e.exactLocation||''}`,

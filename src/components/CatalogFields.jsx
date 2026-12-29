@@ -39,7 +39,7 @@ export function CapacityFields({ label, type, capacity, unit, onCapacity, onUnit
   return (
     <div className="grid grid-cols-[1fr_7rem] gap-3.5">
       <Field label={label} error={error}>
-        <input type="number" list={id} value={capacity} onChange={e => onCapacity(e.target.value)} placeholder="5" className={`${inputCls} num`} />
+        <input inputMode="decimal" list={id} value={capacity} onChange={e => onCapacity(e.target.value)} placeholder="5" className={`${inputCls} num`} />
         <datalist id={id}>{suggestions.map(c => <option key={c} value={c} />)}</datalist>
       </Field>
       <Field label="Unidad">
