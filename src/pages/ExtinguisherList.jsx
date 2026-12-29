@@ -14,6 +14,7 @@ import { formatDate } from '../utils/dates'
 import { inTab } from '../utils/inventoryTabs'
 import { byPlaca } from '../utils/byPlaca'
 import { matchKey } from '../utils/normalize'
+import { notDeleted } from '../utils/deleted'
 import { agentLabel, agentSearchTexts, capacityLabel } from '../utils/catalog'
 import { plural } from '../utils/plural'
 import { errorText } from '../lib/errorText'
@@ -42,8 +43,8 @@ export default function ExtinguisherList() {
   const [printing, setPrinting] = useState(false)
   const [printError, setPrintError] = useState('')
   const navigate = useNavigate()
-  const isInspector = profile?.role === 'inspector'
-  const canRegister = profile?.role === 'admin' && !readOnly
+  const isAdmin = profile?.role === 'admin' && !readOnly
+  const canRegister = ['admin', 'inspector'].includes(profile?.role) && !readOnly
   const canImport = ['admin', 'superadmin'].includes(profile?.role) // el superadmin, también en soporte
   const sel = useSiteSelection()
   const [extinguishers, setExtinguishers] = useState([])
@@ -52,6 +53,7 @@ export default function ExtinguisherList() {
   const [search, setSearch] = useState('')
   const [params] = useSearchParams() // las tarjetas de Hoy entran con ?filter=
   const [filter, setFilter] = useState(() => FILTER_TABS.find(t => t.v === params.get('filter'))?.v ?? 'all')
+  const [showDeleted, setShowDeleted] = useState(false) // vista "Eliminados", solo admin
 
   useEffect(() => {
     getDocs(query(extinguishersCol(orgId),orderBy('createdAt','desc')))
@@ -62,11 +64,14 @@ export default function ExtinguisherList() {
       .catch(err => { setLoadError('No se pudo cargar el inventario: ' + errorText(err)); setLoading(false) })
   }, [orgId])
 
-  const filtered = extinguishers.filter(sel.matches).filter(e => {
+  const active = extinguishers.filter(notDeleted)
+  const removed = extinguishers.length - active.length
+  const deletedView = isAdmin && showDeleted
+  const filtered = (deletedView ? extinguishers.filter(e => !notDeleted(e)) : active).filter(sel.matches).filter(e => {
     const q = matchKey(search)
     const match = [e.serial, e.placa, e.zone, ...agentSearchTexts(e.type)].some(v => matchKey(v).includes(q))
     if (!match) return false
-    return inTab(e, filter)
+    return deletedView || inTab(e, filter)
   }).sort(byPlaca)
 
   // Una etiqueta por extintor de la lista visible (búsqueda, filtro, sede y orden)
@@ -79,12 +84,12 @@ export default function ExtinguisherList() {
     finally { setPrinting(false) }
   }
 
-  const expired = extinguishers.filter(e=>inTab(e,'expired')).length
-  const warning = extinguishers.filter(e=>inTab(e,'warning')).length
+  const expired = active.filter(e=>inTab(e,'expired')).length
+  const warning = active.filter(e=>inTab(e,'warning')).length
 
   return (
     <div className="min-h-dvh bg-page pb-nav">
-      <TopBar title="Inventario de extintores"
+      <TopBar title={deletedView ? 'Extintores eliminados' : 'Inventario de extintores'}
         right={canRegister && (
           <ActionButton variant="primary" icon="plus" block={false} className="shrink-0 !px-3 !text-[14px] lg:!hidden"
             onClick={()=>navigate('/extinguishers/new')}>
@@ -95,21 +100,20 @@ export default function ExtinguisherList() {
 
       {/* Resumen */}
       <div className="px-4 pt-3 pb-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[15px]">
-        <span><b className="font-title text-[20px] num">{extinguishers.length}</b> {plural(extinguishers.length, 'registrado', 'registrados')}</span>
-        {expired>0 && (
+        {deletedView
+          ? <span><b className="font-title text-[20px] num">{removed}</b> {plural(removed, 'eliminado', 'eliminados')}</span>
+          : <span><b className="font-title text-[20px] num">{active.length}</b> {plural(active.length, 'registrado', 'registrados')}</span>}
+        {!deletedView && expired>0 && (
           <span className="inline-flex items-center gap-1.5 font-medium text-red">
             <PlatePicture status="exp" />
             <b className="font-title text-[20px] num">{expired}</b> {plural(expired, 'vencido', 'vencidos')}
           </span>
         )}
-        {warning>0 && (
+        {!deletedView && warning>0 && (
           <span className="inline-flex items-center gap-1.5 font-medium text-yellow-ink">
             <PlatePicture status="due" />
             <b className="font-title text-[20px] num">{warning}</b> por vencer
           </span>
-        )}
-        {isInspector && (
-          <span className="inline-flex items-center gap-1.5 text-ink-2"><Icon name="eye" size={18} />Lectura</span>
         )}
       </div>
 
@@ -131,7 +135,7 @@ export default function ExtinguisherList() {
       </div>
 
       {/* Filtros */}
-      <div className="flex border-b border-border px-1 lg:border-b-0 lg:w-[300px] xl:w-[360px]" role="tablist">
+      {!deletedView && <div className="flex border-b border-border px-1 lg:border-b-0 lg:w-[300px] xl:w-[360px]" role="tablist">
         {FILTER_TABS.map(t=>(
           <button key={t.v} role="tab" aria-selected={filter===t.v} onClick={()=>setFilter(t.v)}
             className={`relative flex-1 min-h-12 px-1 text-[15px] leading-tight ${filter===t.v ? 'font-medium text-ink' : 'text-ink-3'}`}>
@@ -139,9 +143,9 @@ export default function ExtinguisherList() {
             {filter===t.v && <span aria-hidden="true" className="absolute inset-x-3 -bottom-px h-0.5 bg-ink" />}
           </button>
         ))}
-      </div>
+      </div>}
 
-      {canPrint && filtered.length>0 && (
+      {canPrint && !deletedView && filtered.length>0 && (
         <div className="px-4 py-2 flex flex-col gap-2 lg:p-0">
           <ErrorNote>{printError}</ErrorNote>
           <ActionButton variant="secondary" icon="download" onClick={downloadLabels} disabled={printing}>
@@ -149,12 +153,19 @@ export default function ExtinguisherList() {
           </ActionButton>
         </div>
       )}
-      {canImport && (
+      {isAdmin && (removed > 0 || deletedView) && (
+        <div className="px-4 py-2 lg:p-0">
+          <ActionButton variant="secondary" icon={deletedView ? 'left' : 'trash'} onClick={()=>setShowDeleted(v => !v)}>
+            {deletedView ? 'Volver al inventario' : 'Eliminados'}
+          </ActionButton>
+        </div>
+      )}
+      {canImport && !deletedView && (
         <div className="px-4 py-2 lg:p-0">
           <ActionButton variant="secondary" onClick={()=>navigate('/extinguishers/import')}>Importar</ActionButton>
         </div>
       )}
-      {canRegister && (
+      {canRegister && !deletedView && (
         <div className="hidden lg:block">
           <ActionButton variant="primary" icon="plus" onClick={()=>navigate('/extinguishers/new')}>Registrar extintor</ActionButton>
         </div>
@@ -178,9 +189,8 @@ export default function ExtinguisherList() {
         <div className={filtered.length ? 'list-card mx-4 mt-2' : ''}>
           {filtered.map(ext => {
             const badge = statusBadge(ext)
-            const Row = isInspector ? 'div' : 'button'
             return (
-              <Row key={ext.id} {...(isInspector ? {} : { onClick:()=>navigate(`/extinguishers/${ext.id}`) })}
+              <button key={ext.id} onClick={()=>navigate(`/extinguishers/${ext.id}`)}
                 className={`w-full flex items-start gap-3 min-h-[72px] px-4 py-3 border-b border-line text-left ${COLS} lg:items-center lg:min-h-14`}>
                 <div className="flex-1 min-w-0 lg:contents">
                   <div className="flex items-baseline gap-2 lg:min-w-0 lg:flex-wrap">
@@ -200,7 +210,7 @@ export default function ExtinguisherList() {
                   </div>
                   <p className={`num text-[14px] ${ext.expiryDate ? '' : 'hidden lg:block'}`}>{formatDate(ext.expiryDate) || '—'}</p>
                 </div>
-              </Row>
+              </button>
             )
           })}
           {filtered.length===0 && (

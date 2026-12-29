@@ -1,10 +1,14 @@
 import { describe, it, beforeAll, beforeEach, afterAll } from 'vitest'
 import { assertSucceeds, assertFails } from '@firebase/rules-unit-testing'
-import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where, writeBatch } from 'firebase/firestore'
+import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where, writeBatch, serverTimestamp } from 'firebase/firestore'
 import { createEnv, seed, U } from './setup.js'
+import { writeExtinguisher } from '../../src/lib/extinguisherWrite.js'
 
 let env
 const as = (uid) => env.authenticatedContext(uid).firestore()
+// Las escrituras de extintores llevan su registro (detalle en extinguisher-history.test.js).
+const newExt = (db, uid, path) => writeExtinguisher(doc(db, path), 'create', {}, { serial: 'N', siteId: 'principal', createdAt: serverTimestamp() }, { uid })
+const editExt = (db, uid, path, patch) => writeExtinguisher(doc(db, path), 'update', {}, patch, { uid })
 
 beforeAll(async () => { env = await createEnv() })
 beforeEach(async () => { await env.clearFirestore(); await seed(env) })
@@ -45,11 +49,11 @@ describe('inspector', () => {
     await assertSucceeds(setDoc(doc(db, 'organizations/orgA/drafts/inspA'), { inspected: [] }))
     await assertSucceeds(getDoc(doc(db, 'organizations/orgA/sites/principal')))
   })
-  it('NO registra ni edita extintores (la interfaz solo lo permite al admin)', async () => {
+  it('registra y edita extintores de su organización, siempre con registro', async () => {
     const db = as(U.inspA)
-    await assertFails(setDoc(doc(db, 'organizations/orgA/extinguishers/nuevo'), { serial: 'N', siteId: 'principal' }))
+    await assertSucceeds(newExt(db, U.inspA, 'organizations/orgA/extinguishers/nuevo'))
+    await assertSucceeds(editExt(db, U.inspA, 'organizations/orgA/extinguishers/e1', { photoClose: 'x' }))
     await assertFails(updateDoc(doc(db, 'organizations/orgA/extinguishers/e1'), { zone: 'Bodega' }))
-    await assertFails(updateDoc(doc(db, 'organizations/orgA/extinguishers/e1'), { photoClose: 'x' }))
   })
   it('NO borra extintores ni informes', async () => {
     const db = as(U.inspA)
@@ -92,8 +96,8 @@ describe('perfil propio', () => {
 describe('admin de la organización', () => {
   it('administra extintores, informes y sedes de su org', async () => {
     const db = as(U.adminA)
-    await assertSucceeds(setDoc(doc(db, 'organizations/orgA/extinguishers/nuevo'), { serial: 'N', siteId: 'principal' }))
-    await assertSucceeds(updateDoc(doc(db, 'organizations/orgA/extinguishers/e1'), { zone: 'Bodega' }))
+    await assertSucceeds(newExt(db, U.adminA, 'organizations/orgA/extinguishers/nuevo'))
+    await assertSucceeds(editExt(db, U.adminA, 'organizations/orgA/extinguishers/e1', { zone: 'Bodega' }))
     await assertSucceeds(deleteDoc(doc(db, 'organizations/orgA/extinguishers/e1')))
     await assertFails(updateDoc(doc(db, 'organizations/orgA/reports/r1'), { totalOk: 1 })) // informes inmutables
     await assertSucceeds(deleteDoc(doc(db, 'organizations/orgA/reports/r1')))
@@ -219,8 +223,8 @@ describe('organización inactiva', () => {
     for (const uid of [U.inspOff, U.adminOff]) {
       const db = as(uid)
       await assertSucceeds(getDoc(doc(db, 'organizations/orgOff/extinguishers/e1')))
-      await assertFails(setDoc(doc(db, 'organizations/orgOff/extinguishers/nuevo'), { serial: 'N' }))
-      await assertFails(updateDoc(doc(db, 'organizations/orgOff/extinguishers/e1'), { zone: 'x' }))
+      await assertFails(newExt(db, uid, 'organizations/orgOff/extinguishers/nuevo'))
+      await assertFails(editExt(db, uid, 'organizations/orgOff/extinguishers/e1', { zone: 'x' }))
       await assertFails(addDoc(collection(db, 'organizations/orgOff/reports'), { date: 'x' }))
       await assertFails(setDoc(doc(db, 'organizations/orgOff/drafts/' + uid), { inspected: [] }))
     }
@@ -234,7 +238,8 @@ describe('organización inactiva', () => {
   })
   it('el superadmin sí puede escribir (y reactivarla)', async () => {
     const db = as(U.sa)
-    await assertSucceeds(setDoc(doc(db, 'organizations/orgOff/extinguishers/nuevo'), { serial: 'N' }))
+    await assertSucceeds(setDoc(doc(db, 'organizations/orgOff/sites/nueva'), { name: 'N' }))
+    await assertFails(newExt(db, U.sa, 'organizations/orgOff/extinguishers/nuevo')) // en soporte no escribe extintores
     await assertSucceeds(updateDoc(doc(db, 'organizations/orgOff'), { active: true }))
   })
 })

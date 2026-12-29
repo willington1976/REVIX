@@ -9,6 +9,7 @@ const docs = [
   { id: 'idCien', serial: 'Y-100', zone: 'Torre', expiryDate: '2020-01-01' },
   { id: 'idDos', serial: 'Y-2', zone: 'Torre', expiryDate: '2020-01-01' },
   { id: 'idOtro', serial: 'Y-3', zone: 'Bodega', expiryDate: '2090-01-01' },
+  { id: 'idIdo', serial: 'Y-1', zone: 'Torre', expiryDate: '2020-01-01', deleted: true }, // nunca lleva etiqueta
 ]
 let auth, pdf
 vi.mock('firebase/firestore', () => ({

@@ -5,7 +5,7 @@ import { alertChecks } from './shared/expiry.js'
 
 // Alertas de los extintores de UNA organización: [{ serial, zone, siteId, type, date, daysLeft, level }]
 export function collectAlerts(extinguishers, now = new Date()) {
-  return extinguishers.flatMap(ext =>
+  return extinguishers.filter(ext => ext.deleted !== true).flatMap(ext =>
     alertChecks(ext, now).map(c => ({
       serial: ext.serial, zone: ext.zone, siteId: ext.siteId || '',
       type: c.label, date: c.date, daysLeft: c.days, level: c.level,

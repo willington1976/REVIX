@@ -14,7 +14,7 @@ const auth = { user: { uid: 'u' }, profile: { name: 'Ana', role: 'admin' }, orgI
 
 vi.mock('firebase/firestore', () => ({
   doc: vi.fn(), setDoc: vi.fn(), deleteDoc: vi.fn(), updateDoc: vi.fn(), addDoc: vi.fn(), serverTimestamp: vi.fn(),
-  query: vi.fn(), orderBy: vi.fn(), limit: vi.fn(), where: vi.fn(), collection: vi.fn(),
+  query: vi.fn(), orderBy: vi.fn(), limit: vi.fn(), where: vi.fn(), collection: vi.fn(), writeBatch: vi.fn(), deleteField: vi.fn(),
   getDocs: vi.fn(async () => snap(docs)),
   getDoc: vi.fn(async () => ({ id: ext.id, exists: () => true, data: () => ext })),
 }))

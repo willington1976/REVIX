@@ -10,7 +10,8 @@ requireEmulator('smoke-emulator')
 const { initializeApp } = await import('firebase/app')
 const { getAuth, connectAuthEmulator, signInWithEmailAndPassword } = await import('firebase/auth')
 const fs = await import('firebase/firestore')
-const { doc, getDoc, getDocs, collection, setDoc, updateDoc, deleteDoc } = fs
+const { doc, getDoc, getDocs, collection, setDoc, updateDoc, deleteDoc, serverTimestamp } = fs
+const { writeExtinguisher } = await import('../src/lib/extinguisherWrite.js')
 
 fs.setLogLevel('silent') // las denegaciones esperadas no deben llenar la consola
 
@@ -43,7 +44,7 @@ console.log('\nadmin@eyp.test')
   ok((await getDocs(collection(db, 'organizations/EYP/reports'))).size >= 2, 'lee los informes (≥ 2)')
   ok(await allowed(updateDoc(doc(db, 'organizations/EYP'), { city: 'Yopal' })), 'edita la ciudad de su organización')
   ok(!(await allowed(updateDoc(doc(db, 'organizations/EYP'), { sector: 'Colegio' }))), 'NO puede cambiar el sector')
-  ok(await allowed(setDoc(doc(db, 'organizations/EYP/extinguishers/ext-smoke'), { serial: 'SMOKE', siteId: 'principal' })), 'crea un extintor')
+  ok(await allowed(writeExtinguisher(doc(db, 'organizations/EYP/extinguishers/ext-smoke'), 'create', {}, { serial: 'SMOKE', siteId: 'principal', createdAt: serverTimestamp() }, { uid })), 'crea un extintor con su registro')
   ok(await allowed(deleteDoc(doc(db, 'organizations/EYP/extinguishers/ext-smoke'))), 'borra un extintor')
   ok(await allowed(updateDoc(doc(db, 'organizations/EYP/sites/principal'), { zones: ['Terminal Nacional', 'Hangares'] })), 'edita las zonas de la sede')
   await updateDoc(doc(db, 'organizations/EYP/sites/principal'), {

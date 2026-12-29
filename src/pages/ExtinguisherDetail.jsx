@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react'
 import LoadingNote from '../components/LoadingNote'
-import { getDoc, updateDoc, deleteDoc, serverTimestamp, query, orderBy, limit, getDocs } from 'firebase/firestore'
+import { getDoc, deleteDoc, collection, query, orderBy, limit, getDocs } from 'firebase/firestore'
+import { writeExtinguisher } from '../lib/extinguisherWrite'
+import { changeLines, changeTitle } from '../lib/changeText'
+import { deletedClash } from '../utils/deleted'
 import { extinguisherDoc, extinguishersCol, reportsCol, extinguisherPhotoPath } from '../lib/paths'
 import { commit } from '../lib/offlineWrite'
 import { compressImage, enqueuePhoto } from '../lib/photoQueue'
@@ -11,13 +14,13 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { QRCodeCanvas as QRCode } from 'qrcode.react'
 import { encodeQRPayload } from '../utils/qrHelpers'
 import { TopBar, AppFooter } from '../components/AppShell'
-import { ActionButton, ConfirmSheet, DateField, ErrorNote, FieldError, Icon, InspectionTag, Num, PlatePicture, StatusPlate, TagField, TagFields, inputCls, labelCls, typed } from '../components/ui'
+import { ActionButton, ConfirmSheet, DateField, ErrorNote, FieldError, Icon, InspectionTag, Num, PlatePicture, StatusPlate, TagField, TagFields, inputCls, labelCls, textareaCls, typed } from '../components/ui'
 import { worstStatus, LEVEL_LABEL, hydroIntervalYears, hydroExpiryDate } from '../utils/expiry'
 import SiteSelect from '../components/SiteSelect'
 import { agentLabel, agentState, agentValue, capacityLabel, findAgent, findHomologation, findUnit, homologationLabel, hydroState, hydroValue, suggestedHydroYears } from '../utils/catalog'
 import { AgentField, CapacityFields, HomologationField, HydroField } from '../components/CatalogFields'
 import { zoneModel, zoneValue, OTHER } from '../utils/otherOption'
-import { formatDate } from '../utils/dates'
+import { formatDate, timeLabel } from '../utils/dates'
 import { plural } from '../utils/plural'
 import { errorText } from '../lib/errorText'
 import { parseCapacity } from '../utils/capacityRules'
@@ -52,7 +55,7 @@ function statusBadge(ext) {
 
 export default function ExtinguisherDetail() {
   const { id } = useParams()
-  const { user, orgId, orgName, sites, readOnly } = useAuth()
+  const { user, profile, orgId, orgName, sites, readOnly } = useAuth()
   const navigate = useNavigate()
 
   const [ext, setExt] = useState(null)
@@ -65,6 +68,9 @@ export default function ExtinguisherDetail() {
   const [tab, setTab] = useState('info')
   const [uploadingPhoto, setUploadingPhoto] = useState(null)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
+  const [showRemoveModal, setShowRemoveModal] = useState(false) // eliminar (recuperable)
+  const [reason, setReason] = useState('')
+  const [changes, setChanges] = useState([])
   const [newPhoto, setNewPhoto] = useState(null) // { file, type } pendiente de confirmar
   const [history, setHistory] = useState([])
   const [historyLoaded, setHistoryLoaded] = useState(false)
@@ -84,6 +90,7 @@ export default function ExtinguisherDetail() {
     if (unit) set('capacityUnit', unit)
   }
 
+  // Inspecciones y cambios, cada uno con su lectura: sin conexión, que falte una no tumba la otra.
   const loadHistory = async () => {
     if (historyLoaded) return
     try {
@@ -98,12 +105,23 @@ export default function ExtinguisherDetail() {
       snap.docs.forEach(d => {
         const r = d.data()
         const item = (r.items || []).find(i => i.extinguisherId === id)
-        if (item) relevant.push({ reportId: d.id, date: r.date, startTime: r.startTime, inspectorName: r.inspectorName, item })
+        if (item) relevant.push({ reportId: d.id, at: r.createdAt?.toDate?.() ?? new Date(r.date), date: r.date, startTime: r.startTime, inspectorName: r.inspectorName, item })
       })
       setHistory(relevant)
-      setHistoryLoaded(true)
     } catch(e) { console.error(e) }
+    try {
+      const snap = await getDocs(query(collection(extinguisherDoc(orgId, id), 'changes'), orderBy('at', 'desc')))
+      setChanges(snap.docs.map(d => {
+        const c = d.data({ serverTimestamps: 'estimate' })
+        return { ...c, changeId: d.id, at: c.at?.toDate?.() ?? new Date() }
+      }))
+    } catch(e) { console.error(e) }
+    setHistoryLoaded(true)
   }
+
+  const who = () => ({ uid: user.uid, name: profile.name })
+  const write = (action, patch, why) => commit(
+    writeExtinguisher(extinguisherDoc(orgId, id), action, ext, patch, who(), why), { ref: extinguisherDoc(orgId, id) })
 
   useEffect(() => {
     getDoc(extinguisherDoc(orgId, id))
@@ -119,6 +137,7 @@ export default function ExtinguisherDetail() {
   }, [id, orgId])
 
   const set = (k, v) => setForm(p => ({ ...p, [k]: v }))
+  const locked = readOnly || ext?.deleted === true // eliminado: solo restaurar o eliminar definitivamente
   const zm = zoneModel(sites.find(s => s.id === form.siteId)?.zones, form.zone) // zonas de la sede del extintor
 
   const handleSave = async () => {
@@ -140,13 +159,16 @@ export default function ExtinguisherDetail() {
     }
     setSaving(true)
     try {
-      // Solo si cambió el serial: no puede quedar igual al de otro extintor.
-      if (matchKey(data.serial) !== matchKey(ext.serial)) {
-        const all = await getDocs(extinguishersCol(orgId))
-        const dup = all.docs.find(d => d.id !== id && matchKey(d.data().serial) === matchKey(data.serial))
-        if (dup) { setErrors({ save: `Ya existe un extintor con serial "${dup.data().serial}" en el inventario.` }); return }
+      // Solo si cambió el serial o la placa.
+      const renamed = ['serial', 'placa'].filter(k => matchKey(data[k]) !== matchKey(ext[k]))
+      if (renamed.length) {
+        const others = (await getDocs(extinguishersCol(orgId))).docs.filter(d => d.id !== id).map(d => d.data())
+        const gone = deletedClash(others, data, renamed)
+        if (gone) { setErrors({ save: gone }); return }
+        const dup = renamed.includes('serial') && others.find(d => matchKey(d.serial) === matchKey(data.serial))
+        if (dup) { setErrors({ save: `Ya existe un extintor con serial "${dup.serial}" en el inventario.` }); return }
       }
-      await commit(updateDoc(extinguisherDoc(orgId, id), {
+      await write('update', {
         ...data,
         siteId: form.siteId || '',
         type: finalType,
@@ -156,8 +178,8 @@ export default function ExtinguisherDetail() {
         lastHydroTest: form.lastHydroTest || '',
         hydroIntervalYears,
         homolograma: form.homolograma || '',
-        updatedAt: serverTimestamp(),
-      }), { ref: extinguisherDoc(orgId, id) })
+      })
+      setHistoryLoaded(false)
       setForm(p => ({ ...p, ...data }))
       setExt(f => ({ ...f, ...form, ...data, type: finalType, hydroIntervalYears }))
       setEditing(false)
@@ -182,12 +204,29 @@ export default function ExtinguisherDetail() {
     navigate('/extinguishers')
   }
 
+  // Eliminar recuperable: sale del inventario y un admin puede restaurarlo.
+  const handleRemove = async () => {
+    if (readOnly) return
+    await write('delete', { deleted: true }, freeText(reason))
+    navigate('/extinguishers')
+  }
+
+  const handleRestore = async () => {
+    setErrors({})
+    try {
+      await write('restore', { deleted: false })
+      setExt(p => ({ ...p, deleted: false }))
+      setHistoryLoaded(false)
+      toast('Extintor restaurado')
+    } catch (err) { setErrors({ restore: 'No se pudo restaurar: ' + errorText(err) }) }
+  }
+
   // La foto se comprime (JPEG 0.8, máx. 1600 px) y se encola: se sube sola cuando hay conexión
   // y entonces se guarda su URL en el extintor. Mientras tanto se muestra la copia local.
   const handlePhotoUpload = (e, type) => {
     const file = e.target.files[0]
     e.target.value = ''
-    if (!file || readOnly) return
+    if (!file || locked) return
     if (ext[type === 'context' ? 'photoContext' : 'photoClose']) setNewPhoto({ file, type })
     else uploadPhoto(file, type)
   }
@@ -226,6 +265,9 @@ export default function ExtinguisherDetail() {
   )
 
   const qrValue = encodeQRPayload(orgId, id)
+  const isAdmin = profile?.role === 'admin' && !readOnly
+  const name = ext.placa || ext.serial
+  const timeline = [...history, ...changes].sort((a, b) => b.at - a.at)
   const badge = statusBadge(ext)
   const TABS = [['info','Datos','file'],['qr','QR','qr'],['photos','Fotos','camera'],['history','Historial','history']]
 
@@ -236,11 +278,11 @@ export default function ExtinguisherDetail() {
       {ext[field] ? (
         <div className="relative">
           <img src={ext[field]} alt={alt} className="w-full rounded-xl border border-line object-cover" style={{maxHeight:240}}/>
-          {!readOnly && (
+          {!locked && (
             <label className="absolute bottom-3 right-3 min-h-12 px-4 flex items-center bg-surface border border-border rounded-md font-medium text-[15px] cursor-pointer">
               Actualizar
               <input type="file" accept="image/*" capture="environment"
-                onChange={e => handlePhotoUpload(e,type)} disabled={readOnly} className="hidden"/>
+                onChange={e => handlePhotoUpload(e,type)} disabled={locked} className="hidden"/>
             </label>
           )}
         </div>
@@ -256,7 +298,7 @@ export default function ExtinguisherDetail() {
             </>
           )}
           <input type="file" accept="image/*" capture="environment"
-            onChange={e => handlePhotoUpload(e,type)} disabled={readOnly} className="hidden"/>
+            onChange={e => handlePhotoUpload(e,type)} disabled={locked} className="hidden"/>
         </label>
       )}
     </div>
@@ -265,6 +307,19 @@ export default function ExtinguisherDetail() {
   return (
     <div className="min-h-dvh bg-page pb-16">
       <TopBar title="Detalle del extintor" back/>
+
+      {ext.deleted && (
+        <div className="px-4 pt-4 flex flex-col gap-2.5 lg:max-w-[512px]">
+          <p role="status" className="alert-warn px-3.5 py-3 font-medium">Este extintor fue eliminado del inventario</p>
+          <ErrorNote>{errors.restore}</ErrorNote>
+          {isAdmin && (
+            <>
+              <ActionButton variant="primary" icon="refresh" onClick={handleRestore}>Restaurar extintor</ActionButton>
+              <ActionButton variant="danger" icon="trash" onClick={() => setShowDeleteModal(true)}>Eliminar definitivamente</ActionButton>
+            </>
+          )}
+        </div>
+      )}
 
       {/* En escritorio: datos generales a la izquierda, pestañas a la derecha */}
       <div className="lg:grid lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start">
@@ -377,14 +432,19 @@ export default function ExtinguisherDetail() {
                   </div>
                 ))}
               </div>
-              {!readOnly && (
+              {!locked && (
                 <ActionButton variant="primary" icon="pen" onClick={() => setEditing(true)} className="mt-4">
                   Editar datos
                 </ActionButton>
               )}
-              {!readOnly && (
+              {!locked && (
+                <ActionButton variant="danger" icon="trash" onClick={() => { setReason(''); setShowRemoveModal(true); setErrors({}) }} className="mt-2">
+                  Eliminar extintor
+                </ActionButton>
+              )}
+              {!locked && isAdmin && (
                 <ActionButton variant="danger" icon="trash" onClick={() => { setShowDeleteModal(true); setErrors({}) }} className="mt-2">
-                  Dar de baja o eliminar extintor
+                  Eliminar definitivamente
                 </ActionButton>
               )}
             </>
@@ -428,14 +488,21 @@ export default function ExtinguisherDetail() {
         <div className="pb-4">
           {!historyLoaded ? (
             <LoadingNote className="px-4 py-10 text-center text-ink-2" label="Cargando historial..." />
-          ) : history.length === 0 ? (
+          ) : timeline.length === 0 ? (
             <div className="text-center py-12 px-4">
               <p className="font-title text-[20px]">Sin historial</p>
-              <p className="text-ink-2 mt-1">Este extintor aún no ha sido inspeccionado</p>
+              <p className="text-ink-2 mt-1">Este extintor no tiene inspecciones ni cambios</p>
             </div>
           ) : (
-            history.map((h, i) => (
-              <div key={i} className="bg-surface border-b border-line px-4 py-3">
+            timeline.map(h => !h.item ? (
+              <div key={h.changeId} className="bg-surface border-b border-line px-4 py-3">
+                <p className="font-medium leading-tight">{changeTitle(h)}</p>
+                {changeLines(h, sites).map(line => <p key={line} className="text-[15px] break-words"><Num>{line}</Num></p>)}
+                {h.reason && <p className="text-[15px] break-words">Motivo: {h.reason}</p>}
+                <p className="text-[14px] text-ink-2"><Num>{`${h.byName} · ${formatDate(h.at)} ${timeLabel(h.at)}`}</Num></p>
+              </div>
+            ) : (
+              <div key={h.reportId} className="bg-surface border-b border-line px-4 py-3">
                 <div className="flex items-start justify-between gap-3 mb-2">
                   <div>
                     <p className="num font-medium leading-tight">{formatDate(h.date)}</p>
@@ -468,10 +535,20 @@ export default function ExtinguisherDetail() {
       </div>
 
       {showDeleteModal && (
-        <ConfirmSheet title={`¿Eliminar el extintor ${ext.placa || ext.serial}?`} confirmLabel="Eliminar"
+        <ConfirmSheet title={`¿Eliminar definitivamente el extintor ${name}?`} confirmLabel="Eliminar"
           requireText={ext.placa || ext.serial} requireLabel="Escribe la placa para confirmar"
           onConfirm={handleDelete} onCancel={()=>setShowDeleteModal(false)}>
           <p>Se borra su registro para siempre. Los informes anteriores que lo incluyen no cambian.</p>
+        </ConfirmSheet>
+      )}
+      {showRemoveModal && (
+        <ConfirmSheet title={`¿Eliminar el extintor ${name}?`} confirmLabel="Eliminar"
+          onConfirm={handleRemove} onCancel={()=>setShowRemoveModal(false)}>
+          <p>Sale del inventario y de las inspecciones. Un admin puede restaurarlo.</p>
+          <label className="block">
+            <span className={labelCls}>Motivo (opcional)</span>
+            <textarea {...typed.text} value={reason} onChange={e=>setReason(e.target.value)} rows={2} maxLength={200} className={textareaCls}/>
+          </label>
         </ConfirmSheet>
       )}
       {newPhoto && (

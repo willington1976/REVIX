@@ -1,13 +1,14 @@
 // Normaliza la escritura de los datos que ya existen (solo superadmin). Por defecto SIMULA.
 // Nunca lee ni escribe `reports` (inmutables) ni `formatTemplates` (textos del formato oficial).
 import { HttpsError } from 'firebase-functions/v2/https'
+import { diff, logChange } from './changeLog.js'
 import { code, freeText, matchKey, nit, properName, titleName } from './shared/normalize.js'
 
 const ORG_FIELDS = { stationLeader: titleName, icaoCode: code, nit }
 const SITE_FIELDS = { name: properName, address: freeText }
 const EXT_FIELDS = { serial: code, placa: code, zone: properName, exactLocation: freeText }
 const UNIQUE = { serial: 'serial', placa: 'placa' }
-const BATCH = 400
+const BATCH = 200 // documentos por lote; un extintor son dos escrituras (él y su registro)
 
 export async function normalizeOrgDataCore({ db, caller, data }) {
   if (!caller?.uid) throw new HttpsError('unauthenticated', 'Inicia sesión para continuar')
@@ -81,7 +82,12 @@ export async function normalizeOrgDataCore({ db, caller, data }) {
     for (let i = 0; i < pending.length; i += BATCH) {
       const batch = db.batch()
       // lastUpdateTime: si alguien editó el documento mientras tanto, el lote falla en vez de pisarlo.
-      for (const { snap, fields } of pending.slice(i, i + BATCH)) batch.update(snap.ref, fields, { lastUpdateTime: snap.updateTime })
+      for (const { snap, fields } of pending.slice(i, i + BATCH)) {
+        const isExtinguisher = snap.ref.parent.id === 'extinguishers'
+        batch.update(snap.ref, isExtinguisher ? { ...fields, lastChangeId: logChange(batch, snap.ref, {
+          action: 'update', by: caller.uid, byName: 'Sistema: normalización', at: new Date(), changes: diff(snap, fields),
+        }) } : fields, { lastUpdateTime: snap.updateTime })
+      }
       await batch.commit()
     }
   }

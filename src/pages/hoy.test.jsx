@@ -14,7 +14,7 @@ const ext = [
   { id: 'b', serial: 'A-2', zone: 'Torre', capacity: '5', capacityUnit: 'kg', expiryDate: day(400) },
 ]
 const item = { extinguisherId: 'a', serial: 'A-1', capacity: '5 kg', checks: {}, result: 'ok' }
-let extinguishers, local, cloud
+let extinguishers, local, cloud, scan // scan: lo que entrega la cámara simulada
 const auth = { user: { uid: 'u' }, profile: { name: 'Ana María Ruiz', role: 'inspector' }, orgId: 'EYP', org: { icaoCode: 'SKYP' }, orgName: 'El Alcaraván', sites: [], readOnly: false }
 
 vi.mock('firebase/firestore', () => ({
@@ -26,12 +26,13 @@ vi.mock('../firebase', () => ({ db: {}, storage: {}, auth: {} }))
 vi.mock('../lib/paths', () => ({ extinguishersCol: () => 'ext', reportsCol: () => 'rep', draftDoc: () => 'draft', orgDoc: () => 'org', orgsCol: () => 'orgs', extinguisherDoc: vi.fn(), inspectionPhotoPath: vi.fn() }))
 vi.mock('../lib/inspectionStore', () => ({ loadInspection: async () => local, saveInspection: async () => {}, clearInspection: async () => {} }))
 vi.mock('../lib/signerList', () => ({ loadSigners: async () => [] }))
-vi.mock('html5-qrcode', () => ({ Html5Qrcode: class { start() { return Promise.resolve() } stop() { return Promise.resolve() } } }))
+vi.mock('html5-qrcode', () => ({ Html5Qrcode: class { start(_c, _o, onText) { scan = onText; return Promise.resolve() } stop() { return Promise.resolve() } } }))
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth }))
 vi.mock('../hooks/useNotifications', () => ({ useNotifications: () => {} }))
 vi.mock('../components/AppShell', () => ({ TopBar: () => null, AppFooter: () => null }))
 vi.mock('../components/ui/BottomNav', () => ({ BottomNav: () => null }))
 
+const { encodeQRPayload } = await import('../utils/qrHelpers')
 const { default: Dashboard } = await import('./Dashboard')
 const { default: InspectSession } = await import('./InspectSession')
 const { default: ExtinguisherList } = await import('./ExtinguisherList')
@@ -85,6 +86,27 @@ describe('Hoy', () => {
     await click(card)
     expect(el.querySelector('[role="tab"][aria-selected="true"]').textContent).toBe(label)
     for (const e of ext) expect(el.textContent.includes(e.serial)).toBe(serials.includes(e.serial))
+  })
+})
+
+describe('Extintores eliminados', () => {
+  const gone = { id: 'x', serial: 'X-1', zone: 'Torre', capacity: '5', capacityUnit: 'kg', expiryDate: day(-10), deleted: true }
+
+  it('Hoy no los cuenta', async () => {
+    extinguishers = [...ext, gone]
+    const el = await app()
+    expect(el.querySelector('section[aria-label^="Inspección de"]').textContent).toContain('1 / 4')
+    expect(el.querySelector('a[href="/extinguishers?filter=expired"]').textContent).toBe('Vencido1')
+  })
+  it('la inspección no los lista y al escanearlo avisa', async () => {
+    extinguishers = [...ext, gone]
+    cloud = { inspected: [item] }
+    const el = await app()
+    await click(resumeCard(el))
+    await act(async () => {})
+    await act(async () => { await scan(encodeQRPayload('EYP', 'x')) })
+    expect(el.textContent).toContain('Este extintor fue eliminado del inventario')
+    expect(el.textContent).not.toContain('X-1')
   })
 })
 

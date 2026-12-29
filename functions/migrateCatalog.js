@@ -1,6 +1,7 @@
 // Lleva los extintores ya guardados a los códigos del catálogo (solo superadmin). Por defecto SIMULA.
 // Solo lee y escribe `extinguishers`: nunca `reports`, `formatTemplates`, `drafts` ni `users`.
 import { HttpsError } from 'firebase-functions/v2/https'
+import { diff, logChange } from './changeLog.js'
 import { findAgent, findHomologation, findUnit, parseHydro } from './shared/catalog.js'
 import { properName } from './shared/normalize.js'
 
@@ -10,7 +11,7 @@ const FIELDS = {
   hydroIntervalYears: (v) => parseHydro(v) ?? undefined,
   homolograma: (v) => findHomologation(v)?.code,
 }
-const BATCH = 400
+const BATCH = 200 // documentos por lote; un extintor son dos escrituras (él y su registro)
 
 export async function migrateCatalogCore({ db, caller, data }) {
   if (!caller?.uid) throw new HttpsError('unauthenticated', 'Inicia sesión para continuar')
@@ -41,7 +42,12 @@ export async function migrateCatalogCore({ db, caller, data }) {
     for (let i = 0; i < writes.length; i += BATCH) {
       const batch = db.batch()
       // lastUpdateTime: si alguien editó el documento mientras tanto, el lote falla en vez de pisarlo.
-      for (const { snap, fields } of writes.slice(i, i + BATCH)) batch.update(snap.ref, fields, { lastUpdateTime: snap.updateTime })
+      for (const { snap, fields } of writes.slice(i, i + BATCH)) {
+        const lastChangeId = logChange(batch, snap.ref, {
+          action: 'update', by: caller.uid, byName: 'Sistema: actualización del catálogo', at: new Date(), changes: diff(snap, fields),
+        })
+        batch.update(snap.ref, { ...fields, lastChangeId }, { lastUpdateTime: snap.updateTime })
+      }
       await batch.commit()
     }
   }

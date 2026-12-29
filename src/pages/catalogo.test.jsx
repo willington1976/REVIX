@@ -4,13 +4,13 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { mount, cleanup, type, click, button } from '../test/dom'
 
-const auth = { profile: { role: 'admin', name: 'Ana' }, orgId: 'orgA', orgName: 'Org A', readOnly: false, sites: [] }
-const setDoc = vi.fn(async () => {})
+const auth = { user: { uid: 'u' }, profile: { role: 'admin', name: 'Ana' }, orgId: 'orgA', orgName: 'Org A', readOnly: false, sites: [] }
 let inventory = []
 vi.mock('firebase/firestore', () => ({
   getDocs: vi.fn(async () => ({ docs: inventory.map(e => ({ id: e.id, data: () => e })), size: inventory.length })),
-  query: vi.fn(), orderBy: vi.fn(), doc: vi.fn(() => ({ id: 'nuevo' })), setDoc, serverTimestamp: () => ({}),
+  query: vi.fn(), orderBy: vi.fn(), doc: vi.fn(() => ({ id: 'nuevo' })), serverTimestamp: () => ({}),
 }))
+vi.mock('../lib/extinguisherWrite', () => ({ writeExtinguisher: vi.fn(async () => {}) }))
 vi.mock('../lib/paths', () => ({ extinguishersCol: vi.fn() }))
 vi.mock('../lib/offlineWrite', () => ({ commit: (p) => p }))
 vi.mock('../lib/userAdmin', () => ({ migrateCatalog: vi.fn(async ({ apply }) => ({ applied: apply,
@@ -21,6 +21,7 @@ vi.mock('../hooks/useSiteSelection', () => ({ useSiteSelection: () => ({ sites: 
 vi.mock('../components/AppShell', () => ({ TopBar: () => null, AppFooter: () => null }))
 vi.mock('qrcode.react', () => ({ QRCodeCanvas: () => null }))
 
+const { writeExtinguisher } = await import('../lib/extinguisherWrite')
 const { default: ExtinguisherForm } = await import('./ExtinguisherForm')
 const { default: ExtinguisherList } = await import('./ExtinguisherList')
 const { default: UpdateCatalog } = await import('../components/UpdateCatalog')
@@ -60,11 +61,11 @@ describe('formulario', () => {
     expect(control(el, 'Intervalo hidrostático').value).toBe('')
     await click(button(el, 'Guardar y generar QR'))
     expect(el.textContent).toContain('Elige el intervalo')
-    expect(setDoc).not.toHaveBeenCalled()
+    expect(writeExtinguisher).not.toHaveBeenCalled()
     await type(control(el, 'Intervalo hidrostático'), 'no_aplica')
     await type(control(el, 'Homologación'), 'sin_holograma')
     await click(button(el, 'Guardar y generar QR'))
-    expect(setDoc.mock.calls[0][1]).toMatchObject({ type: 'purple_k', capacity: '20', capacityUnit: 'lb', hydroIntervalYears: 'no_aplica', homolograma: 'sin_holograma' })
+    expect(writeExtinguisher.mock.calls[0][3]).toMatchObject({ type: 'purple_k', capacity: '20', capacityUnit: 'lb', hydroIntervalYears: 'no_aplica', homolograma: 'sin_holograma' })
   })
 })
 

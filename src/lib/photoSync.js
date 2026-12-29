@@ -1,8 +1,10 @@
 // Conecta la cola de fotos con Firebase: sube a Storage y actualiza el campo de URL del documento.
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage'
-import { doc, updateDoc } from 'firebase/firestore'
+import { doc, getDoc } from 'firebase/firestore'
 import { db, storage } from '../firebase'
 import { processQueue, retryPhoto } from './photoQueue'
+import { writeExtinguisher } from './extinguisherWrite'
+import { userDoc } from './paths'
 
 export function syncPhotos(uid) {
   if (!uid) return Promise.resolve({ done: 0, failed: 0 })
@@ -16,7 +18,12 @@ export function syncPhotos(uid) {
     // Fotos de extintor: guarda la URL en el documento. Fotos de inspección: no hay nada que
     // actualizar (el informe ya guarda la ruta determinista `photoPath`).
     applyUrl: async (entry, url) => {
-      if (entry.target) await updateDoc(doc(db, entry.target.docPath), { [entry.target.field]: url })
+      if (!entry.target) return
+      const target = doc(db, entry.target.docPath)
+      const current = await getDoc(target)
+      if (!current.exists()) throw new Error('El extintor ya no existe')
+      const me = await getDoc(userDoc(uid))
+      await writeExtinguisher(target, 'update', current.data(), { [entry.target.field]: url }, { uid, name: me.data()?.name })
     },
   })
 }

@@ -21,7 +21,7 @@ vi.mock('firebase/firestore', () => ({
     ? { exists: () => !!draft, data: () => ({ inspected: draft }) }
     : { id: 'e1', exists: () => true, data: () => ext }),
   updateDoc: vi.fn(), deleteDoc: vi.fn(), setDoc: vi.fn(), addDoc: vi.fn(), serverTimestamp: vi.fn(),
-  doc: vi.fn(() => ({ id: 'r1' })), query: vi.fn((c) => c), where: vi.fn(), orderBy: vi.fn(), limit: vi.fn(), getCountFromServer: vi.fn(),
+  doc: vi.fn(() => ({ id: 'r1' })), query: vi.fn((c) => c), where: vi.fn(), orderBy: vi.fn(), limit: vi.fn(), getCountFromServer: vi.fn(), collection: vi.fn(),
 }))
 vi.mock('firebase/storage', () => ({ uploadBytes: vi.fn(), getDownloadURL: vi.fn(async () => 'u'), deleteObject: vi.fn() }))
 vi.mock('../firebase', () => ({ db: {} }))
@@ -31,6 +31,7 @@ vi.mock('../lib/paths', () => ({
   userDoc: (id) => id, orgDoc: (id) => id, siteDoc: (o, id) => id, extinguisherDoc: () => 'ext', draftDoc: () => 'draft',
   brandingLogoRef: () => 'logo', templateDoc: (id) => id || { id: 't' }, extinguisherPhotoPath: () => 'p', inspectionPhotoPath: () => 'p',
 }))
+vi.mock('../lib/extinguisherWrite', () => ({ writeExtinguisher: vi.fn(async () => {}) }))
 vi.mock('../lib/signerList', () => ({ loadSigners: async () => [{ uid: 'u', name: 'Ana' }, { uid: 'b', name: 'Beto Díaz' }] }))
 vi.mock('../lib/offlineWrite', () => ({ commit: vi.fn(async () => 'synced') }))
 vi.mock('../lib/userAdmin', () => ({ setOrgUserDisabled: vi.fn(), deleteOrgUser: vi.fn() }))
@@ -46,6 +47,7 @@ vi.mock('../components/AppShell', () => ({ TopBar: () => null, AppFooter: () => 
 vi.mock('../components/ui/BottomNav', () => ({ BottomNav: () => null }))
 
 const { updateDoc, deleteDoc, setDoc } = await import('firebase/firestore')
+const { writeExtinguisher } = await import('../lib/extinguisherWrite')
 const { uploadBytes } = await import('firebase/storage')
 const { commit } = await import('../lib/offlineWrite')
 const { setOrgUserDisabled, deleteOrgUser } = await import('../lib/userAdmin')
@@ -122,11 +124,25 @@ describe('Usuarios', () => {
 })
 
 describe('Extintor', () => {
+  beforeEach(() => { auth.profile.role = 'admin' })
   const page = () => at('/extinguishers/e1', '/extinguishers/:id', ExtinguisherDetail)
-  it('eliminar (reforzada: la placa)', async () => {
+  it('eliminar (recuperable, con motivo opcional)', async () => {
     const el = await page()
-    await confirms(el, { title: '¿Eliminar el extintor Y-1?', label: 'Eliminar', word: 'Y-1', spy: deleteDoc,
-      open: () => click(button(el, 'Dar de baja o eliminar extintor')) })
+    await confirms(el, { title: '¿Eliminar el extintor Y-1?', label: 'Eliminar', spy: writeExtinguisher,
+      open: () => click(button(el, 'Eliminar extintor')) })
+    expect(writeExtinguisher.mock.calls[0].slice(1, 4)).toEqual(['delete', expect.objectContaining({ id: 'e1' }), { deleted: true }])
+    expect(deleteDoc).not.toHaveBeenCalled()
+  })
+  it('eliminar definitivamente (reforzada: la placa)', async () => {
+    const el = await page()
+    await confirms(el, { title: '¿Eliminar definitivamente el extintor Y-1?', label: 'Eliminar', word: 'Y-1', spy: deleteDoc,
+      open: () => click(button(el, 'Eliminar definitivamente')) })
+  })
+  it('el inspector no tiene "Eliminar definitivamente"', async () => {
+    auth.profile.role = 'inspector'
+    const el = await page()
+    expect(button(el, 'Eliminar extintor')).toBeTruthy()
+    expect(button(el, 'Eliminar definitivamente')).toBeUndefined()
   })
   it('reemplazar una foto', async () => {
     const el = await page()

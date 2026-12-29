@@ -125,6 +125,9 @@ describe('importExtinguishers', () => {
     expect(created.map(e => e.serial).sort()).toEqual(['A-1', 'A-2'])
     const data = { ...created.find(e => e.serial === 'A-1') }
     delete data.id; delete data.importId
+    const { lastChangeId } = data; delete data.lastChangeId
+    const log = await read(`organizations/orgA/extinguishers/${ID}_0/changes/${lastChangeId}`)
+    expect(log).toMatchObject({ action: 'create', by: U.adminA, byName: 'Sistema: importación', changes: { serial: { from: null, to: 'A-1' } } })
     expect(shapeOf(data)).toEqual(EXTINGUISHER_SCHEMA)
     expect(data).toMatchObject({ placa: 'P-1', zone: 'Torre', type: 'co2', capacity: '4.5', capacityUnit: 'kg', expiryDate: '2027-01-31',
       lastHydroTest: '', hydroIntervalYears: 5, homolograma: 'sin_holograma', siteId: 'principal', createdBy: 'Admin A', active: true })
@@ -150,12 +153,25 @@ describe('importExtinguishers', () => {
   })
 })
 
+describe('importar sobre un eliminado', () => {
+  it('rechaza serial o placa de un extintor eliminado', async () => {
+    await db.doc('organizations/orgA/extinguishers/ido').set({ serial: 'IDO-1', placa: 'P-9', deleted: true })
+    const r = await dry([row('ido 1'), row('z', { placa: 'p9' })])
+    expect(r.errors.map(e => e.message)).toEqual([
+      'Existe un extintor eliminado con este serial; pide al admin que lo restaure',
+      'Existe un extintor eliminado con esta placa; pide al admin que lo restaure',
+    ])
+  })
+})
+
 describe('undoImport', () => {
   beforeEach(() => confirm([row('a-1'), row('a-2', { zone: 'Bodega' }), row('a-3', { zone: 'Cocina' })]))
 
   it('borra solo lo de ese importId y conserva las zonas en uso', async () => {
     await db.doc('organizations/orgA/extinguishers/manual').set({ serial: 'M', siteId: 'principal', zone: 'Bodega' })
     expect(await undo()).toEqual({ importId: ID, removed: 3 })
+    const log = (await db.collection(`organizations/orgA/extinguishers/${ID}_0/changes`).get()).docs.map(d => d.data())
+    expect(log.map(c => c.byName).sort()).toEqual(['Sistema: deshacer importación', 'Sistema: importación'])
     expect((await exts()).map(e => e.id).sort()).toEqual(['e1', 'manual'])
     expect((await read('organizations/orgA/sites/principal')).zones).toEqual(['Torre', 'Bodega'])
     expect((await read(`organizations/orgA/imports/${ID}`)).status).toBe('undone')

@@ -35,12 +35,12 @@ describe('Hoy', () => {
   })
 })
 
-describe('Inventario: "Registrar extintor" solo para el admin', () => {
-  it('admin', async () => {
-    as('admin')
+describe('Inventario: "Registrar extintor" para admin e inspector', () => {
+  it.each(['admin', 'inspector'])('%s', async (role) => {
+    as(role)
     expect(button(await render(ExtinguisherList), 'Registrar extintor')).toBeTruthy()
   })
-  it.each([['inspector', {}], ['superadmin', { readOnly: true }]])('no aparece para %s', async (role, over) => {
+  it.each([['superadmin', { readOnly: true }]])('no aparece para %s', async (role, over) => {
     as(role, over)
     expect(button(await render(ExtinguisherList), 'Registrar extintor')).toBeUndefined()
   })
