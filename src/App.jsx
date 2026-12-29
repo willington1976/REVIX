@@ -20,6 +20,7 @@ const MyAccount = lazy(() => import('./pages/MyAccount'))
 const NotFound = lazy(() => import('./pages/NotFound'))
 const Organizations = lazy(() => import('./pages/Organizations'))
 const Sites = lazy(() => import('./pages/Sites'))
+const ImportInventory = lazy(() => import('./pages/ImportInventory'))
 
 // roles: roles permitidos · needsOrg: requiere una organización activa (el superadmin
 // solo la tiene en modo soporte) · writes: pantalla de escritura, bloqueada en modo soporte.
@@ -46,6 +47,8 @@ function AppRoutes() {
       <Route path="/" element={<PrivateRoute><Dashboard /></PrivateRoute>} />
       <Route path="/extinguishers" element={<PrivateRoute needsOrg><ExtinguisherList /></PrivateRoute>} />
       <Route path="/extinguishers/new" element={<PrivateRoute roles={['admin','superadmin']} needsOrg writes><ExtinguisherForm /></PrivateRoute>} />
+      {/* Sin `writes`: el superadmin importa en modo soporte (puesta en marcha de aeropuertos). */}
+      <Route path="/extinguishers/import" element={<PrivateRoute roles={['admin','superadmin']} needsOrg><ImportInventory /></PrivateRoute>} />
       <Route path="/extinguishers/:id" element={<PrivateRoute roles={['admin','superadmin']} needsOrg><ExtinguisherDetail /></PrivateRoute>} />
       <Route path="/inspect" element={<PrivateRoute needsOrg writes><InspectSession /></PrivateRoute>} />
       <Route path="/reports" element={<PrivateRoute needsOrg><Reports /></PrivateRoute>} />

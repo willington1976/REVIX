@@ -1,0 +1,136 @@
+// Plantilla de Excel del inventario: generarla y leerla. exceljs es pesado: se carga solo aquí y al usarlo.
+// La validación de los datos es del servidor (functions/importInventory.js); esto solo los pasa a texto.
+import { EXTINGUISHER_TYPES } from '../utils/extinguisherTypes'
+import { matchKey } from '../utils/normalize'
+
+export const TEMPLATE_VERSION = 'REVIX-INV-1'
+export const MAX_BYTES = 2 * 1024 * 1024
+export const MAX_ROWS = 1000
+const SHEET = 'Extintores'
+const HIDDEN = '_revix' // versión (A1) y valores de las listas
+const EXAMPLE = 'EJEMPLO-BORRAR'
+
+export const COLUMNS = [
+  { key: 'sede', header: 'Sede', required: true, width: 22, help: 'Nombre de una sede que ya exista. No se crean sedes.' },
+  { key: 'zone', header: 'Zona', required: true, width: 22, help: 'Elige una de la lista o escribe una nueva (se agrega a la sede).' },
+  { key: 'exactLocation', header: 'Ubicación exacta', width: 34, help: 'Dónde está. Ejemplo: Frente a puerta 3, columna izquierda.' },
+  { key: 'serial', header: 'Serial', required: true, width: 18, help: 'No puede repetirse ni existir ya en el inventario.' },
+  { key: 'placa', header: 'Placa', width: 18, help: 'Placa de inventario. Si la escribes, tampoco puede repetirse.' },
+  { key: 'type', header: 'Tipo', required: true, width: 28, help: 'Elige de la lista.' },
+  { key: 'capacity', header: 'Capacidad', required: true, width: 12, help: 'Solo el número. Ejemplo: 10 o 4,5.' },
+  { key: 'capacityUnit', header: 'Unidad', width: 10, help: 'kg, lb o L. Vacío: kg.' },
+  { key: 'expiryDate', header: 'Fecha de recarga', width: 18, date: true, help: 'Cuándo vence la recarga (dd/mm/aaaa).' },
+  { key: 'lastRecharge', header: 'Última recarga', width: 18, date: true, help: 'dd/mm/aaaa.' },
+  { key: 'lastHydroTest', header: 'Último test hidrostático', width: 24, date: true, help: 'dd/mm/aaaa.' },
+  { key: 'hydroIntervalYears', header: 'Intervalo hidrostático (años)', width: 28, help: '5 o 12. Vacío: según el tipo.' },
+  { key: 'homolograma', header: 'Homologación', width: 18, help: 'Vigente, Vencido o Sin homolograma. Puede quedar vacío.' },
+]
+export const headerOf = (key) => COLUMNS.find(c => c.key === key)?.header ?? key
+
+const loadExcel = async () => { const m = await import('exceljs'); return m.default ?? m }
+const letter = (n) => String.fromCharCode(64 + n)
+
+// sites: sedes activas de la organización. La columna Sede solo aparece si hay varias.
+export async function buildTemplate(sites) {
+  const ExcelJS = await loadExcel()
+  const wb = new ExcelJS.Workbook()
+  const columns = COLUMNS.filter(c => c.key !== 'sede' || sites.length > 1)
+
+  const ws = wb.addWorksheet(SHEET, { views: [{ state: 'frozen', ySplit: 1 }] })
+  ws.columns = columns.map(c => ({ header: c.required ? `${c.header} *` : c.header, width: c.width }))
+  ws.getRow(1).font = { bold: true }
+
+  const hidden = wb.addWorksheet(HIDDEN, { state: 'veryHidden' })
+  hidden.getCell('A1').value = TEMPLATE_VERSION
+  const zones = [...new Set(sites.flatMap(s => s.zones || []))]
+  const lists = {
+    sede: sites.map(s => s.name || ''), zone: zones, type: EXTINGUISHER_TYPES, capacityUnit: ['kg', 'lb', 'L'],
+    hydroIntervalYears: [5, 12], homolograma: ['Vigente', 'Vencido', 'Sin homolograma'],
+  }
+  const validations = {}
+  Object.entries(lists).forEach(([key, values], i) => {
+    const col = letter(i + 2)
+    values.forEach((v, row) => { hidden.getCell(`${col}${row + 1}`).value = v })
+    if (!values.length) return
+    const warnOnly = key === 'sede' || key === 'zone'
+    validations[key] = {
+      type: 'list', allowBlank: true, formulae: [`${HIDDEN}!$${col}$1:$${col}$${values.length}`],
+      showErrorMessage: true, errorStyle: warnOnly ? 'warning' : 'stop', errorTitle: 'Valor fuera de la lista',
+      error: warnOnly ? 'No está en la lista. Acepta solo si es correcto.' : 'Elige un valor de la lista.',
+    }
+  })
+
+  const example = {
+    sede: sites[0]?.name, zone: zones[0] ?? 'Bodega', exactLocation: 'Fila de ejemplo: bórrala', serial: EXAMPLE, placa: '',
+    type: 'CO2', capacity: 10, capacityUnit: 'lb', expiryDate: new Date(Date.UTC(2027, 5, 30)), homolograma: 'Vigente', hydroIntervalYears: 5,
+  }
+  for (let row = 2; row <= MAX_ROWS + 1; row++) {
+    columns.forEach((c, i) => {
+      const cell = ws.getCell(row, i + 1)
+      cell.protection = { locked: false }
+      cell.numFmt = c.date ? 'dd/mm/yyyy' : ['serial', 'placa'].includes(c.key) ? '@' : 'General'
+      if (validations[c.key]) cell.dataValidation = validations[c.key]
+      if (row === 2) { cell.value = example[c.key] ?? null; cell.font = { italic: true, color: { argb: 'FF777777' } } }
+    })
+  }
+  await ws.protect('', { formatColumns: true, formatRows: true }) // encabezados bloqueados
+
+  const help = wb.addWorksheet('Instrucciones')
+  help.columns = [{ header: 'Columna', width: 30 }, { header: '¿Obligatoria?', width: 16 }, { header: 'Qué va', width: 80 }]
+  help.getRow(1).font = { bold: true }
+  columns.forEach(c => help.addRow([c.header, c.required ? 'Sí' : 'No', c.help]))
+  help.addRow([])
+  help.addRow([`Borra la fila de ejemplo (${EXAMPLE}). Máximo ${MAX_ROWS} filas y 2 MB. Las fórmulas se ignoran: escribe valores.`])
+
+  return wb.xlsx.writeBuffer()
+}
+
+export class TemplateError extends Error {
+  constructor(message, outdated = false) { super(message); this.outdated = outdated }
+}
+
+function cellText(value) {
+  if (value == null) return ''
+  // exceljs entrega las fechas como medianoche UTC del día escrito: se toman tal cual, sin zona.
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? '' : value.toISOString().slice(0, 10)
+  if (value.richText) return value.richText.map(t => t.text).join('').trim()
+  if (value.text !== undefined) return cellText(value.text) // enlace (correo, URL)
+  return typeof value === 'object' ? '' : String(value).trim()
+}
+
+// -> { rows: [{ row, ...campos en texto }], formulas: [{ row, column }] }
+export async function readInventory(file) {
+  if (!/\.xlsx$/i.test(file.name)) throw new TemplateError('Solo se aceptan archivos .xlsx')
+  if (file.size > MAX_BYTES) throw new TemplateError('El archivo pesa más de 2 MB')
+  const ExcelJS = await loadExcel()
+  const wb = new ExcelJS.Workbook()
+  try { await wb.xlsx.load(await file.arrayBuffer()) }
+  catch { throw new TemplateError('No se pudo leer el archivo: no es un .xlsx válido') }
+
+  const ws = wb.getWorksheet(SHEET)
+  if (!ws || wb.getWorksheet(HIDDEN)?.getCell('A1').value !== TEMPLATE_VERSION) throw new TemplateError('Usa la plantilla actual', true)
+
+  const columns = []
+  ws.getRow(1).eachCell((cell, i) => {
+    const found = COLUMNS.find(c => matchKey(c.header) === matchKey(cellText(cell.value).replace('*', '')))
+    if (found) columns.push([i, found])
+  })
+  if (columns.length < COLUMNS.length - 1) throw new TemplateError('Usa la plantilla actual', true)
+
+  const rows = [], formulas = []
+  ws.eachRow((line, row) => {
+    if (row === 1) return
+    const data = { row }
+    for (const [i, column] of columns) {
+      const { value } = line.getCell(i)
+      // Nunca se usa el resultado guardado de una fórmula.
+      if (value?.formula !== undefined || value?.sharedFormula !== undefined) { formulas.push({ row, column: column.header }); continue }
+      const text = cellText(value)
+      if (text) data[column.key] = text
+    }
+    if (Object.keys(data).length === 1 || matchKey(data.serial) === matchKey(EXAMPLE)) return
+    rows.push(data)
+    if (rows.length > MAX_ROWS) throw new TemplateError(`El archivo tiene más de ${MAX_ROWS} filas`)
+  })
+  return { rows, formulas }
+}

@@ -91,6 +91,8 @@ Todas pasan por `ConfirmSheet` (`src/components/ui/ConfirmSheet.jsx`); una acci�
 | Eliminar usuario | reforzada | ELIMINAR |
 | Eliminar extintor | reforzada | la placa (o el serial) |
 | Eliminar sede | reforzada | el nombre de la sede |
+| Deshacer una importación | reforzada | DESHACER |
+| Importar inventario | normal | |
 | Descartar la inspección sin terminar del dispositivo | reforzada | DESCARTAR |
 | Descartar la sesión guardada | reforzada | DESCARTAR |
 | Pausar encima de otra sesión guardada | reforzada | DESCARTAR |
@@ -137,6 +139,16 @@ La rama `ajustes-admin` (ubicación de las acciones, eliminar sede vacía y conf
 ### Pendiente tras unir plantilla oficial y normalizar escritura (28/12/2026)
 - [ ] Probar el PDF con una inspección real.
 - [ ] Aplicar "Normalizar datos" en producción (superadmin → Cuenta → Organizaciones).
+
+## Importar inventario desde Excel (rama `importar-inventario`)
+`/extinguishers/import` (botón "Importar" en Inventario): admin de la organización y superadmin. **El superadmin importa en modo soporte**: es la única escritura permitida allí (puesta en marcha de aeropuertos). El inspector no entra.
+- **Solo crea extintores nuevos.** Nunca actualiza ni borra los existentes; no toca `reports`, `formatTemplates`, `drafts` ni `users`. No crea sedes; las zonas nuevas sí se agregan a la sede.
+- **Plantilla:** versión `REVIX-INV-1` (celda A1 de la hoja muy oculta `_revix`; `src/lib/inventoryExcel.js`). Al cambiar columnas o listas, subir la versión. Límites: `.xlsx`, 2 MB, 1.000 filas; las fórmulas se ignoran; la fila `EJEMPLO-BORRAR` se salta.
+- **Function `importExtinguishers`** (`functions/importInventory.js`): la única validación. Simula por defecto; `mode: 'confirm'` revalida y escribe en lotes de 500, con ids `{importId}_{n}`. Obligatorios como en el formulario: sede, zona, serial, tipo y capacidad. Serial y placa sin repetir (`matchKey`).
+- **Un campo nuevo en `ExtinguisherForm`** se agrega también en la plantilla, en `validateRow` y en `src/test/extinguisherSchema.js`.
+- **Registro** `organizations/{orgId}/imports/{importId}`: lo leen admin y superadmin; solo escriben las functions.
+- **`undoImport`:** 72 horas; no borra nada si algún extintor aparece en un informe (también como omitido) o en un borrador del servidor. No ve inspecciones que sigan solo en un celular. Borra también los cambios hechos después a esos extintores; sus fotos quedan en Storage. Confirmación reforzada: DESHACER.
+- `exceljs` (MIT) se carga solo en esta pantalla. Excepción a la regla de 500 KB: es un solo archivo de ~930 KB (no se puede dividir) y queda en el precache. `npm audit` lo marca por `unzipper` y `uuid`, que el build del navegador no usa; no importarlo en las functions.
 
 ## Carga diferida y tamaño del paquete
 - **Pantalla nueva:** en `App.jsx` con `lazy(() => import(...))`; solo Hoy e ingreso van en la primera carga. Mientras llega se ve `components/Skeletons.jsx`.

@@ -43,6 +43,7 @@ export default function ExtinguisherList() {
   const navigate = useNavigate()
   const isInspector = profile?.role === 'inspector'
   const canRegister = profile?.role === 'admin' && !readOnly
+  const canImport = ['admin', 'superadmin'].includes(profile?.role) // el superadmin, también en soporte
   const sel = useSiteSelection()
   const [extinguishers, setExtinguishers] = useState([])
   const [loading, setLoading] = useState(true)
@@ -145,6 +146,11 @@ export default function ExtinguisherList() {
           <ActionButton variant="secondary" icon="download" onClick={downloadLabels} disabled={printing}>
             {printing ? 'Generando PDF…' : 'Etiquetas QR (PDF)'}
           </ActionButton>
+        </div>
+      )}
+      {canImport && (
+        <div className="px-4 py-2 lg:p-0">
+          <ActionButton variant="secondary" onClick={()=>navigate('/extinguishers/import')}>Importar</ActionButton>
         </div>
       )}
       {canRegister && (

@@ -87,6 +87,11 @@ service cloud.firestore {
         allow delete: if canAdminWrite(orgId);
       }
 
+      // Registro de importaciones de inventario: solo lo escriben las functions (Admin SDK).
+      match /imports/{importId} {
+        allow read: if isSuperAdmin() || isOrgAdmin(orgId);
+      }
+
       // Borrador de la inspección en curso: uno por usuario (drafts/{uid}).
       // Solo su dueño lo lee y escribe; un admin de la misma empresa puede borrarlo.
       match /drafts/{draftId} {
