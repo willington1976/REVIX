@@ -7,10 +7,11 @@ import { code, freeText, matchKey, properName } from './shared/normalize.js'
 import { MAX_HYDRO_YEARS, UNITS, findAgent, findHomologation, findUnit, parseHydro, suggestedHydroYears } from './shared/catalog.js'
 import { capacityWarnings, parseCapacity } from './shared/capacityRules.js'
 import { todayKey } from './shared/dates.js'
+import { logChange } from './changeLog.js'
 
 export const MAX_ROWS = 1000
 export const UNDO_HOURS = 72
-const BATCH = 500
+const BATCH = 250 // operaciones por lote; un extintor son dos escrituras (él y su registro)
 const RUNNING_MINUTES = 10 // una importación "en curso" más vieja que esto se cortó
 const MAX_LENGTH = { sede: 80, zone: 80, exactLocation: 200, serial: 60, placa: 60, type: 40, capacity: 10 }
 const DATE_FIELDS = ['expiryDate', 'lastRecharge', 'lastHydroTest']
@@ -112,7 +113,9 @@ async function validate(org, rows) {
   const parsed = rows.map((raw, index) => ({ index, row: Number(raw?.row) || index + 2, ...validateRow(raw, sites) }))
 
   for (const field of ['serial', 'placa']) {
-    const existing = new Set(extSnap.docs.map(d => matchKey(d.data()[field])).filter(Boolean))
+    const keys = (docs) => new Set(docs.map(d => matchKey(d.data()[field])).filter(Boolean))
+    const existing = keys(extSnap.docs)
+    const removed = keys(extSnap.docs.filter(d => d.data().deleted === true))
     const inFile = new Map()
     for (const p of parsed) {
       const key = matchKey(p.data[field])
@@ -122,7 +125,8 @@ async function validate(org, rows) {
       for (const p of same) {
         const add = (message) => p.errors.push({ field, message, duplicate: true, value: p.data[field] })
         if (same.length > 1) add(`Repetido en el archivo (filas ${same.map(x => x.row).join(', ')})`)
-        if (existing.has(key)) add('Ya existe en el inventario')
+        if (removed.has(key)) add(`Existe un extintor eliminado con ${field === 'serial' ? 'este serial' : 'esta placa'}; pide al admin que lo restaure`)
+        else if (existing.has(key)) add('Ya existe en el inventario')
       }
     }
   }
@@ -197,9 +201,14 @@ export async function importExtinguishersCore({ db, fv, caller, data }) {
       ...[...bySite].map(([siteId, zones]) => (b) =>
         b.update(who.org.collection('sites').doc(siteId), { zones: fv.arrayUnion(...zones.map(z => z.zone)) })),
       // Mismos campos que ExtinguisherForm, más importId.
-      ...r.valid.map(({ index, data: ext }) => (b) =>
-        b.create(who.org.collection('extinguishers').doc(`${importId}_${index}`),
-          { ...ext, createdAt: fv.serverTimestamp(), createdBy: who.name, active: true, importId })),
+      ...r.valid.map(({ index, data: ext }) => (b) => {
+        const ref = who.org.collection('extinguishers').doc(`${importId}_${index}`)
+        const lastChangeId = logChange(b, ref, {
+          action: 'create', by: who.uid, byName: 'Sistema: importación', at: fv.serverTimestamp(),
+          changes: Object.fromEntries(Object.entries(ext).filter(([, v]) => v !== '').map(([k, v]) => [k, { from: null, to: v }])),
+        })
+        b.create(ref, { ...ext, createdAt: fv.serverTimestamp(), createdBy: who.name, active: true, importId, lastChangeId })
+      }),
     ])
     await record.update({ status: 'done', ...result })
     return summary(importId, result)
@@ -247,7 +256,10 @@ export async function undoImportCore({ db, fv, caller, data }) {
   const sites = new Set((await who.org.collection('sites').get()).docs.map(d => d.id))
   const bySite = Map.groupBy(unused.filter(z => sites.has(z.siteId)), z => z.siteId)
   await commitInChunks(db, [
-    ...mine.map(d => (b) => b.delete(d.ref)),
+    ...mine.map(d => (b) => {
+      logChange(b, d.ref, { action: 'delete', by: who.uid, byName: 'Sistema: deshacer importación', at: fv.serverTimestamp(), changes: {} })
+      b.delete(d.ref)
+    }),
     ...[...bySite].map(([siteId, zones]) => (b) =>
       b.update(who.org.collection('sites').doc(siteId), { zones: fv.arrayRemove(...zones.map(z => z.zone)) })),
     (b) => b.update(record, { status: 'undone', undoneAt: fv.serverTimestamp(), undoneBy: who.name }),

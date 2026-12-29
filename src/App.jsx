@@ -46,10 +46,10 @@ function AppRoutes() {
       <Route path="/login" element={user ? <Navigate to="/" /> : <Login />} />
       <Route path="/" element={<PrivateRoute><Dashboard /></PrivateRoute>} />
       <Route path="/extinguishers" element={<PrivateRoute needsOrg><ExtinguisherList /></PrivateRoute>} />
-      <Route path="/extinguishers/new" element={<PrivateRoute roles={['admin','superadmin']} needsOrg writes><ExtinguisherForm /></PrivateRoute>} />
+      <Route path="/extinguishers/new" element={<PrivateRoute roles={['admin','superadmin','inspector']} needsOrg writes><ExtinguisherForm /></PrivateRoute>} />
       {/* Sin `writes`: el superadmin importa en modo soporte (puesta en marcha de aeropuertos). */}
       <Route path="/extinguishers/import" element={<PrivateRoute roles={['admin','superadmin']} needsOrg><OnlineImport /></PrivateRoute>} />
-      <Route path="/extinguishers/:id" element={<PrivateRoute roles={['admin','superadmin']} needsOrg><ExtinguisherDetail /></PrivateRoute>} />
+      <Route path="/extinguishers/:id" element={<PrivateRoute roles={['admin','superadmin','inspector']} needsOrg><ExtinguisherDetail /></PrivateRoute>} />
       <Route path="/inspect" element={<PrivateRoute needsOrg writes><InspectSession /></PrivateRoute>} />
       <Route path="/reports" element={<PrivateRoute needsOrg><Reports /></PrivateRoute>} />
       <Route path="/users" element={<PrivateRoute roles={['admin','superadmin']} writes><UserManagement /></PrivateRoute>} />

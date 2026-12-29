@@ -55,7 +55,9 @@ describe('normalizeOrgData', () => {
     expect(org).toMatchObject({ stationLeader: 'Ana de la Cruz', icaoCode: 'SKYP', nit: '900.1-2', name: 'Org A' })
     expect(site).toMatchObject({ name: 'Sede principal', address: 'Calle 1', zones: ['Torre', 'Grupo SEI'] })
     expect(e1).toMatchObject({ placa: 'P1', zone: 'Torre', exactLocation: 'Cuarto CCTV' })
-    expect(e3).toEqual({ serial: 'Z-9', capacity: '5' })
+    expect(await read(`organizations/orgA/extinguishers/e1/changes/${e1.lastChangeId}`)).toMatchObject({
+      action: 'update', by: U.sa, byName: 'Sistema: normalización', changes: { placa: { from: 'p1', to: 'P1' } } })
+    expect(e3).toEqual({ serial: 'Z-9', capacity: '5', lastChangeId: expect.any(String) })
     expect(await read('organizations/orgA/reports/r1')).toEqual(report)
     expect(await read('formatTemplates/t1')).toEqual(template)
     expect((await run(U.sa, {})).changes).toEqual([])

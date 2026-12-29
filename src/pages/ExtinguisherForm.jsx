@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { doc, setDoc, serverTimestamp, getDocs } from 'firebase/firestore'
+import { doc, serverTimestamp, getDocs } from 'firebase/firestore'
+import { writeExtinguisher } from '../lib/extinguisherWrite'
+import { deletedClash } from '../utils/deleted'
 import { commit } from '../lib/offlineWrite'
 import { extinguishersCol } from '../lib/paths'
 import { useAuth } from '../contexts/AuthContext'
@@ -24,7 +26,7 @@ const EMPTY = {
 }
 
 export default function ExtinguisherForm() {
-  const { profile, orgId, orgName } = useAuth()
+  const { user, profile, orgId, orgName } = useAuth()
   const sel = useSiteSelection()
   const navigate = useNavigate()
   const [saving, setSaving] = useState(false)
@@ -69,21 +71,22 @@ export default function ExtinguisherForm() {
     try {
       // Serial repetido: se compara en el cliente porque Firestore no ignora mayúsculas ni espacios.
       const all = await getDocs(extinguishersCol(orgId))
+      const gone = deletedClash(all.docs.map(d => d.data()), data)
       const dup = all.docs.find(d => matchKey(d.data().serial) === matchKey(serial))
-      if (dup) {
-        const msg = `Ya existe un extintor con serial "${dup.data().serial}" en el inventario.`
+      if (gone || dup) {
+        const msg = gone || `Ya existe un extintor con serial "${dup.data().serial}" en el inventario.`
         setErrors({ serial: msg, save: msg })
         setSaving(false); return
       }
       const ref = doc(extinguishersCol(orgId)) // id local: el QR se puede generar sin conexión
-      await commit(setDoc(ref, {
+      await commit(writeExtinguisher(ref, 'create', {}, {
         ...data,
         type: finalType,
         zone: finalZone,
         siteId: sel.siteId || '',
         hydroIntervalYears,
         createdAt:serverTimestamp(), createdBy:profile.name||'admin', active:true,
-      }), { ref })
+      }, { uid: user.uid, name: profile.name }), { ref })
       setForm({ ...data, zone: finalZone }) // la confirmación y el QR muestran lo guardado
       setSavedId(ref.id)
     } catch(err) { setErrors({ save: 'Error: '+errorText(err) }) } finally { setSaving(false) }

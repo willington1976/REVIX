@@ -29,6 +29,7 @@ import { ActionButton, ConfirmSheet, DateField, ErrorNote, FieldError, GaugeIllu
 import { formatDate, timeLabel, todayKey } from '../utils/dates'
 import { daysUntil } from '../utils/expiry'
 import { byPlaca } from '../utils/byPlaca'
+import { notDeleted } from '../utils/deleted'
 import { plural } from '../utils/plural'
 import { errorText } from '../lib/errorText'
 import { freeText } from '../utils/normalize'
@@ -75,6 +76,7 @@ export default function InspectSession() {
   const [sessionDate, setSessionDate] = useState(todayKey)
   const [startTime, setStartTime] = useState(() => timeLabel())
   const [rawExt, setRawExt] = useState([])
+  const [removedIds, setRemovedIds] = useState([]) // eliminados: al escanearlos se avisa
   const [loaded, setLoaded] = useState(false) // false = todavía leyendo la caché
   const [inventoryError, setInventoryError] = useState('')
   const [currentExt, setCurrentExt] = useState(null)
@@ -160,7 +162,11 @@ export default function InspectSession() {
     getDocs(extinguishersCol(orgId))
       .then(snap => {
         if (notDownloaded(snap)) setInventoryError(NO_INVENTORY)
-        else setRawExt(snap.docs.map(d=>({id:d.id,...d.data()})))
+        else {
+          const all = snap.docs.map(d=>({id:d.id,...d.data()}))
+          setRawExt(all.filter(notDeleted))
+          setRemovedIds(all.filter(e => !notDeleted(e)).map(e => e.id))
+        }
         setLoaded(true)
       })
       .catch(err => setInventoryError('No se pudo cargar el inventario: ' + errorText(err)))
@@ -204,10 +210,17 @@ export default function InspectSession() {
           setTimeout(() => { lockRef.current = false; setScanError('') }, 2500)
           return
         }
+        const removedMsg = 'Este extintor fue eliminado del inventario'
+        if (removedIds.includes(payload.extinguisherId)) {
+          setScanError(removedMsg)
+          setTimeout(() => { lockRef.current = false; setScanError('') }, 2500)
+          return
+        }
         try {
           await qr.stop()
           const snap = await getDoc(extinguisherDoc(orgId,payload.extinguisherId))
           if (!snap.exists()) { setScanError('Extintor no encontrado'); lockRef.current = false; return }
+          if (!notDeleted(snap.data())) { setScanError(removedMsg); lockRef.current = false; return }
           if (sel.multiple && sel.siteId && snap.data().siteId !== sel.siteId) {
             setScanError('Este extintor pertenece a otra sede'); lockRef.current = false; return
           }

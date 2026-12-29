@@ -28,6 +28,31 @@ service cloud.firestore {
     // Escritura reservada al admin de la org: org activa (el superadmin siempre puede)
     function canAdminWrite(orgId) { return isSuperAdmin() || (isOrgAdmin(orgId) && orgIsActive(orgId)); }
 
+    // ── Extintores y su historial ────────────────────────────────
+    function canWriteExt(orgId) { return sameOrg(orgId) && orgIsActive(orgId); }
+    function changedKeys() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    // El registro al que apunta lastChangeId, como queda al final del lote.
+    function logAfter(orgId, extId) {
+      return getAfter(/databases/$(database)/documents/organizations/$(orgId)/extinguishers/$(extId)/changes/$(request.resource.data.lastChangeId)).data;
+    }
+    // at == request.time: el registro es de ESTA escritura, no uno anterior.
+    function logged(orgId, extId, action) {
+      return logAfter(orgId, extId).by == request.auth.uid
+        && logAfter(orgId, extId).at == request.time
+        && logAfter(orgId, extId).action == action;
+    }
+    function softDeletes() {
+      return resource.data.get('deleted', false) != true
+        && request.resource.data.get('deleted', false) == true
+        && request.resource.data.deletedBy == request.auth.uid
+        && request.resource.data.deletedAt == request.time;
+    }
+    function restores() {
+      return resource.data.get('deleted', false) == true
+        && request.resource.data.get('deleted', true) == false
+        && !request.resource.data.keys().hasAny(['deletedAt', 'deletedBy']);
+    }
+
     // ── Plantilla oficial de una organización ────────────────────
     // Al asignar o quitar templateId, templateUsage debe quedar al día en el mismo batch.
     function usedBy(templateId, orgId) {
@@ -67,11 +92,41 @@ service cloud.firestore {
         allow create, update, delete: if canAdminWrite(orgId);
       }
 
+      // Admin e inspector registran, editan y eliminan (recuperable) los de SU organización activa.
+      // Toda escritura va con su registro en changes/ en el mismo lote. El superadmin no escribe desde
+      // el navegador (modo soporte: solo lectura); la importación va por functions.
       match /extinguishers/{extId} {
         allow read: if canRead(orgId);
-        // La interfaz solo deja registrar/editar extintores al admin; la inspección
-        // (InspectSession) únicamente lee extintores y escribe informes y borradores.
-        allow create, update, delete: if canAdminWrite(orgId);
+        allow create: if canWriteExt(orgId)
+          && request.resource.data.get('orgId', orgId) == orgId
+          && request.resource.data.createdAt == request.time
+          && !request.resource.data.keys().hasAny(['importId', 'deleted', 'deletedAt', 'deletedBy'])
+          && logged(orgId, extId, 'create');
+        allow update: if canWriteExt(orgId)
+          && !changedKeys().hasAny(['orgId', 'createdAt', 'createdBy', 'importId'])
+          && ((!changedKeys().hasAny(['deleted', 'deletedAt', 'deletedBy']) && logged(orgId, extId, 'update'))
+            || (softDeletes() && logged(orgId, extId, 'delete'))
+            || (isOrgAdmin(orgId) && restores() && logged(orgId, extId, 'restore')))
+          // Ningún campo cambia sin figurar en el registro.
+          && changedKeys().difference(['lastChangeId', 'updatedAt', 'deletedAt', 'deletedBy'].toSet())
+               .hasOnly(logAfter(orgId, extId).changes.keys());
+        // Eliminar definitivamente.
+        allow delete: if isOrgAdmin(orgId) && orgIsActive(orgId);
+
+        // Historial: solo se crea, junto con la escritura del extintor. Nadie lo edita ni lo borra.
+        match /changes/{changeId} {
+          allow read: if canRead(orgId);
+          allow create: if canWriteExt(orgId)
+            && getAfter(/databases/$(database)/documents/organizations/$(orgId)/extinguishers/$(extId))
+                 .data.get('lastChangeId', null) == changeId
+            && request.resource.data.keys().hasOnly(['action', 'by', 'byName', 'at', 'changes', 'reason'])
+            && request.resource.data.action in ['create', 'update', 'delete', 'restore']
+            && request.resource.data.by == request.auth.uid
+            && request.resource.data.at == request.time
+            && request.resource.data.changes is map
+            && request.resource.data.byName is string
+            && !request.resource.data.byName.matches('Sistema:.*'); // reservado a las functions
+        }
       }
 
       match /reports/{reportId} {

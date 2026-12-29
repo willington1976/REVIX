@@ -3,6 +3,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { Link, useNavigate } from 'react-router-dom'
 import { getDoc, getDocs, query, where } from 'firebase/firestore'
 import { draftDoc, extinguishersCol, reportsCol, orgsCol } from '../lib/paths'
+import { notDeleted } from '../utils/deleted'
 import { loadPending } from '../lib/pendingInspection'
 import { NO_INVENTORY, notDownloaded } from '../lib/offlineCache'
 import { notifyExpiry } from '../lib/expiryNotification'
@@ -54,7 +55,7 @@ export default function Dashboard() {
       ])
       if (!alive) return
       const missing = !extSnap || notDownloaded(extSnap)
-      const extinguishers = extSnap ? extSnap.docs.map(d => ({ id:d.id, ...d.data() })) : []
+      const extinguishers = extSnap ? extSnap.docs.map(d => ({ id:d.id, ...d.data() })).filter(notDeleted) : []
       setData({ orgId, missing, extinguishers, reports: reportsSnap.docs.map(d => d.data()), local, cloud })
       notifyExpiry(extinguishers, orgName)
     }

@@ -56,10 +56,13 @@ describe('migrateCatalog', () => {
   it('aplicar convierte; lo desconocido, los informes, borradores, plantillas y usuarios no cambian', async () => {
     const before = await snapshot()
     await run(U.sa, { apply: true })
+    const e1 = await read(paths[0])
+    expect(await read(`${paths[0]}/changes/${e1.lastChangeId}`)).toMatchObject({
+      action: 'update', by: U.sa, byName: 'Sistema: actualización del catálogo', changes: { capacityUnit: { from: 'Lbs', to: 'lb' } } })
     expect(await read(paths[0])).toMatchObject({ type: 'pqs_abc', capacityUnit: 'lb', hydroIntervalYears: 12, homolograma: 'sin_holograma' })
     expect(await read(paths[1])).toMatchObject({ type: 'agua', capacityUnit: 'L', hydroIntervalYears: 5, homolograma: 'vencida' })
     expect(await read(paths[2])).toEqual({ serial: 'e3', ...OLD.e3 })
-    expect(await read(paths[3])).toEqual({ serial: 'e4', type: 'solkaflam', capacityUnit: 'g' })
+    expect(await read(paths[3])).toEqual({ serial: 'e4', type: 'solkaflam', capacityUnit: 'g', lastChangeId: expect.any(String) })
     expect((await snapshot()).slice(paths.length)).toEqual(before.slice(paths.length))
     expect((await run(U.sa, {})).changes).toEqual([])
   })
