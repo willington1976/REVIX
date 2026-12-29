@@ -1,17 +1,17 @@
 import { describe, it, expect } from 'vitest'
 import { toOptionState, fromOptionState, zoneModel, zoneValue } from './otherOption'
-import { EXTINGUISHER_TYPES } from './extinguisherTypes'
+const OPTIONS = ['CO2', 'Agua', 'Otro']
 
 describe('otherOption', () => {
   it('valor de la lista -> selección directa', () => {
-    expect(toOptionState('CO2', EXTINGUISHER_TYPES)).toEqual({ choice: 'CO2', custom: '' })
+    expect(toOptionState('CO2', OPTIONS)).toEqual({ choice: 'CO2', custom: '' })
   })
   it('valor libre -> "Otro" con texto precargado', () => {
-    expect(toOptionState('Halón 1301', EXTINGUISHER_TYPES)).toEqual({ choice: 'Otro', custom: 'Halón 1301' })
+    expect(toOptionState('Halón 1301', OPTIONS)).toEqual({ choice: 'Otro', custom: 'Halón 1301' })
   })
   it('ida y vuelta no altera el valor guardado', () => {
     for (const v of ['CO2', 'Halón 1301', 'Otro', '']) {
-      expect(fromOptionState(toOptionState(v, EXTINGUISHER_TYPES))).toBe(v)
+      expect(fromOptionState(toOptionState(v, OPTIONS))).toBe(v)
     }
   })
   it('"Otro" sin texto guarda "Otro"', () => {

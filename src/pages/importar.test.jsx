@@ -36,7 +36,7 @@ describe('Formulario manual: esquema que replica la importación', () => {
     const el = await render(<ExtinguisherForm />)
     await type(el.querySelector('input[placeholder="EXT-001"]'), 's-1')
     await type(el.querySelector('input[placeholder^="Ej: Bodega"]'), 'torre')
-    await type(el.querySelector('select'), 'CO2')
+    await type(el.querySelector('select'), 'co2')
     await type(el.querySelector('input[placeholder="5"]'), '10')
     await click(button(el, 'Guardar y generar QR'))
     expect(el.textContent).toContain('Campo obligatorio') // falta la ubicación exacta

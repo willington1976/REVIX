@@ -4,6 +4,7 @@ import { REVIX_LOGO } from './revixLogo'
 import { resolveSignatureLabels } from './signatureLabels'
 import { formatDate } from './dates'
 import { titleName } from './signers'
+import { findAgent, findHomologation } from './catalog'
 
 // Réplica del formato oficial MSER 5.0-12-006 v04 (docs/formatos/MSER-5.0-12-006-v04.docx).
 // La estructura no se modifica: por organización solo cambian el logo, los tres valores de
@@ -43,8 +44,12 @@ function chk(val) {
   return '--'
 }
 
+// El formato marca el agente con "X" en una casilla; no imprime su nombre.
 function tipoBucket(type) {
   if (!type) return {pos:'',sol:'',co2:'',agua:'',otro:''}
+  const column = findAgent(type)?.column
+  if (column) return {pos:'',sol:'',co2:'',agua:'',otro:'', [column === 'pqs' ? 'pos' : column]:'X'}
+  // Texto libre que no está en el catálogo (también en informes anteriores).
   const t = type.toUpperCase()
   if (t.includes('CO2'))                                         return {pos:'',sol:'',co2:'X',agua:'',otro:''}
   if (t.includes('AGUA'))                                        return {pos:'',sol:'',co2:'',agua:'X',otro:''}
@@ -202,7 +207,7 @@ export function generateInspectionPDF(inspection, extinguishers, omitidos=[], br
       chk(e.checks?.signage),
       e.placa||'',
       formatDate(e.lastHydroTest),
-      e.homolograma&&e.homolograma!=='sin_homolograma'?e.homolograma.replace(/_/g,' ').toUpperCase():'',
+      findHomologation(e.homolograma)?.pdf ?? String(e.homolograma||'').replace(/_/g,' ').toUpperCase(),
       e.novedad||'',
       inspectors,
     ]

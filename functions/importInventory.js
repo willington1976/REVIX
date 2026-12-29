@@ -4,7 +4,7 @@
 // `fv` es FieldValue: se inyecta para que coincida con el SDK de `db` (ver las pruebas).
 import { HttpsError } from 'firebase-functions/v2/https'
 import { code, freeText, matchKey, properName } from './shared/normalize.js'
-import { EXTINGUISHER_TYPES, defaultHydroYears } from './shared/extinguisherTypes.js'
+import { MAX_HYDRO_YEARS, UNITS, findAgent, findHomologation, findUnit, parseHydro, suggestedHydroYears } from './shared/catalog.js'
 import { capacityWarnings } from './shared/capacityRules.js'
 import { todayKey } from './shared/dates.js'
 
@@ -12,16 +12,12 @@ export const MAX_ROWS = 1000
 export const UNDO_HOURS = 72
 const BATCH = 500
 const RUNNING_MINUTES = 10 // una importación "en curso" más vieja que esto se cortó
-const UNITS = ['kg', 'lb', 'L']
-const HOMOLOGATION = ['vigente', 'vencido', 'sin_homolograma']
 const MAX_LENGTH = { sede: 80, zone: 80, exactLocation: 200, serial: 60, placa: 60, type: 40, capacity: 10 }
 const DATE_FIELDS = ['expiryDate', 'lastRecharge', 'lastHydroTest']
 
 const invalid = (msg) => new HttpsError('invalid-argument', msg)
 const blocked = (msg) => new HttpsError('failed-precondition', msg)
 const str = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '')
-const looseKey = (v) => matchKey(String(v).replace(/_/g, ' '))
-const pick = (value, options) => options.find(o => looseKey(o) === looseKey(value))
 
 // Superadmin, o admin activo de ESA organización (y con la organización activa).
 async function authorize({ db, caller, data }) {
@@ -61,7 +57,8 @@ function validateRow(raw, sites) {
   if (!data.zone) fail('zone', 'Campo obligatorio')
   if (!data.exactLocation) fail('exactLocation', 'Campo obligatorio')
 
-  data.type = pick(v.type, EXTINGUISHER_TYPES)
+  const agent = findAgent(v.type)
+  data.type = agent?.code
   if (!data.type) fail('type', v.type ? 'Tipo no permitido: usa la lista' : 'Campo obligatorio')
 
   const capacity = v.capacity.replace(',', '.')
@@ -69,8 +66,8 @@ function validateRow(raw, sites) {
   else if (!/^\d+(\.\d+)?$/.test(capacity) || !(Number(capacity) > 0)) fail('capacity', 'Debe ser un número mayor que 0')
   data.capacity = capacity
 
-  data.capacityUnit = v.capacityUnit ? pick(v.capacityUnit, UNITS) : 'kg'
-  if (!data.capacityUnit) fail('capacityUnit', 'Unidad no permitida: kg, lb o L')
+  data.capacityUnit = v.capacityUnit ? findUnit(v.capacityUnit)?.code : 'kg'
+  if (!data.capacityUnit) fail('capacityUnit', `Unidad no permitida: ${UNITS.map(u => u.code).join(', ')}`)
 
   for (const k of DATE_FIELDS) {
     data[k] = v[k] ? parseDate(v[k]) : ''
@@ -82,11 +79,13 @@ function validateRow(raw, sites) {
   for (const k of ['lastRecharge', 'lastHydroTest']) if (data[k] > today) fail(k, 'No puede ser posterior a hoy')
   if (data.expiryDate && data.lastRecharge && data.expiryDate <= data.lastRecharge) fail('expiryDate', 'Debe ser posterior a la última recarga')
 
-  const years = v.hydroIntervalYears ? Number(v.hydroIntervalYears) : defaultHydroYears(data.type)
-  if (!Number.isInteger(years) || years < 1 || years > 50) fail('hydroIntervalYears', 'Debe ser un número entero de años')
+  // Vacío: el sugerido por el agente. La familia PQS no tiene sugerido y hay que elegir.
+  const years = v.hydroIntervalYears ? parseHydro(v.hydroIntervalYears) : agent ? suggestedHydroYears(agent.code) : null
+  if (years === null && v.hydroIntervalYears) fail('hydroIntervalYears', `Escribe los años (1 a ${MAX_HYDRO_YEARS}) o "No aplica"`)
+  else if (years === null && agent) fail('hydroIntervalYears', `Obligatorio para ${agent.label}: elige 5 años, 12 años o No aplica`)
   data.hydroIntervalYears = years
 
-  data.homolograma = v.homolograma ? pick(v.homolograma, HOMOLOGATION) : ''
+  data.homolograma = v.homolograma ? findHomologation(v.homolograma)?.code : ''
   if (data.homolograma === undefined) fail('homolograma', 'Valor no permitido: usa la lista')
 
   // La sede debe existir: no se crean sedes.

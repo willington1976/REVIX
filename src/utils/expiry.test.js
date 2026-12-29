@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { daysUntil, levelFor, hydroIntervalYears, hydroExpiryDate, worstStatus, alertChecks } from './expiry'
-import { defaultHydroYears } from './extinguisherTypes'
+import { fallbackHydroYears } from './catalog'
 
 const NOW = new Date('2026-06-01T12:00:00Z') // 1 de junio en Colombia
 
@@ -27,11 +27,11 @@ describe('daysUntil', () => {
 
 describe('intervalo hidrostático', () => {
   it('por tipo: PQS, Halotron y Clase D = 12; el resto = 5', () => {
-    expect(defaultHydroYears('PQS (Polvo Químico Seco)')).toBe(12)
-    expect(defaultHydroYears('Halotron')).toBe(12)
-    expect(defaultHydroYears('Clase D')).toBe(12)
+    expect(fallbackHydroYears('PQS (Polvo Químico Seco)')).toBe(12)
+    expect(fallbackHydroYears('Halotron')).toBe(12)
+    expect(fallbackHydroYears('Clase D')).toBe(12)
     for (const t of ['CO2', 'Agua', 'Espuma AFFF', 'Otro', 'Halón 1301', undefined]) {
-      expect(defaultHydroYears(t)).toBe(5)
+      expect(fallbackHydroYears(t)).toBe(5)
     }
   })
   it('hydroIntervalYears prioriza el valor del extintor', () => {

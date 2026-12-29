@@ -7,15 +7,20 @@ import { useNavigate } from 'react-router-dom'
 import { QRCodeCanvas as QRCode } from 'qrcode.react'
 import { encodeQRPayload } from '../utils/qrHelpers'
 import { TopBar, AppFooter } from '../components/AppShell'
-import { EXTINGUISHER_TYPES, defaultHydroYears } from '../utils/extinguisherTypes'
-import { fromOptionState, zoneModel, zoneValue } from '../utils/otherOption'
+import { agentState, agentValue, findAgent, hydroState, hydroValue, suggestedHydroYears } from '../utils/catalog'
+import { AgentField, CapacityFields, HomologationField, HydroField } from '../components/CatalogFields'
+import { zoneModel, zoneValue } from '../utils/otherOption'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
 import { ActionButton, DateField, ErrorNote, Field, FieldError, PlatePicture, Section, inputCls, typed } from '../components/ui'
 import { errorText } from '../lib/errorText'
 import { code, freeText, matchKey, properName } from '../utils/normalize'
 
-const TYPES = EXTINGUISHER_TYPES
+const EMPTY = {
+  serial:'', placa:'', zone:'', exactLocation:'',
+  capacity:'', capacityUnit:'kg', expiryDate:'', lastRecharge:'',
+  lastHydroTest:'', homolograma:''
+}
 
 export default function ExtinguisherForm() {
   const { profile, orgId, orgName } = useAuth()
@@ -23,18 +28,25 @@ export default function ExtinguisherForm() {
   const navigate = useNavigate()
   const [saving, setSaving] = useState(false)
   const [savedId, setSavedId] = useState(null)
-  const [customType, setCustomType] = useState('')
-  const [form, setForm] = useState({
-    serial:'', placa:'', zone:'', exactLocation:'', type:'',
-    capacity:'', capacityUnit:'kg', expiryDate:'', lastRecharge:'',
-    lastHydroTest:'', hydroIntervalYears:'', homolograma:''
-  })
+  const [typeSel, setTypeSel] = useState(agentState(''))
+  const [hydro, setHydro] = useState(hydroState(''))
+  const [form, setForm] = useState(EMPTY)
   const [errors, setErrors] = useState({})
   const set = (k,v) => { setForm(p=>({...p,[k]:v})); setErrors({}) }
   const zm = zoneModel(sel.site?.zones, form.zone) // zonas de la sede elegida
 
+  // Al cambiar de agente se sugieren unidad e intervalo; ambos se pueden cambiar.
+  const chooseType = (next) => {
+    setTypeSel(next); setErrors({})
+    if (next.choice === typeSel.choice) return
+    setHydro(hydroState(next.choice && suggestedHydroYears(next.choice)))
+    const unit = findAgent(next.choice)?.unit
+    if (unit) set('capacityUnit', unit)
+  }
+
   const handleSave = async () => {
-    const finalType = fromOptionState({choice:form.type, custom:customType})
+    const finalType = agentValue(typeSel)
+    const hydroIntervalYears = hydroValue(hydro)
     const finalZone = properName(form.zone)
     const serial = code(form.serial)
     const data = { ...form, serial, placa: code(form.placa), exactLocation: freeText(form.exactLocation) }
@@ -44,6 +56,7 @@ export default function ExtinguisherForm() {
     if (!data.exactLocation) found.exactLocation = 'Campo obligatorio'
     if (!finalType) found.type = 'Campo obligatorio'
     if (!form.capacity) found.capacity = 'Campo obligatorio'
+    if (!hydroIntervalYears) found.hydro = hydro.choice === 'otro' ? 'Escribe los años (1 a 30)' : 'Elige el intervalo'
     if (sel.sites.length>0 && !sel.siteId) found.site = 'Selecciona la sede'
     if (Object.keys(found).length) found.save = 'Completa los campos obligatorios'
     setErrors(found)
@@ -64,7 +77,7 @@ export default function ExtinguisherForm() {
         type: finalType,
         zone: finalZone,
         siteId: sel.siteId || '',
-        hydroIntervalYears: Number(form.hydroIntervalYears) || defaultHydroYears(finalType),
+        hydroIntervalYears,
         createdAt:serverTimestamp(), createdBy:profile.name||'admin', active:true,
       }), { ref })
       setForm({ ...data, zone: finalZone }) // la confirmación y el QR muestran lo guardado
@@ -103,7 +116,7 @@ export default function ExtinguisherForm() {
           <ErrorNote>{errors.download}</ErrorNote>
           <ActionButton variant="primary" size="lg" icon="download" onClick={downloadQR}>Descargar QR (PDF)</ActionButton>
           <ActionButton variant="secondary" icon="plus"
-            onClick={()=>{ setSavedId(null); setForm({serial:'',placa:'',zone:'',exactLocation:'',type:'',capacity:'',capacityUnit:'kg',expiryDate:'',lastRecharge:'',lastHydroTest:'',hydroIntervalYears:'',homolograma:''}); setCustomType('') }}>
+            onClick={()=>{ setSavedId(null); setForm(EMPTY); setTypeSel(agentState('')); setHydro(hydroState('')) }}>
             Registrar otro extintor
           </ActionButton>
         </div>
@@ -127,30 +140,9 @@ export default function ExtinguisherForm() {
               <input {...typed.code} value={form.placa} onChange={e=>set('placa',e.target.value)} placeholder="PLACA-001" className={`${inputCls} num`}/>
             </Field>
           </div>
-          <Field label="Tipo *" error={form.type==='Otro' ? '' : errors.type}>
-            <select value={form.type} onChange={e=>setForm(p=>({...p,type:e.target.value,hydroIntervalYears:defaultHydroYears(e.target.value)}))} className={inputCls}>
-              <option value="">Selecciona tipo</option>
-              {TYPES.map(t=><option key={t} value={t}>{t}</option>)}
-            </select>
-          </Field>
-          {form.type==='Otro' && (
-            <Field label="Especifica el tipo" error={errors.type}>
-              <input value={customType} onChange={e=>setCustomType(e.target.value)}
-                placeholder="Ej: Halón 1301, Agua nebulizada..." className={inputCls}/>
-            </Field>
-          )}
-          <div className="grid grid-cols-[1fr_7rem] gap-3.5">
-            <Field label="Capacidad *" error={errors.capacity}>
-              <input type="number" value={form.capacity} onChange={e=>set('capacity',e.target.value)} placeholder="5" className={`${inputCls} num`}/>
-            </Field>
-            <Field label="Unidad">
-              <select value={form.capacityUnit} onChange={e=>set('capacityUnit',e.target.value)} className={inputCls}>
-                <option value="kg">kg</option>
-                <option value="lb">lb</option>
-                <option value="L">L</option>
-              </select>
-            </Field>
-          </div>
+          <AgentField label="Tipo *" value={typeSel} onChange={chooseType} error={errors.type}/>
+          <CapacityFields label="Capacidad *" type={typeSel.choice} capacity={form.capacity} unit={form.capacityUnit}
+            onCapacity={v=>set('capacity',v)} onUnit={v=>set('capacityUnit',v)} error={errors.capacity}/>
         </Section>
 
         {/* Sección: Ubicación */}
@@ -190,20 +182,8 @@ export default function ExtinguisherForm() {
             <DateField label="Recarga" value={form.expiryDate} onChange={e=>set('expiryDate',e.target.value)}/>
             <DateField label="Última recarga" value={form.lastRecharge} onChange={e=>set('lastRecharge',e.target.value)}/>
             <DateField label="Último test hidrostático" value={form.lastHydroTest} onChange={e=>set('lastHydroTest',e.target.value)}/>
-            <Field label="Intervalo hidrostático (años)">
-              <input type="number" min="1" value={form.hydroIntervalYears}
-                onChange={e=>set('hydroIntervalYears',e.target.value)}
-                placeholder={String(defaultHydroYears(form.type))} className={`${inputCls} num`}/>
-              <p className="text-[14px] text-ink-2 mt-1.5">5 años si es de cartucho o cilindro de acero inoxidable</p>
-            </Field>
-            <Field label="Homolograma">
-              <select value={form.homolograma} onChange={e=>set('homolograma',e.target.value)} className={inputCls}>
-                <option value="">Selecciona</option>
-                <option value="vigente">Vigente</option>
-                <option value="vencido">Vencido</option>
-                <option value="sin_homolograma">Sin homolograma</option>
-              </select>
-            </Field>
+            <HydroField value={hydro} onChange={v=>{ setHydro(v); setErrors({}) }} error={errors.hydro}/>
+            <HomologationField value={form.homolograma} onChange={v=>set('homolograma',v)}/>
           </div>
         </Section>
 

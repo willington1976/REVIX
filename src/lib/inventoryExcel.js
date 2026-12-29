@@ -1,9 +1,9 @@
 // Plantilla de Excel del inventario: generarla y leerla. exceljs es pesado: se carga solo aquí y al usarlo.
 // La validación de los datos es del servidor (functions/importInventory.js); esto solo los pasa a texto.
-import { EXTINGUISHER_TYPES } from '../utils/extinguisherTypes'
+import { AGENTS, HOMOLOGATION, HYDRO, MAX_HYDRO_YEARS, UNITS, findAgent } from '../utils/catalog'
 import { matchKey } from '../utils/normalize'
 
-export const TEMPLATE_VERSION = 'REVIX-INV-2'
+export const TEMPLATE_VERSION = 'REVIX-INV-3'
 export const MAX_BYTES = 2 * 1024 * 1024
 export const MAX_ROWS = 1000
 const SHEET = 'Extintores'
@@ -17,13 +17,13 @@ export const COLUMNS = [
   { key: 'serial', header: 'Serial', required: true, width: 18, help: 'No puede repetirse ni existir ya en el inventario.' },
   { key: 'placa', header: 'Placa', width: 18, help: 'Placa de inventario. Si la escribes, tampoco puede repetirse.' },
   { key: 'type', header: 'Tipo', required: true, width: 28, help: 'Elige de la lista.' },
-  { key: 'capacity', header: 'Capacidad', required: true, width: 12, help: 'Solo el número. Ejemplo: 10 o 4,5.' },
-  { key: 'capacityUnit', header: 'Unidad', width: 10, help: 'kg, lb o L. Vacío: kg.' },
+  { key: 'capacity', header: 'Capacidad', required: true, width: 12, help: 'Solo el número. Ejemplo: 10 o 4,5 (en gramos, sin punto de miles: 2500). La lista sugiere las habituales del tipo; puedes escribir otra.' },
+  { key: 'capacityUnit', header: 'Unidad', width: 10, help: 'lb, kg, g, L o gal. Vacío: kg.' },
   { key: 'expiryDate', header: 'Próxima recarga (vence)', width: 26, date: true, help: 'La fecha FUTURA en que vence la carga actual (dd/mm/aaaa). Debe ser posterior a "Última recarga".' },
   { key: 'lastRecharge', header: 'Última recarga', width: 18, date: true, help: 'La fecha PASADA en que se recargó por última vez (dd/mm/aaaa). No puede ser posterior a hoy.' },
   { key: 'lastHydroTest', header: 'Último test hidrostático', width: 24, date: true, help: 'dd/mm/aaaa. No puede ser posterior a hoy.' },
-  { key: 'hydroIntervalYears', header: 'Intervalo hidrostático (años)', width: 28, help: '5 o 12. Vacío: según el tipo.' },
-  { key: 'homolograma', header: 'Homologación', width: 18, help: 'Vigente, Vencido o Sin homolograma. Puede quedar vacío.' },
+  { key: 'hydroIntervalYears', header: 'Intervalo hidrostático (años)', width: 28, help: `5 años, 12 años, No aplica u otro número de años (1 a ${MAX_HYDRO_YEARS}). Vacío: según el tipo; obligatorio para PQS y Purple-K.` },
+  { key: 'homolograma', header: 'Homologación', width: 18, help: 'Elige de la lista. Puede quedar vacío.' },
 ]
 export const headerOf = (key) => COLUMNS.find(c => c.key === key)?.header ?? key
 
@@ -44,15 +44,15 @@ export async function buildTemplate(sites) {
   hidden.getCell('A1').value = TEMPLATE_VERSION
   const zones = [...new Set(sites.flatMap(s => s.zones || []))]
   const lists = {
-    sede: sites.map(s => s.name || ''), zone: zones, type: EXTINGUISHER_TYPES, capacityUnit: ['kg', 'lb', 'L'],
-    hydroIntervalYears: [5, 12], homolograma: ['Vigente', 'Vencido', 'Sin homolograma'],
+    sede: sites.map(s => s.name || ''), zone: zones, type: AGENTS.map(a => a.excel), capacityUnit: UNITS.map(u => u.excel),
+    hydroIntervalYears: HYDRO.filter(h => h.code !== 'otro').map(h => h.excel), homolograma: HOMOLOGATION.map(h => h.excel),
   }
   const validations = {}
   Object.entries(lists).forEach(([key, values], i) => {
     const col = letter(i + 2)
     values.forEach((v, row) => { hidden.getCell(`${col}${row + 1}`).value = v })
     if (!values.length) return
-    const warnOnly = key === 'sede' || key === 'zone'
+    const warnOnly = ['sede', 'zone', 'hydroIntervalYears'].includes(key) // el intervalo admite otro número
     validations[key] = {
       type: 'list', allowBlank: true, formulae: [`${HIDDEN}!$${col}$1:$${col}$${values.length}`],
       showErrorMessage: true, errorStyle: warnOnly ? 'warning' : 'stop', errorTitle: 'Valor fuera de la lista',
@@ -60,9 +60,28 @@ export async function buildTemplate(sites) {
     }
   })
 
+  // Capacidades sugeridas, una fila por agente en el mismo orden de la lista de tipos: la lista de
+  // Capacidad depende del tipo de su fila. Sin sugerencias (o sin tipo) la celda se valida contra sí misma.
+  const FIRST = 'I', COUNT = 'H' // columnas libres de la hoja oculta
+  AGENTS.forEach((a, row) => {
+    const line = hidden.getRow(row + 1)
+    line.getCell(COUNT).value = a.capacities.length
+    a.capacities.forEach((c, i) => { line.getCell(9 + i).value = c })
+  })
+  const at = (key) => `$${letter(columns.findIndex(c => c.key === key) + 1)}`
+  const types = `${HIDDEN}!$${letter(Object.keys(lists).indexOf('type') + 2)}$1:$${letter(Object.keys(lists).indexOf('type') + 2)}$${AGENTS.length}`
+  const capacityList = (row) => {
+    const type = `${at('type')}${row}`, found = `MATCH(${type},${types},0)`
+    return {
+      type: 'list', allowBlank: true, showErrorMessage: true, errorStyle: 'warning', errorTitle: 'Capacidad poco común',
+      error: 'No está entre las habituales de este tipo. Acepta si es correcta.',
+      formulae: [`IF(COUNTIFS(${types},${type},${HIDDEN}!$${COUNT}$1:$${COUNT}$${AGENTS.length},">0"),OFFSET(${HIDDEN}!$${FIRST}$1,${found}-1,0,1,INDEX(${HIDDEN}!$${COUNT}:$${COUNT},${found})),${at('capacity')}${row})`],
+    }
+  }
+
   const example = {
     sede: sites[0]?.name, zone: zones[0] ?? 'Bodega', exactLocation: 'Fila de ejemplo: bórrala', serial: EXAMPLE, placa: '',
-    type: 'CO2', capacity: 10, capacityUnit: 'lb', expiryDate: new Date(Date.UTC(2027, 5, 30)), homolograma: 'Vigente', hydroIntervalYears: 5,
+    type: findAgent('co2').excel, capacity: 10, capacityUnit: 'lb', expiryDate: new Date(Date.UTC(2027, 5, 30)), homolograma: 'Vigente', hydroIntervalYears: '5 años',
   }
   for (let row = 2; row <= MAX_ROWS + 1; row++) {
     columns.forEach((c, i) => {
@@ -70,6 +89,7 @@ export async function buildTemplate(sites) {
       cell.protection = { locked: false }
       cell.numFmt = c.date ? 'dd/mm/yyyy' : ['serial', 'placa'].includes(c.key) ? '@' : 'General'
       if (validations[c.key]) cell.dataValidation = validations[c.key]
+      if (c.key === 'capacity') cell.dataValidation = capacityList(row)
       if (row === 2) { cell.value = example[c.key] ?? null; cell.font = { italic: true, color: { argb: 'FF777777' } } }
     })
   }

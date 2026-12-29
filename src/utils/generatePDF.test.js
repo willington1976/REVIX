@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { AGENTS } from './catalog'
 import { generateInspectionPDF } from './generatePDF'
 import { dateKey } from './dates'
 
@@ -67,6 +69,40 @@ describe('generateInspectionPDF', () => {
       printed: { signers: { inspector: 'willington peña montenegro', second: 'ana ruiz', officer: 'carla núñez', leader: 'luis mora' } } }, [item]))
     for (const s of ['Willington Peña Montenegro \x96 Ana Ruiz', 'Carla Núñez', 'Luis Mora']) expect(t).toContain(s)
     expect(t).not.toContain('willington')
+  })
+  it('imprime el texto `pdf` de la homologación y la unidad guardada', () => {
+    const t = text(generateInspectionPDF(insp, [{ ...item, homolograma: 'no_aplica', capacity: '9000 g' }, { ...item, homolograma: 'vencida', capacity: '2.5 gal' }]))
+    for (const s of ['(N/A)', '(VENCIDO)', '(9000 g)', '(2.5 gal)']) expect(t).toContain(s)
+    expect(t).not.toContain('no_aplica')
+  })
+  it('un informe anterior al catálogo sigue imprimiendo lo que guardó', () => {
+    const t = text(generateInspectionPDF(insp, [{ ...item, type: 'PQS (Polvo Químico Seco)', homolograma: 'vencido' }, { ...item, homolograma: 'sin_homolograma' }]))
+    expect(t).toContain('(VENCIDO)')
+    expect(t).not.toContain('SIN HOLOGRAMA')
+  })
+  it('el agente marca la misma casilla con código o con el texto viejo; nunca imprime su nombre', () => {
+    // x (en puntos) de la "X" de cada casilla del formato.
+    const column = (type) => {
+      const t = text(generateInspectionPDF(insp, [{ ...item, type }]))
+      return /([\d.]+) [\d.]+ Td\n\(X\) Tj/.exec(t)[1]
+    }
+    const boxes = { pqs: column('PQS (Polvo Químico Seco)'), co2: column('CO2'), agua: column('Agua'), sol: column('Halotron'), otro: column('Clase D') }
+    expect(new Set(Object.values(boxes)).size).toBe(5)
+    for (const a of AGENTS) expect([a.code, column(a.code)]).toEqual([a.code, boxes[a.column]])
+    expect(column('Espuma AFFF')).toBe(boxes.sol)
+    expect(column('Halón 1301')).toBe(boxes.otro)
+  })
+  it('la estructura es la de las muestras de referencia: mismo encabezado y mismas columnas', () => {
+    // Rectángulos [x, y, ancho, alto] de la primera página.
+    const rects = (t) => [...t.slice(0, t.indexOf('endstream')).matchAll(/^(-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) re$/gm)]
+      .map(m => m.slice(1).map(n => Number(n).toFixed(2)))
+    const sample = rects(readFileSync('docs/formatos/muestras/1-plantilla-segundo-y-oficial.pdf', 'latin1'))
+    const now = rects(text(generateInspectionPDF(insp, AGENTS.map(a => ({ ...item, type: a.code, capacity: '9000 g' })))))
+    const header = (list) => list.filter(r => Number(r[1]) > 350).map(String)
+    const columns = (list) => [...new Set(list.map(r => `${r[0]}/${r[2]}`))].sort()
+    expect(header(sample).length).toBeGreaterThan(20)
+    expect(header(now)).toEqual(header(sample))
+    expect(columns(now)).toEqual(columns(sample))
   })
   it('el nombre del aeropuerto y el código OACI no se imprimen: el formato no tiene ese campo', () => {
     const t = text(generateInspectionPDF({ ...insp, printed: { orgName: 'El Alcaraván', icaoCode: 'SKYP' } }, [item]))

@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { QRCodeSVG } from 'qrcode.react'
-import { EXTINGUISHER_TYPES } from '../src/utils/extinguisherTypes.js'
+import { findAgent, findHomologation } from '../src/utils/catalog.js'
 import { encodeQRPayload } from '../src/utils/qrHelpers.js'
 
 const ORG_ID = 'EYP'
@@ -34,10 +34,11 @@ function leerInventario(ruta) {
   assert.equal(new Set(data.map(e => e.serial)).size, TOTAL, 'hay seriales repetidos')
   for (const e of data) {
     for (const c of CAMPOS) assert.ok(c in e, `${e.serial}: falta el campo ${c}`)
-    assert.ok(EXTINGUISHER_TYPES.includes(e.type), `${e.serial}: type desconocido "${e.type}"`)
+    assert.ok(findAgent(e.type), `${e.serial}: type desconocido "${e.type}"`)
     assert.ok(ZONAS.includes(e.zone), `${e.serial}: zona fuera de la lista "${e.zone}"`)
   }
-  return data.map(e => ({ ...Object.fromEntries(CAMPOS.map(c => [c, e[c]])), capacity: String(e.capacity) }))
+  return data.map(e => ({ ...Object.fromEntries(CAMPOS.map(c => [c, e[c]])), capacity: String(e.capacity),
+    type: findAgent(e.type).code, homolograma: findHomologation(e.homolograma)?.code ?? e.homolograma }))
 }
 
 // Mismo diseño que la descarga de ExtinguisherForm.jsx (80×80 mm), con el QR en vectores
