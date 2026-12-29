@@ -68,6 +68,18 @@ El PDF reproduce el formato MSER 5.0-12-006 v04 de la Aerocivil, que **no se pue
 - No se normalizan: textos del formato oficial y plantillas, checklist, informes emitidos, ciudad ni tipo personalizado.
 - **Datos existentes:** callable `normalizeOrgData` (`functions/normalizeData.js`, solo superadmin; Organizaciones → "Normalizar datos"). Simula por defecto; aplicar pide NORMALIZAR. Toca `users.name`, `organizations` (stationLeader, icaoCode, nit; no el nombre), sedes (nombre, dirección, zonas) y extintores (placa, serial, zona, ubicación). Nunca `reports` ni `formatTemplates`. Un serial o placa que quedaría repetido en la organización, o unas zonas repetidas, se reportan como conflicto y no se aplican.
 
+## Catálogo técnico de extintores (rama `catalogo-tecnico`)
+`src/utils/catalog.js` (se copia a `functions/shared/`) es la **única** fuente de agentes, unidades, capacidades sugeridas, intervalo hidrostático y homologación. Lo usan formulario, ficha, inventario, plantilla de Excel, importación, PDF y vencimientos.
+- Cada valor tiene cuatro textos: `code` (lo que se guarda; **nunca cambia**), `label` (app), `pdf` (informe) y `excel` (plantilla).
+- **Se guarda `code`** (el intervalo: el número de años o `'no_aplica'`). Un valor nuevo se agrega **solo en el catálogo**; no escribir listas de tipos, unidades u homologación en otro lado.
+- **Leer siempre con `findAgent` / `findUnit` / `findHomologation`** (o `agentLabel`, etc.): aceptan códigos y los textos viejos. Informes, borradores y datos sin convertir los siguen teniendo. No comparar `type` con textos.
+- "Otro" con texto libre guarda el texto (sin texto, `otro`).
+- **PDF:** el formato marca el agente con una "X" (`column`), no imprime su `pdf`. Homologación: `vencida` imprime "VENCIDO" y `sin_holograma` deja la celda en blanco, como antes.
+- **Intervalo:** sugerido por familia (`hydro`); la familia PQS obliga a elegir (formulario, ficha e importación). `no_aplica` no genera vencimientos. Los extintores guardados sin intervalo se calculan como antes (`fallbackHydroYears`).
+- Las capacidades y unidades por agente son sugerencias; nunca obligan.
+- **Datos existentes:** callable `migrateCatalog` (`functions/migrateCatalog.js`, solo superadmin; Organizaciones → "Actualizar catálogo"). Simula por defecto; aplicar pide ACTUALIZAR. Solo toca `extinguishers`; lo que no reconoce se reporta y no cambia.
+- **Falta (lo hace el usuario):** desplegar `migrateCatalog`, `importExtinguishers` y `checkExtinguisherExpiry`, unir la rama, esperar a que los celulares actualicen la app (una versión vieja muestra los códigos tal cual) y después "Actualizar catálogo".
+
 ## Dónde están las acciones
 - **Hoy** (igual para admin e inspector; el superadmin sin modo soporte ve el selector de organización y en soporte no inspecciona):
   De arriba hacia abajo, en columna flexible:
@@ -103,6 +115,7 @@ Todas pasan por `ConfirmSheet` (`src/components/ui/ConfirmSheet.jsx`); una acci�
 | Reemplazar la foto de un extintor · quitar la foto de evidencia | normal | |
 | "Marcar todo como OK" cuando hay alguna Falla | normal | |
 | Normalizar datos existentes (superadmin) | reforzada | NORMALIZAR |
+| Actualizar catálogo (superadmin) | reforzada | ACTUALIZAR |
 | Emitir el informe (no se puede editar después) | normal (botón oscuro, no rojo) | |
 | Cerrar sesión | normal (no borra nada) | |
 
@@ -144,10 +157,11 @@ La rama `ajustes-admin` (ubicación de las acciones, eliminar sede vacía y conf
 **Unido a `main` el 29/12/2026. Requiere que el usuario despliegue `importExtinguishers`, `undoImport` y las reglas de Firestore**; hasta entonces la pantalla no funciona en producción.
 `/extinguishers/import` (botón "Importar" en Inventario): admin de la organización y superadmin. **El superadmin importa en modo soporte**: es la única escritura permitida allí (puesta en marcha de aeropuertos). El inspector no entra.
 - **Solo crea extintores nuevos.** Nunca actualiza ni borra los existentes; no toca `reports`, `formatTemplates`, `drafts` ni `users`. No crea sedes; las zonas nuevas sí se agregan a la sede.
-- **Plantilla:** versión `REVIX-INV-2` (celda A1 de la hoja muy oculta `_revix`; `src/lib/inventoryExcel.js`). Al cambiar columnas o listas, subir la versión. Límites: `.xlsx`, 2 MB, 1.000 filas; las fórmulas se ignoran; la fila `EJEMPLO-BORRAR` se salta.
+- **Plantilla:** versión `REVIX-INV-3` (celda A1 de la hoja muy oculta `_revix`; `src/lib/inventoryExcel.js`). Al cambiar columnas o listas, subir la versión. Límites: `.xlsx`, 2 MB, 1.000 filas; las fórmulas se ignoran; la fila `EJEMPLO-BORRAR` se salta.
 - **Function `importExtinguishers`** (`functions/importInventory.js`): la única validación. Simula por defecto; `mode: 'confirm'` revalida y escribe en lotes de 500, con ids `{importId}_{n}`. Obligatorios como en el formulario: sede, zona, ubicación exacta, serial, tipo y capacidad. Serial y placa sin repetir (`matchKey`).
 - **Fechas (bloquean la fila, "hoy" en `APP_TIMEZONE`):** "Última recarga" y "Último test hidrostático" no pueden ser posteriores a hoy; "Próxima recarga (vence)" (`expiryDate`) debe ser posterior a "Última recarga" si están ambas. El formulario manual no valida fechas.
-- **Avisos (no bloquean; sección "Revisa antes de importar"):** unidad poco común (CO2, PQS o Clase D en L/gal; agua o espuma en lb/kg/g) y capacidad mayor que 350 lb, 160 kg, 160000 g, 200 L o 50 gal. Rangos en un solo lugar: `src/utils/capacityRules.js` (se copia a `functions/shared/`). Las unidades que se aceptan siguen siendo kg, lb y L. Capacidad 0 o menor es error.
+- **Avisos (no bloquean; sección "Revisa antes de importar"):** unidad poco común (CO2, PQS o Clase D en L/gal; agua o espuma en lb/kg/g) y capacidad mayor que 350 lb, 160 kg, 160000 g, 200 L o 50 gal. Rangos en un solo lugar: `src/utils/capacityRules.js` (se copia a `functions/shared/`). Unidades: las del catálogo (lb, kg, g, L, gal); vacía, kg. Capacidad 0 o menor es error.
+- **Listas:** salen del catálogo (textos `excel`); la de Capacidad depende del tipo de la fila y solo advierte. Intervalo vacío: el sugerido; obligatorio en PQS y Purple-K.
 - **Sin conexión:** ni la pantalla ni `exceljs` van en el precache (`globIgnores` en `vite.config.js`); `components/OnlineImport.jsx` muestra "Importar requiere conexión a internet".
 - **Un campo nuevo en `ExtinguisherForm`** se agrega también en la plantilla, en `validateRow` y en `src/test/extinguisherSchema.js`.
 - **Registro** `organizations/{orgId}/imports/{importId}`: lo leen admin y superadmin; solo escriben las functions.
