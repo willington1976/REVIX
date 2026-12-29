@@ -25,7 +25,10 @@ Pasos de consola del usuario, en orden y con casillas: [`docs/SEGURIDAD.md`](doc
 | Plantillas oficiales, asignarlas y código OACI | sí | no (lee la suya) | no (lee la suya) |
 | Editar el Líder de Estación | sí | sí | no |
 | Ver sedes, extintores e informes | todas (soporte: solo lectura en pantalla) | sí | sí |
-| Gestionar sedes y extintores | según reglas (la pantalla no, en soporte) | sí | no |
+| Gestionar sedes | según reglas (la pantalla no, en soporte) | sí | no |
+| Registrar, editar y eliminar (recuperable) extintores | no (ni por reglas) | sí | sí |
+| Restaurar o eliminar definitivamente un extintor | no | sí | no |
+| Ver el historial de cambios de un extintor | sí | sí | sí |
 | Inspeccionar y emitir informes | no | sí | sí |
 | Editar informes | no | no | no |
 | Borrar informes | según reglas | sí | no |
@@ -35,6 +38,18 @@ Pasos de consola del usuario, en orden y con casillas: [`docs/SEGURIDAD.md`](doc
 | Desactivar / eliminar usuarios | todos menos él mismo | solo inspectores, nunca él mismo | no |
 
 Desactivar y eliminar se validan en `functions/users.js` (la fuente de verdad); las reglas impiden que el admin cambie desde el navegador el perfil de otro admin. Con la empresa inactiva sus usuarios no escriben nada. Las `functions` y las reglas de Firestore de este cambio (rama `admin-eliminar`) **ya están desplegadas en producción** (26/12/2026).
+
+## Extintores: escritura e historial inalterable (rama `permisos-inspector`)
+**Regla: toda escritura de un extintor lleva su registro de cambio, en el mismo lote.** Sin él las reglas la rechazan.
+- Desde el navegador, solo con `writeExtinguisher` (`src/lib/extinguisherWrite.js`): `create`, `update`, `delete`, `restore`. Escribe solo los campos que cambiaron. Nunca `setDoc`/`updateDoc` directos (tampoco para la URL de las fotos, en `photoSync.js`). Funciona sin conexión.
+- En una function (Admin SDK, sin reglas), con `logChange` (`functions/changeLog.js`) y `byName` "Sistema: …" (importación, deshacer importación, normalización, actualización del catálogo).
+- `extinguishers/{id}/changes/{changeId}`: `action`, `by`, `byName`, `at` (hora del servidor), `changes` `{campo: {from, to}}`, `reason` opcional. El extintor guarda `lastChangeId`. Solo se crean; nadie los edita ni borra desde el cliente.
+- Las reglas exigen un registro nuevo del mismo uid (`at == request.time`) que liste cada campo cambiado. **No comprueban los valores `from`/`to` ni `byName`** (los pone la app; `by` sí es seguro).
+- Campos de sistema que nadie cambia: `orgId`, `createdAt`, `createdBy`, `importId`.
+- **Eliminar** marca `deleted`, `deletedAt`, `deletedBy`. Todo lo que lea extintores debe excluirlos (`notDeleted`, `src/utils/deleted.js`): Inventario, Hoy, inspección, etiquetas, alertas. Su serial y placa no se reutilizan (`deletedClash`; también la importación). **Restaurar** y **eliminar definitivamente** (solo admin): Inventario → "Eliminados" → ficha. El historial de un extintor borrado definitivamente queda huérfano en Firestore.
+- Eliminar sede sigue contando los eliminados (se podrían restaurar).
+- `scripts/import-inventario.mjs` (ya ejecutado) no escribe historial.
+- **Falta (lo hace el usuario):** desplegar reglas y functions (`firebase deploy --only firestore:rules,functions --project revix-bc8c4`). Una app sin actualizar no puede escribir extintores con las reglas nuevas.
 
 ## Plantillas oficiales y firmas (rama `plantilla-oficial`)
 El PDF reproduce el formato MSER 5.0-12-006 v04 de la Aerocivil, que **no se puede modificar** (estructura, textos, columnas, cargos, orden). No tiene campo para aeropuerto ni código OACI: no se imprimen; el código solo nombra el archivo (`SKYP_Revision_extintores_AAAA-MM.pdf`).
@@ -90,7 +105,7 @@ El PDF reproduce el formato MSER 5.0-12-006 v04 de la Aerocivil, que **no se pue
   - "Estado del inventario": tres filas de ancho completo (Vencidos, Por vencer, Al día, de todas las sedes) con la definición de las pestañas (`src/utils/inventoryTabs.js`); borde de 1px del color de estado, ícono, nombre, cifra y flecha; abren `/extinguishers?filter=`.
   - "Nueva inspección": `sticky` sobre la BottomNav (`above-nav` + `pb-navbar`), al final de la página; el espacio sobrante queda entre las filas y el botón. No aparece sin extintores ni en soporte. El contenedor lleva `data-bottom-action`, que define `--bottom-action` para que los avisos flotantes (`SyncStatus`, `UpdatePrompt`) suban y no lo tapen.
   - La notificación del navegador de vencimientos sale de `src/lib/expiryNotification.js`.
-- **Inventario:** "Registrar extintor" en la barra superior (solo admin, nunca en modo soporte). "Etiquetas QR (PDF)" sigue sobre la lista.
+- **Inventario:** "Registrar extintor" en la barra superior (admin e inspector, nunca en modo soporte). "Etiquetas QR (PDF)" (solo admin) sigue sobre la lista. "Eliminados" (solo admin).
 - **Cuenta → Administración:** "Usuarios" y "Organización y sedes" (admin) u "Organizaciones" (superadmin; en modo soporte sin "Usuarios"). El inspector no ve el bloque.
 
 ## Sedes: eliminar
@@ -102,7 +117,8 @@ Todas pasan por `ConfirmSheet` (`src/components/ui/ConfirmSheet.jsx`); una acci�
 | Acción | Nivel | Hay que escribir |
 |---|---|---|
 | Eliminar usuario | reforzada | ELIMINAR |
-| Eliminar extintor | reforzada | la placa (o el serial) |
+| Eliminar extintor (recuperable) | normal (motivo opcional) | |
+| Eliminar extintor definitivamente | reforzada | la placa (o el serial) |
 | Eliminar sede | reforzada | el nombre de la sede |
 | Deshacer una importación | reforzada | DESHACER |
 | Importar inventario | normal | |
