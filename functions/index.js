@@ -3,11 +3,12 @@ import { onCall } from 'firebase-functions/v2/https'
 import { setGlobalOptions } from 'firebase-functions/v2'
 import { initializeApp } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
-import { getFirestore } from 'firebase-admin/firestore'
+import { getFirestore, FieldValue } from 'firebase-admin/firestore'
 import { getMessaging } from 'firebase-admin/messaging'
 import { runExpiryAlerts } from './runAlerts.js'
 import { createUserCore, setUserDisabledCore, deleteUserCore, listSignersCore } from './users.js'
 import { normalizeOrgDataCore } from './normalizeData.js'
+import { importExtinguishersCore, undoImportCore } from './importInventory.js'
 
 initializeApp()
 
@@ -29,3 +30,7 @@ export const setOrgUserDisabled = onCall(options, run(setUserDisabledCore))
 export const deleteOrgUser = onCall(options, run(deleteUserCore))
 export const listOrgSigners = onCall(options, run(listSignersCore))
 export const normalizeOrgData = onCall(options, run(normalizeOrgDataCore))
+// Importación de inventario desde Excel. Ver importInventory.js.
+const withFieldValue = (core) => (req) => core({ db: getFirestore(), fv: FieldValue, caller: req.auth, data: req.data })
+export const importExtinguishers = onCall(options, withFieldValue(importExtinguishersCore))
+export const undoImport = onCall(options, withFieldValue(undoImportCore))

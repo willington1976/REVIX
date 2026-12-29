@@ -45,6 +45,8 @@ export default defineConfig({
         clientsClaim: true,
         navigateFallback: '/index.html',
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],   // incluye /fonts/*.woff2
+        // Importar inventario necesita conexión: ni su pantalla ni exceljs (~900 kB) se guardan en los celulares.
+        globIgnores: ['**/node_modules/**/*', '**/exceljs*.js', '**/ImportInventory*.js'],
       }
     })
   ],

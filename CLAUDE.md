@@ -91,6 +91,8 @@ Todas pasan por `ConfirmSheet` (`src/components/ui/ConfirmSheet.jsx`); una acci�
 | Eliminar usuario | reforzada | ELIMINAR |
 | Eliminar extintor | reforzada | la placa (o el serial) |
 | Eliminar sede | reforzada | el nombre de la sede |
+| Deshacer una importación | reforzada | DESHACER |
+| Importar inventario | normal | |
 | Descartar la inspección sin terminar del dispositivo | reforzada | DESCARTAR |
 | Descartar la sesión guardada | reforzada | DESCARTAR |
 | Pausar encima de otra sesión guardada | reforzada | DESCARTAR |
@@ -138,10 +140,24 @@ La rama `ajustes-admin` (ubicación de las acciones, eliminar sede vacía y conf
 - [ ] Probar el PDF con una inspección real.
 - [ ] Aplicar "Normalizar datos" en producción (superadmin → Cuenta → Organizaciones).
 
+## Importar inventario desde Excel
+**Unido a `main` el 29/12/2026. Requiere que el usuario despliegue `importExtinguishers`, `undoImport` y las reglas de Firestore**; hasta entonces la pantalla no funciona en producción.
+`/extinguishers/import` (botón "Importar" en Inventario): admin de la organización y superadmin. **El superadmin importa en modo soporte**: es la única escritura permitida allí (puesta en marcha de aeropuertos). El inspector no entra.
+- **Solo crea extintores nuevos.** Nunca actualiza ni borra los existentes; no toca `reports`, `formatTemplates`, `drafts` ni `users`. No crea sedes; las zonas nuevas sí se agregan a la sede.
+- **Plantilla:** versión `REVIX-INV-2` (celda A1 de la hoja muy oculta `_revix`; `src/lib/inventoryExcel.js`). Al cambiar columnas o listas, subir la versión. Límites: `.xlsx`, 2 MB, 1.000 filas; las fórmulas se ignoran; la fila `EJEMPLO-BORRAR` se salta.
+- **Function `importExtinguishers`** (`functions/importInventory.js`): la única validación. Simula por defecto; `mode: 'confirm'` revalida y escribe en lotes de 500, con ids `{importId}_{n}`. Obligatorios como en el formulario: sede, zona, ubicación exacta, serial, tipo y capacidad. Serial y placa sin repetir (`matchKey`).
+- **Fechas (bloquean la fila, "hoy" en `APP_TIMEZONE`):** "Última recarga" y "Último test hidrostático" no pueden ser posteriores a hoy; "Próxima recarga (vence)" (`expiryDate`) debe ser posterior a "Última recarga" si están ambas. El formulario manual no valida fechas.
+- **Avisos (no bloquean; sección "Revisa antes de importar"):** unidad poco común (CO2, PQS o Clase D en L/gal; agua o espuma en lb/kg/g) y capacidad mayor que 350 lb, 160 kg, 160000 g, 200 L o 50 gal. Rangos en un solo lugar: `src/utils/capacityRules.js` (se copia a `functions/shared/`). Las unidades que se aceptan siguen siendo kg, lb y L. Capacidad 0 o menor es error.
+- **Sin conexión:** ni la pantalla ni `exceljs` van en el precache (`globIgnores` en `vite.config.js`); `components/OnlineImport.jsx` muestra "Importar requiere conexión a internet".
+- **Un campo nuevo en `ExtinguisherForm`** se agrega también en la plantilla, en `validateRow` y en `src/test/extinguisherSchema.js`.
+- **Registro** `organizations/{orgId}/imports/{importId}`: lo leen admin y superadmin; solo escriben las functions.
+- **`undoImport`:** 72 horas; no borra nada si algún extintor aparece en un informe (también como omitido) o en un borrador del servidor. No ve inspecciones que sigan solo en un celular. Borra también los cambios hechos después a esos extintores; sus fotos quedan en Storage. Confirmación reforzada: DESHACER.
+- `exceljs` (MIT) se carga solo en esta pantalla. Excepción a la regla de 500 KB: es un solo archivo de ~930 KB (no se puede dividir). `npm audit` lo marca por `unzipper` (no entra en el build del navegador) y `uuid` (sí entra, pero solo se usa `v4`; el aviso es de `v3`/`v5`/`v6`); no importarlo en las functions.
+
 ## Carga diferida y tamaño del paquete
 - **Pantalla nueva:** en `App.jsx` con `lazy(() => import(...))`; solo Hoy e ingreso van en la primera carga. Mientras llega se ve `components/Skeletons.jsx`.
 - **Librería pesada nueva** (PDF, escáner, gráficas…): `await import()` al usarla, o importada solo desde una pantalla perezosa. Nunca desde `App`, `Dashboard`, `Login`, contextos o componentes compartidos.
-- Ningún fragmento del build pasa de 500 KB; Firebase se reparte en `vite.config.js` (`codeSplitting`). Todos los `.js` deben quedar en el precache del service worker.
+- Ningún fragmento del build pasa de 500 KB; Firebase se reparte en `vite.config.js` (`codeSplitting`). Todos los `.js` deben quedar en el precache del service worker, salvo los de importar inventario (`exceljs` y `ImportInventory`), que exigen conexión.
 
 ## Reglas de Storage: nada de leer null
 `firestore.get()` de un documento que no existe devuelve `null`. Comprobar `!= null` antes de leer `.data` (como `userProfile` y `orgIsActive` en `storage.rules`) y leer campos con `.get('campo', valor)`; el caso sin documento debe negar. `request.auth` y `resource` se comprueban igual antes de leer sus campos.

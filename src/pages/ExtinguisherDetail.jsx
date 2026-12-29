@@ -109,6 +109,7 @@ export default function ExtinguisherDetail() {
     if (!zone) { setErrors({ zone: 'Indica la zona', save: 'Indica la zona' }); return }
     const data = { serial: code(form.serial), placa: code(form.placa), zone, exactLocation: freeText(form.exactLocation) }
     if (!data.serial) { setErrors({ save: 'Indica el serial' }); return }
+    if (!data.exactLocation) { setErrors({ exactLocation: 'Indica la ubicación exacta', save: 'Indica la ubicación exacta' }); return }
     setSaving(true)
     try {
       // Solo si cambió el serial: no puede quedar igual al de otro extintor.
@@ -295,7 +296,7 @@ export default function ExtinguisherDetail() {
                   )}
                 </Field>
               )}
-              <Field label="Ubicación exacta" className="lg:col-span-2">
+              <Field label="Ubicación exacta" error={errors.exactLocation} className="lg:col-span-2">
                 <input {...typed.text} value={form.exactLocation} onChange={e=>set('exactLocation',e.target.value)} className={inputCls}/>
               </Field>
               <Field label="Tipo">
