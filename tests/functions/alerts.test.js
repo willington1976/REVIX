@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { syncShared, SHARED_FILES } from '../../scripts/sync-functions-shared.mjs'
 import { alertChecks, daysUntil, worstStatus } from '../../src/utils/expiry.js'
 import { inTab } from '../../src/utils/inventoryTabs.js'
-import { defaultHydroYears } from '../../src/utils/extinguisherTypes.js'
+import { fallbackHydroYears } from '../../src/utils/catalog.js'
 
 const NOW = new Date('2026-06-01T12:00:00Z') // 1 de junio en Colombia
 let fn, shared
@@ -56,7 +56,7 @@ describe('el código compartido es el mismo que usa la aplicación', () => {
   })
 
   it('functions usa las mismas funciones que la app (mismo módulo copiado)', () => {
-    expect(shared.hydroIntervalYears({ type: 'Clase D' })).toBe(defaultHydroYears('Clase D'))
+    expect(shared.hydroIntervalYears({ type: 'Clase D' })).toBe(fallbackHydroYears('Clase D'))
     expect(shared.levelFor(30)).toBe('critico')
     expect(shared.levelFor(60)).toBe('advertencia')
     expect(shared.levelFor(-1)).toBe('vencido')

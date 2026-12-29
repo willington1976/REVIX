@@ -14,6 +14,7 @@ import { formatDate } from '../utils/dates'
 import { inTab } from '../utils/inventoryTabs'
 import { byPlaca } from '../utils/byPlaca'
 import { matchKey } from '../utils/normalize'
+import { agentLabel, agentSearchTexts, capacityLabel } from '../utils/catalog'
 import { plural } from '../utils/plural'
 import { errorText } from '../lib/errorText'
 
@@ -63,7 +64,7 @@ export default function ExtinguisherList() {
 
   const filtered = extinguishers.filter(sel.matches).filter(e => {
     const q = matchKey(search)
-    const match = [e.serial, e.placa, e.zone, e.type].some(v => matchKey(v).includes(q))
+    const match = [e.serial, e.placa, e.zone, ...agentSearchTexts(e.type)].some(v => matchKey(v).includes(q))
     if (!match) return false
     return inTab(e, filter)
   }).sort(byPlaca)
@@ -188,7 +189,7 @@ export default function ExtinguisherList() {
                   </div>
                   <p className="text-[15px] font-medium leading-tight">{ext.zone}</p>
                   <p className="text-[14px] text-ink-2 truncate lg:whitespace-normal lg:break-words">{ext.exactLocation}</p>
-                  <p className="text-[14px] text-ink-2 lg:contents"><span>{ext.type?.split(' ')[0]}</span><span className="lg:hidden"> · </span><span><Num>{`${ext.capacity} ${ext.capacityUnit}`}</Num></span></p>
+                  <p className="text-[14px] text-ink-2 lg:contents"><span>{agentLabel(ext.type)}</span><span className="lg:hidden"> · </span><span><Num>{capacityLabel(ext)}</Num></span></p>
                 </div>
                 <div className="shrink-0 text-right flex flex-col items-end gap-1 lg:contents">
                   <div className="flex flex-col items-end gap-1 empty:hidden lg:items-start lg:empty:flex">

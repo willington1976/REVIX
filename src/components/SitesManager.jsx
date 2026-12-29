@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { getDocs, addDoc, updateDoc, deleteDoc, getCountFromServer, query, where } from 'firebase/firestore'
 import { sitesCol, siteDoc, extinguishersCol, reportsCol } from '../lib/paths'
-import { ZONES } from '../utils/extinguisherTypes'
+import { ZONES } from '../utils/zones'
 import { OTHER } from '../utils/otherOption'
 import { plural } from '../utils/plural'
 import { ActionButton, ConfirmSheet, ErrorNote, FieldError, Icon, Num, PlatePicture, inputCls, labelCls, typed } from './ui'

@@ -5,6 +5,7 @@ import { titleName } from './signers'
 // source: la plantilla oficial de la organización o, sin plantilla, la propia organización.
 export function printedData({ source, org, orgName, siteName, inspector, second, officer }) {
   return {
+    rev: 2, // casillas del agente según el catálogo (ver tipoBucket)
     formCode: source?.formCode || '', formVersion: source?.formVersion || '',
     formApprovalDate: source?.formApprovalDate || '', signatureLabels: source?.signatureLabels || {},
     logoUrl: source?.logoUrl || '', templateId: org?.templateId || '',

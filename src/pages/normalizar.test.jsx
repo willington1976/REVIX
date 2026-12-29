@@ -68,7 +68,7 @@ describe('registrar extintor', () => {
     const el = await page(<ExtinguisherForm />)
     await type(byPlaceholder(el, 'EXT-001'), serial)
     await type(byPlaceholder(el, 'PLACA-001'), ' pl-9 ')
-    await type(byLabel(el, 'Tipo *'), el.querySelector('select').options[1].value)
+    await type(byLabel(el, 'Tipo *'), 'co2')
     await type(byLabel(el, 'Capacidad *'), '5')
     await type(byLabel(el, 'Zona *'), '  torre   de control ')
     await type(byLabel(el, 'Ubicación exacta *'), 'junto a la cámara CCTV ')

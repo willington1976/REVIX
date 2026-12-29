@@ -37,7 +37,7 @@ const exts = async () => (await db.collection('organizations/orgA/extinguishers'
 const read = async (path) => (await db.doc(path).get()).data()
 
 const ROWS = [
-  row(' a-1 ', { placa: 'p-1', expiryDate: '31/01/2027', homolograma: 'Sin homolograma', capacity: '4,5' }),
+  row(' a-1 ', { placa: 'p-1', expiryDate: '31/01/2027', homolograma: 'Sin holograma', capacity: '4,5' }),
   row('a-2', { zone: 'bodega  norte' }),
   row('e 1'),                          // ya existe E1
   row('r-1', { placa: 'X' }), row('R1', { placa: 'Y' }), // repetidos en el archivo
@@ -93,6 +93,31 @@ describe('importExtinguishers', () => {
     expect(r.warnings.map(w => [w.row, w.field])).toEqual([[2, 'capacityUnit'], [3, 'capacityUnit'], [4, 'capacity']])
     expect((await confirm(rows)).created).toBe(4)
   })
+  it('capacidad en formato colombiano: miles en gramos, coma decimal en lb', async () => {
+    const rows = [row('a', { capacityUnit: 'g', capacity: '2.500' }), row('b', { capacityUnit: 'lb', capacity: '2,5' }), row('c', { capacityUnit: 'g', capacity: '2,5' })]
+    expect((await dry(rows)).errors.map(e => [e.row, e.field])).toEqual([[4, 'capacity']])
+    await confirm(rows)
+    expect(Object.fromEntries((await exts()).filter(e => e.importId === ID).map(e => [e.serial, e.capacity]))).toEqual({ A: '2500', B: '2.5' })
+  })
+  it('acepta los textos de Excel y guarda códigos; g y gal; PQS obliga a elegir el intervalo', async () => {
+    const rows = [
+      row('a', { type: 'PQS ABC', hydroIntervalYears: '12 años', capacityUnit: 'lb', homolograma: 'No aplica' }),
+      row('b', { type: 'Solkaflam 123', capacityUnit: 'g', capacity: '2500' }),
+      row('c', { type: 'Químico húmedo K', capacityUnit: 'GAL', capacity: '2', hydroIntervalYears: 'No aplica' }),
+      row('d', { type: 'Purple-K' }),
+      row('e', { hydroIntervalYears: '31' }),
+      row('f', { type: 'PQS BC', hydroIntervalYears: '7', capacity: '160001', capacityUnit: 'g' }),
+    ]
+    const r = await dry(rows)
+    expect(r.errors.map(e => [e.row, e.field])).toEqual([[5, 'hydroIntervalYears'], [6, 'hydroIntervalYears']])
+    expect(r.warnings.map(w => [w.row, w.field])).toEqual([[7, 'capacity']])
+    await confirm(rows)
+    const by = Object.fromEntries((await exts()).map(e => [e.serial, e]))
+    expect(by.A).toMatchObject({ type: 'pqs_abc', hydroIntervalYears: 12, homolograma: 'no_aplica' })
+    expect(by.B).toMatchObject({ type: 'solkaflam', capacityUnit: 'g', hydroIntervalYears: 12 })
+    expect(by.C).toMatchObject({ type: 'quimico_k', capacityUnit: 'gal', hydroIntervalYears: 'no_aplica' })
+    expect(by.F).toMatchObject({ type: 'pqs_bc', hydroIntervalYears: 7 })
+  })
   it('confirm crea solo los válidos, con el esquema del formulario; zona nueva y registro', async () => {
     const r = await confirm(ROWS)
     expect(r).toMatchObject({ created: 2, withErrors: 5 })
@@ -101,8 +126,8 @@ describe('importExtinguishers', () => {
     const data = { ...created.find(e => e.serial === 'A-1') }
     delete data.id; delete data.importId
     expect(shapeOf(data)).toEqual(EXTINGUISHER_SCHEMA)
-    expect(data).toMatchObject({ placa: 'P-1', zone: 'Torre', type: 'CO2', capacity: '4.5', capacityUnit: 'kg', expiryDate: '2027-01-31',
-      lastHydroTest: '', hydroIntervalYears: 5, homolograma: 'sin_homolograma', siteId: 'principal', createdBy: 'Admin A', active: true })
+    expect(data).toMatchObject({ placa: 'P-1', zone: 'Torre', type: 'co2', capacity: '4.5', capacityUnit: 'kg', expiryDate: '2027-01-31',
+      lastHydroTest: '', hydroIntervalYears: 5, homolograma: 'sin_holograma', siteId: 'principal', createdBy: 'Admin A', active: true })
     expect((await read('organizations/orgA/sites/principal')).zones).toEqual(['Torre', 'Bodega norte'])
     expect(await read(`organizations/orgA/imports/${ID}`)).toMatchObject({ status: 'done', uid: U.adminA, fileName: 'inv.xlsx', total: 7, created: 2, withErrors: 5 })
     expect(await read('organizations/orgA/reports/r1')).toEqual(report)

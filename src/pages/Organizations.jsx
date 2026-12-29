@@ -9,6 +9,7 @@ import OrgEditor from '../components/OrgEditor'
 import SitesManager from '../components/SitesManager'
 import FormatTemplates from './FormatTemplates'
 import NormalizeData from '../components/NormalizeData'
+import UpdateCatalog from '../components/UpdateCatalog'
 import { listTemplates, templateFromOrg, trackTemplateUse } from '../lib/templates'
 import { ActionButton, EmptyState, ErrorNote, Field, Icon, Num, PlatePicture, inputCls, typed } from '../components/ui'
 import { errorText } from '../lib/errorText'
@@ -30,6 +31,7 @@ export default function Organizations() {
   const [errors, setErrors] = useState({})
   const [templatesView, setTemplatesView] = useState(null) // null = lista de organizaciones · { openId }
   const [normalizing, setNormalizing] = useState(false)
+  const [updatingCatalog, setUpdatingCatalog] = useState(false)
   const [copying, setCopying] = useState(false)
   const [copyError, setCopyError] = useState('')
   const [templates, setTemplates] = useState([])
@@ -112,6 +114,17 @@ export default function Organizations() {
     </div>
   )
 
+  if (updatingCatalog) return (
+    <div className="min-h-dvh bg-page pb-20">
+      <TopBar title="Actualizar catálogo"/>
+      <div className="p-4 flex flex-col gap-4">
+        <ActionButton variant="text" icon="left" onClick={()=>setUpdatingCatalog(false)}>Volver a organizaciones</ActionButton>
+        <UpdateCatalog/>
+      </div>
+      <AppFooter/>
+    </div>
+  )
+
   return (
     <div className="min-h-dvh bg-page pb-20">
       <TopBar title="Organizaciones" back
@@ -123,9 +136,10 @@ export default function Organizations() {
         }/>
 
       <div className="p-4 flex flex-col gap-4">
-        <div className="contents lg:grid lg:grid-cols-2 lg:gap-4">
+        <div className="contents lg:grid lg:grid-cols-3 lg:gap-4">
           <ActionButton variant="secondary" icon="file" onClick={()=>setTemplatesView({})}>Plantillas oficiales</ActionButton>
           <ActionButton variant="secondary" icon="pen" onClick={()=>setNormalizing(true)}>Normalizar datos</ActionButton>
+          <ActionButton variant="secondary" icon="refresh" onClick={()=>setUpdatingCatalog(true)}>Actualizar catálogo</ActionButton>
         </div>
         {showForm && (
           <section className="card p-4 flex flex-col gap-3.5 lg:grid lg:grid-cols-2 lg:items-start lg:[&>:is(h3,p,button,[role=alert])]:col-span-2">

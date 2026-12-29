@@ -14,14 +14,21 @@ import { TopBar, AppFooter } from '../components/AppShell'
 import { ActionButton, ConfirmSheet, DateField, ErrorNote, FieldError, Icon, InspectionTag, Num, PlatePicture, StatusPlate, TagField, TagFields, inputCls, labelCls, typed } from '../components/ui'
 import { worstStatus, LEVEL_LABEL, hydroIntervalYears, hydroExpiryDate } from '../utils/expiry'
 import SiteSelect from '../components/SiteSelect'
-import { EXTINGUISHER_TYPES, defaultHydroYears } from '../utils/extinguisherTypes'
-import { toOptionState, fromOptionState, zoneModel, zoneValue, OTHER } from '../utils/otherOption'
+import { agentLabel, agentState, agentValue, capacityLabel, findAgent, findHomologation, findUnit, homologationLabel, hydroState, hydroValue, suggestedHydroYears } from '../utils/catalog'
+import { AgentField, CapacityFields, HomologationField, HydroField } from '../components/CatalogFields'
+import { zoneModel, zoneValue, OTHER } from '../utils/otherOption'
 import { formatDate } from '../utils/dates'
 import { plural } from '../utils/plural'
 import { errorText } from '../lib/errorText'
+import { parseCapacity } from '../utils/capacityRules'
 import { code, freeText, matchKey, properName } from '../utils/normalize'
 
-const TYPES = EXTINGUISHER_TYPES
+// Lo guardado antes del catálogo se lleva a sus códigos para editarlo.
+const toForm = (ext) => ({
+  ...ext,
+  capacityUnit: findUnit(ext.capacityUnit)?.code ?? ext.capacityUnit,
+  homolograma: findHomologation(ext.homolograma)?.code ?? ext.homolograma,
+})
 
 function Field({ label, error, children, className }) {
   return (
@@ -51,7 +58,8 @@ export default function ExtinguisherDetail() {
   const [ext, setExt] = useState(null)
   const [loading, setLoading] = useState(true)
   const [editing, setEditing] = useState(false)
-  const [typeSel, setTypeSel] = useState({ choice:'', custom:'' }) // tipo = lista + Otro (texto libre)
+  const [typeSel, setTypeSel] = useState(agentState('')) // tipo = lista + Otro (texto libre)
+  const [hydro, setHydro] = useState(hydroState(''))
   const [saving, setSaving] = useState(false)
   const [form, setForm] = useState({})
   const [tab, setTab] = useState('info')
@@ -61,6 +69,20 @@ export default function ExtinguisherDetail() {
   const [history, setHistory] = useState([])
   const [historyLoaded, setHistoryLoaded] = useState(false)
   const [errors, setErrors] = useState({})
+
+  // Los campos de edición, a partir de lo guardado.
+  const resetForm = (data) => {
+    setForm(toForm(data))
+    setTypeSel(agentState(data.type))
+    setHydro(hydroState(data.hydroIntervalYears || suggestedHydroYears(data.type)))
+  }
+  const chooseType = (next) => {
+    setTypeSel(next)
+    if (next.choice === typeSel.choice) return
+    setHydro(hydroState(next.choice && suggestedHydroYears(next.choice)))
+    const unit = findAgent(next.choice)?.unit
+    if (unit) set('capacityUnit', unit)
+  }
 
   const loadHistory = async () => {
     if (historyLoaded) return
@@ -89,8 +111,7 @@ export default function ExtinguisherDetail() {
         if (snap.exists()) {
           const data = { id: snap.id, ...snap.data() }
           setExt(data)
-          setForm(data)
-          setTypeSel(toOptionState(data.type, TYPES))
+          resetForm(data)
         }
         setLoading(false)
       })
@@ -102,14 +123,21 @@ export default function ExtinguisherDetail() {
 
   const handleSave = async () => {
     if (readOnly) return
-    // Si el usuario no tocó el tipo, se conserva exactamente el guardado.
-    const finalType = fromOptionState(typeSel) || ext.type
+    // Se guarda el código del catálogo (o el texto libre de "Otro").
+    const finalType = agentValue(typeSel) || ext.type
+    const hydroIntervalYears = hydroValue(hydro)
     setErrors({})
     const zone = properName(form.zone)
     if (!zone) { setErrors({ zone: 'Indica la zona', save: 'Indica la zona' }); return }
     const data = { serial: code(form.serial), placa: code(form.placa), zone, exactLocation: freeText(form.exactLocation) }
     if (!data.serial) { setErrors({ save: 'Indica el serial' }); return }
     if (!data.exactLocation) { setErrors({ exactLocation: 'Indica la ubicación exacta', save: 'Indica la ubicación exacta' }); return }
+    if (!hydroIntervalYears) { setErrors({ hydro: hydro.choice === 'otro' ? 'Escribe los años (1 a 30)' : 'Elige el intervalo', save: 'Elige el intervalo hidrostático' }); return }
+    if (form.capacity) {
+      const { value, error } = parseCapacity(form.capacity, form.capacityUnit)
+      if (error) { setErrors({ capacity: error, save: error }); return }
+      data.capacity = value
+    }
     setSaving(true)
     try {
       // Solo si cambió el serial: no puede quedar igual al de otro extintor.
@@ -122,17 +150,16 @@ export default function ExtinguisherDetail() {
         ...data,
         siteId: form.siteId || '',
         type: finalType,
-        capacity: form.capacity,
         capacityUnit: form.capacityUnit,
         expiryDate: form.expiryDate,
         lastRecharge: form.lastRecharge,
         lastHydroTest: form.lastHydroTest || '',
-        hydroIntervalYears: Number(form.hydroIntervalYears) || defaultHydroYears(finalType),
+        hydroIntervalYears,
         homolograma: form.homolograma || '',
         updatedAt: serverTimestamp(),
       }), { ref: extinguisherDoc(orgId, id) })
       setForm(p => ({ ...p, ...data }))
-      setExt(f => ({ ...f, ...form, ...data, type: finalType, hydroIntervalYears: Number(form.hydroIntervalYears) || defaultHydroYears(finalType) }))
+      setExt(f => ({ ...f, ...form, ...data, type: finalType, hydroIntervalYears }))
       setEditing(false)
     } catch (err) {
       setErrors({ save: 'Error al guardar: ' + errorText(err) })
@@ -252,8 +279,8 @@ export default function ExtinguisherDetail() {
                 : <span className="sentence inline-block">{badge.label}</span>}
             </TagField>
             <TagField label="Ubicación" wide>{ext.exactLocation}</TagField>
-            <TagField label="Tipo" left>{ext.type}</TagField>
-            <TagField label="Capacidad">{`${ext.capacity} ${ext.capacityUnit}`}</TagField>
+            <TagField label="Tipo" left>{agentLabel(ext.type)}</TagField>
+            <TagField label="Capacidad">{capacityLabel(ext)}</TagField>
           </TagFields>
         </InspectionTag>
       </div>
@@ -299,35 +326,9 @@ export default function ExtinguisherDetail() {
               <Field label="Ubicación exacta" error={errors.exactLocation} className="lg:col-span-2">
                 <input {...typed.text} value={form.exactLocation} onChange={e=>set('exactLocation',e.target.value)} className={inputCls}/>
               </Field>
-              <Field label="Tipo">
-                <select value={typeSel.choice}
-                  onChange={e=>{ const next={...typeSel,choice:e.target.value}; setTypeSel(next)
-                                 setForm(p=>({...p,hydroIntervalYears:defaultHydroYears(fromOptionState(next))})) }}
-                  className={inputCls}>
-                  <option value="">Selecciona tipo</option>
-                  {TYPES.map(t=><option key={t} value={t}>{t}</option>)}
-                </select>
-                {typeSel.choice===OTHER && (
-                  <input value={typeSel.custom} onChange={e=>setTypeSel(p=>({...p,custom:e.target.value}))}
-                    placeholder="Especifica el tipo" className={`${inputCls} mt-2`}/>
-                )}
-              </Field>
-              <div className="flex gap-3">
-                <div className="flex-1">
-                  <Field label="Capacidad">
-                    <input type="number" value={form.capacity} onChange={e=>set('capacity',e.target.value)} className={`${inputCls} num`}/>
-                  </Field>
-                </div>
-                <div className="w-28">
-                  <Field label="Unidad">
-                    <select value={form.capacityUnit} onChange={e=>set('capacityUnit',e.target.value)} className={inputCls}>
-                      <option value="kg">kg</option>
-                      <option value="lb">lb</option>
-                      <option value="L">L</option>
-                    </select>
-                  </Field>
-                </div>
-              </div>
+              <AgentField label="Tipo" value={typeSel} onChange={chooseType}/>
+              <CapacityFields label="Capacidad" type={typeSel.choice} capacity={form.capacity} unit={form.capacityUnit}
+                onCapacity={v=>set('capacity',v)} onUnit={v=>set('capacityUnit',v)} error={errors.capacity}/>
               <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3 lg:contents">
                 <DateField label="Recarga" value={form.expiryDate} onChange={e=>set('expiryDate',e.target.value)}/>
                 <DateField label="Última recarga" value={form.lastRecharge} onChange={e=>set('lastRecharge',e.target.value)}/>
@@ -343,24 +344,13 @@ export default function ExtinguisherDetail() {
 
               <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3 lg:contents">
                 <DateField label="Último test hidrostático" value={form.lastHydroTest||''} onChange={e=>set('lastHydroTest',e.target.value)}/>
-                <Field label="Intervalo hidrostático (años)">
-                  <input type="number" min="1" value={form.hydroIntervalYears ?? hydroIntervalYears(form)}
-                    onChange={e=>set('hydroIntervalYears',e.target.value)} className={`${inputCls} num`}/>
-                  <p className="text-[14px] text-ink-2 mt-1.5">5 años si es de cartucho o cilindro de acero inoxidable</p>
-                </Field>
-                <Field label="Homolograma">
-                  <select value={form.homolograma||''} onChange={e=>set('homolograma',e.target.value)} className={inputCls}>
-                    <option value="">Selecciona</option>
-                    <option value="vigente">Vigente</option>
-                    <option value="vencido">Vencido</option>
-                    <option value="sin_homolograma">Sin homolograma</option>
-                  </select>
-                </Field>
+                <HydroField value={hydro} onChange={setHydro} error={errors.hydro}/>
+                <HomologationField value={form.homolograma} onChange={v=>set('homolograma',v)}/>
               </div>
 
               <ErrorNote className="lg:col-span-2">{errors.save}</ErrorNote>
               <div className="grid grid-cols-2 gap-3 pt-2 lg:col-span-2">
-                <ActionButton variant="secondary" onClick={() => { setEditing(false); setForm(ext); setTypeSel(toOptionState(ext.type, TYPES)) }}>
+                <ActionButton variant="secondary" onClick={() => { setEditing(false); resetForm(ext) }}>
                   Cancelar
                 </ActionButton>
                 <ActionButton variant="primary" onClick={handleSave} disabled={saving}>
@@ -377,8 +367,8 @@ export default function ExtinguisherDetail() {
                   { l:'Última recarga', v: formatDate(ext.lastRecharge) || '—' },
                   { l:'# Placa inventario', v: ext.placa || '—' },
                   { l:'Último test hidrostático', v: formatDate(ext.lastHydroTest) || '—' },
-                  { l:'Intervalo hidrostático', v: `${hydroIntervalYears(ext)} ${plural(hydroIntervalYears(ext), 'año', 'años')}${hydroExpiryDate(ext) ? ' · vence ' + formatDate(hydroExpiryDate(ext)) : ''}` },
-                  { l:'Homolograma', v: ext.homolograma ? ext.homolograma.replace('_',' ').replace(/^./, c => c.toUpperCase()) : '—' },
+                  { l:'Intervalo hidrostático', v: hydroIntervalYears(ext) === null ? 'No aplica' : `${hydroIntervalYears(ext)} ${plural(hydroIntervalYears(ext), 'año', 'años')}${hydroExpiryDate(ext) ? ' · vence ' + formatDate(hydroExpiryDate(ext)) : ''}` },
+                  { l:'Homologación', v: homologationLabel(ext.homolograma) || '—' },
                   { l:'Registrado por', v: ext.createdBy || '—' },
                 ].map(row => (
                   <div key={row.l} className="flex items-start justify-between gap-4 py-3 border-b border-line last:border-b-0">

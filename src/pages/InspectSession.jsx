@@ -32,6 +32,7 @@ import { byPlaca } from '../utils/byPlaca'
 import { plural } from '../utils/plural'
 import { errorText } from '../lib/errorText'
 import { freeText } from '../utils/normalize'
+import { agentLabel, unitLabel } from '../utils/catalog'
 
 const CHECKS = [
   { key:'pressure', label:'Manómetro en zona verde' },
@@ -246,7 +247,7 @@ export default function InspectSession() {
       placa: last.placa,
       zone: last.zone,
       exactLocation: last.exactLocation,
-      type: last.type?.split(' ')[0] || last.type,
+      type: last.type,
       capacity: last.capacity?.split(' ')[0] || last.capacity,
       capacityUnit: last.capacity?.split(' ')[1] || '',
       lastHydroTest: last.lastHydroTest,
@@ -619,7 +620,7 @@ export default function InspectSession() {
               <div key={i} className="border-b border-line py-2.5">
                 <div className="flex items-baseline gap-2">
                   <span className="font-cond text-[18px]">{e.serial}</span>
-                  <span className="text-[14px] text-ink-2">{e.type?.split(' ')[0]}</span>
+                  <span className="text-[14px] text-ink-2">{agentLabel(e.type)}</span>
                 </div>
                 <p className="text-[15px] font-medium">{e.zone}</p>
                 <p className="text-[14px] text-ink-2">{e.exactLocation}</p>
@@ -685,8 +686,8 @@ export default function InspectSession() {
           )}
 
           <div className="card px-4 py-3 grid grid-cols-3 gap-2 text-center">
-            <div><p className="text-[14px] text-ink-2">Tipo</p><p className="font-medium leading-tight">{currentExt?.type?.split(' ')[0]}</p></div>
-            <div><p className="text-[14px] text-ink-2">Capacidad</p><p className="font-medium leading-tight num">{currentExt?.capacity} {currentExt?.capacityUnit}</p></div>
+            <div><p className="text-[14px] text-ink-2">Tipo</p><p className="font-medium leading-tight">{agentLabel(currentExt?.type)}</p></div>
+            <div><p className="text-[14px] text-ink-2">Capacidad</p><p className="font-medium leading-tight num">{currentExt?.capacity} {unitLabel(currentExt?.capacityUnit)}</p></div>
             <div><p className="text-[14px] text-ink-2">Recarga</p><p className={`font-medium leading-tight num ${daysUntil(currentExt?.expiryDate)<0?'text-red':''}`}>{currentExt?.expiryDate?formatDate(currentExt.expiryDate):'--'}</p></div>
           </div>
         </div>

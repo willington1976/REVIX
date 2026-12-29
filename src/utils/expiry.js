@@ -1,7 +1,7 @@
 // Lógica ÚNICA de vencimientos (frontend). functions/index.js replica estas
 // reglas porque las Cloud Functions se despliegan por separado: si cambias
 // umbrales o intervalos aquí, cámbialos allí también (ver functions/index.js).
-import { defaultHydroYears } from './extinguisherTypes.js'
+import { fallbackHydroYears, parseHydro } from './catalog.js'
 import { addYears, dateKey } from './dates.js'
 
 export const CRITICAL_DAYS = 30
@@ -37,16 +37,19 @@ export const LEVEL_LABEL = {
 // Orden de gravedad (mayor = peor)
 export const LEVEL_RANK = { none: 0, ok: 0, advertencia: 1, critico: 2, vencido: 3 }
 
+// null = "No aplica": la prueba hidrostática no genera vencimientos.
 export function hydroIntervalYears(ext) {
+  if (parseHydro(ext?.hydroIntervalYears) === 'no_aplica') return null
   const n = Number(ext?.hydroIntervalYears)
   return ext?.hydroIntervalYears !== '' && Number.isFinite(n) && n > 0
     ? n
-    : defaultHydroYears(ext?.type)
+    : fallbackHydroYears(ext?.type)
 }
 
 // Fecha ('YYYY-MM-DD') en que vence la prueba hidrostática, o null.
 export function hydroExpiryDate(ext) {
-  return ext?.lastHydroTest ? addYears(ext.lastHydroTest, hydroIntervalYears(ext)) : null
+  const years = hydroIntervalYears(ext)
+  return ext?.lastHydroTest && years ? addYears(ext.lastHydroTest, years) : null
 }
 
 // Controles con fecha de un extintor: agente y prueba hidrostática.
