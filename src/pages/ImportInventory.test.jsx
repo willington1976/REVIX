@@ -6,7 +6,7 @@ import { mount, cleanup, type, click, button } from '../test/dom'
 
 const importExtinguishers = vi.fn(async ({ mode }) => mode === 'confirm'
   ? { created: 1, withErrors: 1, zonesCreated: [] }
-  : { ready: 1, withErrors: 1, newZones: [], errors: [{ row: 4, field: 'serial', message: 'Ya existe en el inventario', duplicate: true }] })
+  : { ready: 1, withErrors: 1, newZones: [], warnings: [{ row: 3, field: 'capacity', message: 'Capacidad inusual' }], errors: [{ row: 4, field: 'serial', message: 'Ya existe en el inventario', duplicate: true }] })
 const undoImport = vi.fn(async () => ({ removed: 1 }))
 vi.mock('../lib/inventoryImport', () => ({
   importExtinguishers, undoImport,
@@ -26,6 +26,8 @@ describe('Importar inventario', () => {
     Object.defineProperty(input, 'files', { value: [new File([''], 'inv.xlsx')], configurable: true })
     await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })))
     expect(el.textContent).toContain('Ya existe en el inventario')
+    expect(el.textContent).toContain('Revisa antes de importar')
+    expect(el.textContent).toContain('Capacidad inusual')
     expect(importExtinguishers.mock.calls[0][0].mode).toBe('dryRun')
 
     await click(button(el, 'Aprobar e importar'))

@@ -112,6 +112,17 @@ describe('editar extintor', () => {
   })
 })
 
+describe('editar extintor: ubicación exacta obligatoria', () => {
+  it('vacía no se guarda', async () => {
+    const el = await page(<Routes><Route path="/e/:id" element={<ExtinguisherDetail />} /></Routes>, '/e/e1')
+    await click(button(el, 'Editar datos'))
+    await type(byLabel(el, 'Ubicación exacta'), '   ')
+    await click(button(el, 'Guardar cambios'))
+    expect(updateDoc).not.toHaveBeenCalled()
+    expect(el.textContent).toContain('Indica la ubicación exacta')
+  })
+})
+
 describe('búsqueda', () => {
   it.each(['y01', 'Y 01', 'area PUBLICA', 'pl7'])('inventario: "%s" encuentra el extintor', async (q) => {
     const el = await page(<ExtinguisherList />)

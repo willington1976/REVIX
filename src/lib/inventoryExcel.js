@@ -3,7 +3,7 @@
 import { EXTINGUISHER_TYPES } from '../utils/extinguisherTypes'
 import { matchKey } from '../utils/normalize'
 
-export const TEMPLATE_VERSION = 'REVIX-INV-1'
+export const TEMPLATE_VERSION = 'REVIX-INV-2'
 export const MAX_BYTES = 2 * 1024 * 1024
 export const MAX_ROWS = 1000
 const SHEET = 'Extintores'
@@ -13,15 +13,15 @@ const EXAMPLE = 'EJEMPLO-BORRAR'
 export const COLUMNS = [
   { key: 'sede', header: 'Sede', required: true, width: 22, help: 'Nombre de una sede que ya exista. No se crean sedes.' },
   { key: 'zone', header: 'Zona', required: true, width: 22, help: 'Elige una de la lista o escribe una nueva (se agrega a la sede).' },
-  { key: 'exactLocation', header: 'Ubicación exacta', width: 34, help: 'Dónde está. Ejemplo: Frente a puerta 3, columna izquierda.' },
+  { key: 'exactLocation', header: 'Ubicación exacta', required: true, width: 34, help: 'Dónde está. Ejemplo: Frente a puerta 3, columna izquierda.' },
   { key: 'serial', header: 'Serial', required: true, width: 18, help: 'No puede repetirse ni existir ya en el inventario.' },
   { key: 'placa', header: 'Placa', width: 18, help: 'Placa de inventario. Si la escribes, tampoco puede repetirse.' },
   { key: 'type', header: 'Tipo', required: true, width: 28, help: 'Elige de la lista.' },
   { key: 'capacity', header: 'Capacidad', required: true, width: 12, help: 'Solo el número. Ejemplo: 10 o 4,5.' },
   { key: 'capacityUnit', header: 'Unidad', width: 10, help: 'kg, lb o L. Vacío: kg.' },
-  { key: 'expiryDate', header: 'Fecha de recarga', width: 18, date: true, help: 'Cuándo vence la recarga (dd/mm/aaaa).' },
-  { key: 'lastRecharge', header: 'Última recarga', width: 18, date: true, help: 'dd/mm/aaaa.' },
-  { key: 'lastHydroTest', header: 'Último test hidrostático', width: 24, date: true, help: 'dd/mm/aaaa.' },
+  { key: 'expiryDate', header: 'Próxima recarga (vence)', width: 26, date: true, help: 'La fecha FUTURA en que vence la carga actual (dd/mm/aaaa). Debe ser posterior a "Última recarga".' },
+  { key: 'lastRecharge', header: 'Última recarga', width: 18, date: true, help: 'La fecha PASADA en que se recargó por última vez (dd/mm/aaaa). No puede ser posterior a hoy.' },
+  { key: 'lastHydroTest', header: 'Último test hidrostático', width: 24, date: true, help: 'dd/mm/aaaa. No puede ser posterior a hoy.' },
   { key: 'hydroIntervalYears', header: 'Intervalo hidrostático (años)', width: 28, help: '5 o 12. Vacío: según el tipo.' },
   { key: 'homolograma', header: 'Homologación', width: 18, help: 'Vigente, Vencido o Sin homolograma. Puede quedar vacío.' },
 ]

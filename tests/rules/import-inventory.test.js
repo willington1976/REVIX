@@ -7,6 +7,7 @@ import { doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore'
 import { createEnv, seed, U, PROJECT_ID } from './setup.js'
 import { syncShared } from '../../scripts/sync-functions-shared.mjs'
 import { EXTINGUISHER_SCHEMA, shapeOf } from '../../src/test/extinguisherSchema.js'
+import { todayKey } from '../../src/utils/dates.js'
 
 process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080'
 let env, app, db, cores
@@ -31,7 +32,7 @@ const call = (core, uid, data) => core({ db, fv: FieldValue, caller: uid ? { uid
 const dry = (rows, uid = U.adminA) => call(cores.importExtinguishersCore, uid, { rows })
 const confirm = (rows, uid = U.adminA, importId = ID) => call(cores.importExtinguishersCore, uid, { rows, mode: 'confirm', importId, fileName: 'inv.xlsx' })
 const undo = (uid = U.adminA) => call(cores.undoImportCore, uid, { importId: ID })
-const row = (serial, over = {}) => ({ serial, zone: 'torre', type: 'co2', capacity: '10', ...over })
+const row = (serial, over = {}) => ({ serial, zone: 'torre', exactLocation: 'puerta 1', type: 'co2', capacity: '10', ...over })
 const exts = async () => (await db.collection('organizations/orgA/extinguishers').get()).docs.map(d => ({ id: d.id, ...d.data() }))
 const read = async (path) => (await db.doc(path).get()).data()
 
@@ -61,6 +62,36 @@ describe('importExtinguishers', () => {
     expect(await exts()).toEqual(before)
     expect((await db.collection('organizations/orgA/imports').get()).size).toBe(0)
     expect((await read('organizations/orgA/sites/principal')).zones).toEqual(['Torre'])
+  })
+  it('ubicación vacía y fechas incoherentes bloquean la fila, con fila y columna', async () => {
+    const today = todayKey()
+    const r = await dry([
+      row('a', { exactLocation: '   ' }),
+      row('b', { lastRecharge: '2099-01-01' }),
+      row('c', { lastHydroTest: '2099-01-01' }),
+      row('d', { lastRecharge: '2025-05-05', expiryDate: '2025-05-05' }),
+      row('e', { lastRecharge: today, lastHydroTest: today, expiryDate: '2099-01-01' }),
+    ])
+    expect(r.ready).toBe(1)
+    expect(r.errors.map(e => [e.row, e.field, e.message])).toEqual([
+      [2, 'exactLocation', 'Campo obligatorio'],
+      [3, 'lastRecharge', 'No puede ser posterior a hoy'],
+      [4, 'lastHydroTest', 'No puede ser posterior a hoy'],
+      [5, 'expiryDate', 'Debe ser posterior a la última recarga'],
+    ])
+  })
+  it('unidad o capacidad inusual avisan y la fila igual se importa; 0 sí es error', async () => {
+    const rows = [
+      row('a', { type: 'CO2', capacityUnit: 'L' }),
+      row('b', { type: 'Agua', capacityUnit: 'lb' }),
+      row('c', { capacity: '161' }),
+      row('d', { type: 'Agua', capacity: '200', capacityUnit: 'L' }),
+      row('e', { capacity: '0' }),
+    ]
+    const r = await dry(rows)
+    expect(r).toMatchObject({ ready: 4, withErrors: 1 })
+    expect(r.warnings.map(w => [w.row, w.field])).toEqual([[2, 'capacityUnit'], [3, 'capacityUnit'], [4, 'capacity']])
+    expect((await confirm(rows)).created).toBe(4)
   })
   it('confirm crea solo los válidos, con el esquema del formulario; zona nueva y registro', async () => {
     const r = await confirm(ROWS)

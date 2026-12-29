@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
 import { useAuth } from '../contexts/AuthContext'
 import { Icon, SupportBanner as SupportBannerView } from './ui'
@@ -36,6 +36,9 @@ export function AppFooter() {
 // Banda fija visible en modo soporte (superadmin viendo una organización).
 export function SupportBanner() {
   const { isSupport, orgName, setSupportOrgId } = useAuth()
+  const { pathname } = useLocation()
   if (!isSupport) return null
-  return <SupportBannerView orgName={orgName} onExit={() => setSupportOrgId(null)} height={SUPPORT_BAR_H} />
+  // Importar es la única escritura permitida en soporte: el aviso lo dice en esa pantalla.
+  const text = pathname === '/extinguishers/import' ? 'Modo soporte — solo lectura, excepto importar inventario' : undefined
+  return <SupportBannerView text={text} orgName={orgName} onExit={() => setSupportOrgId(null)} height={SUPPORT_BAR_H} />
 }

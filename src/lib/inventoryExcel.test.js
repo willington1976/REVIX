@@ -51,7 +51,7 @@ describe('lectura', () => {
     expect(formulas).toEqual([{ row: 3, column: 'Placa' }])
   })
   it('rechaza otra versión o sin versión', async () => {
-    const old = await filled([{ serial: 'A' }], wb => { wb.getWorksheet('_revix').getCell('A1').value = 'REVIX-INV-0' })
+    const old = await filled([{ serial: 'A' }], wb => { wb.getWorksheet('_revix').getCell('A1').value = 'REVIX-INV-1' })
     await expect(readInventory(old)).rejects.toMatchObject({ message: 'Usa la plantilla actual', outdated: true })
     const other = new ExcelJS.Workbook(); other.addWorksheet('Extintores').addRow(['Serial'])
     await expect(readInventory(file(await other.xlsx.writeBuffer()))).rejects.toThrow('Usa la plantilla actual')

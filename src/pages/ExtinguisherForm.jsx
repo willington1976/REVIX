@@ -41,6 +41,7 @@ export default function ExtinguisherForm() {
     const found = {}
     if (!serial) found.serial = 'Campo obligatorio'
     if (!finalZone) found.zone = 'Campo obligatorio'
+    if (!data.exactLocation) found.exactLocation = 'Campo obligatorio'
     if (!finalType) found.type = 'Campo obligatorio'
     if (!form.capacity) found.capacity = 'Campo obligatorio'
     if (sel.sites.length>0 && !sel.siteId) found.site = 'Selecciona la sede'
@@ -177,7 +178,7 @@ export default function ExtinguisherForm() {
               )}
             </>
           )}
-          <Field label="Ubicación exacta *" className="lg:col-span-2">
+          <Field label="Ubicación exacta *" error={errors.exactLocation} className="lg:col-span-2">
             <input {...typed.text} value={form.exactLocation} onChange={e=>set('exactLocation',e.target.value)}
               placeholder="Frente a puerta 3, columna izquierda" className={inputCls}/>
           </Field>

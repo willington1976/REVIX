@@ -5,6 +5,8 @@
 import { HttpsError } from 'firebase-functions/v2/https'
 import { code, freeText, matchKey, properName } from './shared/normalize.js'
 import { EXTINGUISHER_TYPES, defaultHydroYears } from './shared/extinguisherTypes.js'
+import { capacityWarnings } from './shared/capacityRules.js'
+import { todayKey } from './shared/dates.js'
 
 export const MAX_ROWS = 1000
 export const UNDO_HOURS = 72
@@ -45,7 +47,8 @@ function parseDate(value) {
     ? t.toISOString().slice(0, 10) : null
 }
 
-// Campos obligatorios, iguales a los que exige el formulario manual: serial, zona, tipo, capacidad y sede.
+// Campos obligatorios, iguales a los que exige el formulario manual: serial, zona, ubicación exacta, tipo,
+// capacidad y sede.
 function validateRow(raw, sites) {
   const errors = []
   const fail = (field, message) => errors.push({ field, message })
@@ -56,6 +59,7 @@ function validateRow(raw, sites) {
   const data = { serial: code(v.serial), placa: code(v.placa), zone: properName(v.zone), exactLocation: freeText(v.exactLocation) }
   if (!data.serial) fail('serial', 'Campo obligatorio')
   if (!data.zone) fail('zone', 'Campo obligatorio')
+  if (!data.exactLocation) fail('exactLocation', 'Campo obligatorio')
 
   data.type = pick(v.type, EXTINGUISHER_TYPES)
   if (!data.type) fail('type', v.type ? 'Tipo no permitido: usa la lista' : 'Campo obligatorio')
@@ -72,6 +76,11 @@ function validateRow(raw, sites) {
     data[k] = v[k] ? parseDate(v[k]) : ''
     if (data[k] === null) fail(k, 'Fecha no válida (dd/mm/aaaa)')
   }
+
+  // Coherencia de fechas: 'aaaa-mm-dd' se compara como texto; "hoy" es el de APP_TIMEZONE.
+  const today = todayKey()
+  for (const k of ['lastRecharge', 'lastHydroTest']) if (data[k] > today) fail(k, 'No puede ser posterior a hoy')
+  if (data.expiryDate && data.lastRecharge && data.expiryDate <= data.lastRecharge) fail('expiryDate', 'Debe ser posterior a la última recarga')
 
   const years = v.hydroIntervalYears ? Number(v.hydroIntervalYears) : defaultHydroYears(data.type)
   if (!Number.isInteger(years) || years < 1 || years > 50) fail('hydroIntervalYears', 'Debe ser un número entero de años')
@@ -133,7 +142,9 @@ async function validate(org, rows) {
     }
   }
   const errors = parsed.flatMap(p => p.errors.map(e => ({ row: p.row, ...e })))
-  return { valid, errors, newZones, invalidRows: parsed.length - valid.length }
+  // Avisos: no bloquean, y solo de las filas que sí se importan.
+  const warnings = valid.flatMap(p => capacityWarnings(p.data.type, p.data.capacity, p.data.capacityUnit).map(w => ({ row: p.row, ...w })))
+  return { valid, errors, warnings, newZones, invalidRows: parsed.length - valid.length }
 }
 
 const summary = (importId, rec) => ({ importId, created: rec.created, withErrors: rec.withErrors, zonesCreated: rec.zonesCreated })
@@ -154,7 +165,7 @@ export async function importExtinguishersCore({ db, fv, caller, data }) {
 
   if (data.mode !== 'confirm') {
     const r = await validate(who.org, rows)
-    return { dryRun: true, ready: r.valid.length, withErrors: r.invalidRows, errors: r.errors, newZones: r.newZones }
+    return { dryRun: true, ready: r.valid.length, withErrors: r.invalidRows, errors: r.errors, warnings: r.warnings, newZones: r.newZones }
   }
 
   const importId = str(data.importId)

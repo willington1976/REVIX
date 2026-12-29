@@ -143,6 +143,11 @@ export default function ImportInventory() {
               )}
               <Issues title="Seriales y placas repetidos" list={duplicates} />
               <Issues title="Otros errores" list={others} />
+              {result.warnings.length > 0 && (
+                <div className="alert-warn px-3.5 py-2.5">
+                  <Issues title="Revisa antes de importar (estas filas sí se importan)" list={result.warnings} />
+                </div>
+              )}
               <ActionButton variant="primary" size="lg" icon="check" disabled={!result.ready} onClick={() => setConfirm(true)}>
                 3. Aprobar e importar
               </ActionButton>

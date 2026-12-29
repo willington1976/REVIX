@@ -39,6 +39,10 @@ describe('Formulario manual: esquema que replica la importación', () => {
     await type(el.querySelector('select'), 'CO2')
     await type(el.querySelector('input[placeholder="5"]'), '10')
     await click(button(el, 'Guardar y generar QR'))
+    expect(el.textContent).toContain('Campo obligatorio') // falta la ubicación exacta
+    expect(setDoc).not.toHaveBeenCalled()
+    await type(el.querySelector('input[placeholder^="Frente a puerta"]'), 'puerta 1')
+    await click(button(el, 'Guardar y generar QR'))
     expect(shapeOf(setDoc.mock.calls[0][1])).toEqual(EXTINGUISHER_SCHEMA)
   })
 })
