@@ -40,5 +40,5 @@ describe('migrate-airports-to-orgs', () => {
     } catch (e) { err = e }
     expect(err).toBeTruthy()
     expect(String(err.stderr)).toContain('FIREBASE_SERVICE_ACCOUNT')
-  })
+  }, 15000) // arranca un proceso de node: con el equipo cargado pasa de 5 s
 })
