@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { updatePassword, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth'
 import { useAuth } from '../contexts/AuthContext'
 import { TopBar } from '../components/AppShell'
-import { ActionButton, Icon, Num, PlatePicture, Sheet, inputCls, labelCls } from '../components/ui'
+import LogoutSheet from '../components/LogoutSheet'
+import { ActionButton, Icon, Num, PlatePicture, inputCls, labelCls } from '../components/ui'
 import { errorText } from '../lib/errorText'
 import { adminItems } from '../components/ui/navItems'
 import { setVibrationEnabled, vibrationEnabled } from '../lib/motion'
@@ -76,7 +77,7 @@ export default function MyAccount() {
 
   return (
     <div className="min-h-dvh bg-page pb-nav">
-      <TopBar title="Mi cuenta"/>
+      <TopBar title="Mi cuenta" deskTitle="Cuenta"/>
       <div className="px-4 py-5 flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:gap-x-8 lg:items-start">
 
         {/* Perfil */}
@@ -140,7 +141,7 @@ export default function MyAccount() {
               </div>
             )}
 
-            <ActionButton variant="primary" size="lg" onClick={handleChange} disabled={saving}>
+            <ActionButton variant="primary" size="lg" onClick={handleChange} disabled={saving} className="lg:!w-auto lg:!mx-0 lg:self-start">
               {saving?'Actualizando...':'Actualizar contraseña'}
             </ActionButton>
           </div>
@@ -164,8 +165,8 @@ export default function MyAccount() {
           ))}
         </section>
 
-        {/* Sesión */}
-        <section className="lg:col-span-2">
+        {/* Sesión: en escritorio se cierra desde el pie del menú lateral */}
+        <section className="lg:hidden">
           <button type="button" onClick={()=>setShowLogout(true)}
             className="tap flex w-[calc(100%+2rem)] -mx-4 lg:w-full lg:mx-0 min-h-14 items-center gap-3.5 text-left border-y border-line bg-surface px-4">
             <Icon name="logout" />
@@ -175,14 +176,7 @@ export default function MyAccount() {
         </section>
       </div>
 
-      {showLogout && (
-        <Sheet title="¿Cerrar sesión?" subtitle="Confirma que deseas salir de REVIX.">
-          <div className="grid grid-cols-2 gap-2.5 px-4 pt-2">
-            <ActionButton variant="secondary" onClick={()=>setShowLogout(false)}>Cancelar</ActionButton>
-            <ActionButton variant="primary" onClick={logout}>Salir</ActionButton>
-          </div>
-        </Sheet>
-      )}
+      {showLogout && <LogoutSheet onCancel={()=>setShowLogout(false)} onConfirm={logout} />}
     </div>
   )
 }

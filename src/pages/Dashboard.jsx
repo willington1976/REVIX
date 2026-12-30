@@ -14,9 +14,10 @@ import { useNotifications } from '../hooks/useNotifications'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import { useDesktop } from '../hooks/useDesktop'
 import SiteSelect from '../components/SiteSelect'
+import HoyDesktop from '../components/HoyDesktop'
 import Skeletons, { Bone, Loading } from '../components/Skeletons'
 import { ActionButton, DrawCheck, Icon, Odometer, SiteSelector, labelCls } from '../components/ui'
-import { completedOn, coverage, daysLeftLabel, monthInfo, monthState } from '../utils/month'
+import { completedOn, coverage, daysLeftLabel, monthInfo, monthState, todayLabel } from '../utils/month'
 import { enterProps, useFirstInSession } from '../lib/motion'
 import { formatDate } from '../utils/dates'
 import { inTab } from '../utils/inventoryTabs'
@@ -118,8 +119,13 @@ export default function Dashboard() {
     <div className={`min-h-dvh flex flex-col bg-page ${canInspect ? 'pb-navbar' : 'pb-nav'} ${online ? '' : 'pt-10'}`}>
 
       <header className="px-4 pt-4 pb-3 bg-surface lg:bg-page border-b border-card">
-        <h1 className="text-[17px] font-medium leading-snug min-h-6 break-words">{noOrg ? 'Plataforma' : orgName}</h1>
-        <p className="text-[12px] text-ink-2">{subtitle}</p>
+        {desktop ? (<>
+          <h1 className="page-title font-title leading-snug">Hoy</h1>
+          <p className="text-[13px] text-ink-2">{todayLabel()}</p>
+        </>) : (<>
+          <h1 className="text-[17px] font-medium leading-snug min-h-6 break-words">{noOrg ? 'Plataforma' : orgName}</h1>
+          <p className="text-[12px] text-ink-2">{subtitle}</p>
+        </>)}
       </header>
 
       <main className="flex-1 px-4 pt-4">
@@ -141,6 +147,7 @@ export default function Dashboard() {
           </div>
         ) : (
           // En escritorio: mes a la izquierda, estados a la derecha y "Continuar" debajo a todo el ancho.
+          <>
           <div className="lg:grid lg:grid-cols-2 lg:gap-4">
             {data.extinguishers.length === 0 ? (
               <section className="card p-4 lg:col-span-2" aria-label="Sin extintores">
@@ -222,6 +229,10 @@ export default function Dashboard() {
               </section>
             )}
           </div>
+          {desktop && data.extinguishers.length > 0 && (
+            <HoyDesktop orgId={orgId} org={org} sites={sel.sites} extinguishers={data.extinguishers.filter(e => e.active !== false && ofSite(siteId)(e))} />
+          )}
+          </>
         )}
       </main>
 

@@ -10,6 +10,13 @@ export function monthInfo(now = new Date()) {
   return { name: monthName.format(now), firstDay: `${prefix}-01`, lastDay: `${prefix}-${last}`, daysLeft: last - d }
 }
 
+const longDay = new Intl.DateTimeFormat('es-CO', { timeZone: APP_TIMEZONE, weekday: 'long', day: 'numeric', month: 'long' })
+// "Miércoles 30 de diciembre"
+export const todayLabel = (now = new Date()) => {
+  const s = longDay.format(now).replace(',', '')
+  return s.charAt(0).toUpperCase() + s.slice(1)
+}
+
 export const daysLeftLabel = (n) => (n ? `${plural(n, 'Falta', 'Faltan')} ${n} ${plural(n, 'día', 'días')}` : 'Último día')
 
 // Estado de la tarjeta del mes: 'done' (completa), 'last' (3 días o menos) o 'open'.

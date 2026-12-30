@@ -120,7 +120,7 @@ export default function UserManagement() {
   // ── MAIN LIST ─────────────────────────────────────────
   return (
     <div className="min-h-dvh bg-page pb-20">
-      <TopBar title="Gestión de usuarios"
+      <TopBar title="Gestión de usuarios" deskTitle="Usuarios"
         back
         right={
           <button onClick={()=>setShowForm(true)} aria-label="Nuevo usuario"
@@ -152,12 +152,12 @@ export default function UserManagement() {
         <Loading className="pt-4" onRetry={loadUsers}>
           <div className="list-card mx-4">
             {SIX.map(i => (
-              <div key={i} className="border-b border-line px-4 py-3 flex items-center gap-3">
-                <div className="size-10 shrink-0 rounded-md bg-line" />
+              <div key={i} className="border-b border-line px-4 py-3 lg:py-1 lg:min-h-[52px] flex items-center gap-3">
+                <div className="size-10 lg:size-9 shrink-0 rounded-md bg-line" />
                 <div className={`flex-1 min-w-0 flex flex-col gap-1.5 ${COLS}`}>
                   <Bone className="h-4 w-32" /><Bone className="h-4 w-48 max-w-full" /><Bone className="h-4 w-20" /><Bone className="hidden lg:block h-4 w-14" />
                 </div>
-                <div className="size-12 shrink-0 rounded-md bg-line" />
+                <div className="size-12 lg:size-11 shrink-0 rounded-md bg-line" />
               </div>
             ))}
           </div>
@@ -173,16 +173,16 @@ export default function UserManagement() {
               </h2>
               <div className="list-card mx-4">
               <div aria-hidden="true" className="hidden lg:flex gap-3 px-4 py-2 border-b border-line text-[13px] font-medium text-ink-2">
-                <span className="w-10 shrink-0" />
+                <span className="w-9 shrink-0" />
                 <span className={`flex-1 min-w-0 ${COLS}`}>{['Nombre','Correo','Rol','Estado'].map(h => <span key={h}>{h}</span>)}</span>
-                <span className="w-12 shrink-0" />
+                <span className="w-11 shrink-0" />
               </div>
               {orgUsers.map(u => {
                 const cfg = ROLE_CFG[u.role]||ROLE_CFG.inspector
                 const isMe = u.id === user?.uid
                 return (
-                  <div key={u.id} data-row={u.id} className={`border-b border-line px-4 py-3 flex items-center gap-3 ${u.active===false ? 'bg-page' : 'bg-surface'}`}>
-                    <div className="size-10 shrink-0 bg-page border border-border flex items-center justify-center rounded-md" aria-hidden="true">
+                  <div key={u.id} data-row={u.id} className={`border-b border-line px-4 py-3 lg:py-1 lg:min-h-[52px] flex items-center gap-3 ${u.active===false ? 'bg-page' : 'bg-surface'}`}>
+                    <div className="size-10 lg:size-9 shrink-0 bg-page border border-border flex items-center justify-center rounded-md" aria-hidden="true">
                       <span className="font-title text-[18px] leading-none">{u.name?.charAt(0)?.toUpperCase()||'?'}</span>
                     </div>
                     <div className={`flex-1 min-w-0 ${COLS}`}>
@@ -200,11 +200,11 @@ export default function UserManagement() {
                     </div>
                     {canManage(u) && (
                       <button onClick={()=>{ setActionError(''); setSheet(u) }} aria-label={`Acciones de ${u.name}`}
-                        className="size-12 shrink-0 flex items-center justify-center bg-surface border border-border rounded-md">
+                        className="size-12 lg:size-11 shrink-0 flex items-center justify-center bg-surface border border-border rounded-md">
                         <Icon name="more" size={24} />
                       </button>
                     )}
-                    {!canManage(u) && <span aria-hidden="true" className="hidden lg:block size-12 shrink-0" />}
+                    {!canManage(u) && <span aria-hidden="true" className="hidden lg:block size-11 shrink-0" />}
                   </div>
                 )
               })}

@@ -12,6 +12,7 @@ import PurgedList from '../components/PurgedList'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { TopBar } from '../components/AppShell'
+import { useDesktop } from '../hooks/useDesktop'
 import { ActionButton, EmptyState, ErrorNote, Icon, Num, PlatePicture, StatusPlate, inputCls } from '../components/ui'
 import { formatDate } from '../utils/dates'
 import { inTab } from '../utils/inventoryTabs'
@@ -31,7 +32,7 @@ function statusBadge(ext) {
 }
 
 // Columnas de escritorio: las comparten el encabezado y las filas.
-const COLS = 'lg:grid lg:grid-cols-[1.1fr_1.2fr_1.6fr_.8fr_.7fr_1fr_7.5rem] lg:gap-3'
+const COLS = 'lg:grid lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1.1fr)_minmax(0,1.4fr)_minmax(0,1.1fr)_5.5rem_minmax(0,1.3fr)_7rem] lg:gap-3'
 
 const FILTER_TABS = [
   {v:'all',      l:'Todos'},
@@ -46,6 +47,7 @@ export default function ExtinguisherList() {
   const [printing, setPrinting] = useState(false)
   const [printError, setPrintError] = useState('')
   const navigate = useNavigate()
+  const desktop = useDesktop()
   const isAdmin = profile?.role === 'admin' && !readOnly
   const canRegister = ['admin', 'inspector'].includes(profile?.role) && !readOnly
   const canImport = ['admin', 'superadmin'].includes(profile?.role) // el superadmin, también en soporte
@@ -91,11 +93,41 @@ export default function ExtinguisherList() {
   const expired = active.filter(e=>inTab(e,'expired')).length
   const warning = active.filter(e=>inTab(e,'warning')).length
 
+  // En el celular van sobre la lista; en escritorio, a la derecha del título.
+  const actions = (
+    <>
+      {canPrint && !deletedView && filtered.length>0 && (
+        <div className="px-4 py-2 flex flex-col gap-2 lg:p-0">
+          <ErrorNote>{printError}</ErrorNote>
+          <ActionButton variant="secondary" icon="download" onClick={downloadLabels} disabled={printing}>
+            {printing ? 'Generando PDF…' : 'Etiquetas QR (PDF)'}
+          </ActionButton>
+        </div>
+      )}
+      {isAdmin && (
+        <div className="px-4 py-2 lg:p-0">
+          <ActionButton variant="secondary" icon={deletedView ? 'left' : 'trash'} onClick={()=>setShowDeleted(v => !v)}>
+            {deletedView ? 'Volver al inventario' : 'Eliminados'}
+          </ActionButton>
+        </div>
+      )}
+      {canImport && !deletedView && (
+        <div className="px-4 py-2 lg:p-0">
+          <ActionButton variant="secondary" onClick={()=>navigate('/extinguishers/import')}>Importar</ActionButton>
+        </div>
+      )}
+      {desktop && canRegister && !deletedView && (
+        <ActionButton variant="primary" icon="plus" block={false} onClick={()=>navigate('/extinguishers/new')}>Registrar extintor</ActionButton>
+      )}
+    </>
+  )
+
   return (
     <div className="min-h-dvh bg-page pb-nav">
       <TopBar title={deletedView ? 'Extintores eliminados' : 'Inventario de extintores'}
-        right={canRegister && (
-          <ActionButton variant="primary" icon="plus" block={false} className="shrink-0 !min-h-10 h-10 !py-0 !px-3 !text-[14px] lg:!hidden"
+        deskTitle={deletedView ? undefined : 'Inventario'}
+        right={desktop ? <div className="flex flex-wrap justify-end items-center gap-2 py-1 whitespace-nowrap">{actions}</div> : canRegister && (
+          <ActionButton variant="primary" icon="plus" block={false} className="shrink-0 !min-h-10 h-10 !py-0 !px-3 !text-[14px]"
             aria-label="Registrar extintor" onClick={()=>navigate('/extinguishers/new')}>
             Registrar
           </ActionButton>
@@ -149,38 +181,14 @@ export default function ExtinguisherList() {
         ))}
       </div>}
 
-      {canPrint && !deletedView && filtered.length>0 && (
-        <div className="px-4 py-2 flex flex-col gap-2 lg:p-0">
-          <ErrorNote>{printError}</ErrorNote>
-          <ActionButton variant="secondary" icon="download" onClick={downloadLabels} disabled={printing}>
-            {printing ? 'Generando PDF…' : 'Etiquetas QR (PDF)'}
-          </ActionButton>
-        </div>
-      )}
-      {isAdmin && (
-        <div className="px-4 py-2 lg:p-0">
-          <ActionButton variant="secondary" icon={deletedView ? 'left' : 'trash'} onClick={()=>setShowDeleted(v => !v)}>
-            {deletedView ? 'Volver al inventario' : 'Eliminados'}
-          </ActionButton>
-        </div>
-      )}
-      {canImport && !deletedView && (
-        <div className="px-4 py-2 lg:p-0">
-          <ActionButton variant="secondary" onClick={()=>navigate('/extinguishers/import')}>Importar</ActionButton>
-        </div>
-      )}
-      {canRegister && !deletedView && (
-        <div className="hidden lg:block">
-          <ActionButton variant="primary" icon="plus" onClick={()=>navigate('/extinguishers/new')}>Registrar extintor</ActionButton>
-        </div>
-      )}
+      {!desktop && actions}
       </div>
 
       {/* Encabezado de columnas, fijo bajo la barra superior */}
       {(loading || filtered.length > 0) && !loadError && (
         <div aria-hidden="true" className={`hidden ${COLS} sticky z-10 mx-4 px-4 py-2 bg-page border-b border-border text-[13px] font-medium text-ink-2`}
           style={{ top: 'calc(var(--support-offset, 0px) + 56px)' }}>
-          {['Serial / placa','Zona','Ubicación','Tipo','Capacidad','Estado','Próx. recarga'].map(h => <span key={h}>{h}</span>)}
+          {['Serial / placa','Zona','Ubicación','Tipo','Capacidad','Estado','Próx. recarga'].map(h => <span key={h} className={['Capacidad','Próx. recarga'].includes(h) ? 'text-right' : ''}>{h}</span>)}
         </div>
       )}
 
@@ -189,7 +197,7 @@ export default function ExtinguisherList() {
         <Loading className="mt-2">
           <div className="list-card mx-4">
             {SIX.map(i => (
-              <div key={i} className={`flex items-start gap-3 min-h-[72px] px-4 py-3 border-b border-line ${COLS} lg:items-center lg:min-h-14`}>
+              <div key={i} className={`flex items-start gap-3 min-h-[72px] px-4 py-3 border-b border-line ${COLS} lg:items-center lg:min-h-[52px] lg:py-1`}>
                 <div className="flex-1 min-w-0 flex flex-col gap-1.5 lg:contents">
                   <Bone className="h-5 w-24" /><Bone className="h-4 w-20" /><Bone className="h-4 w-40 lg:w-full" />
                   <Bone className="h-4 w-28 lg:w-full" /><Bone className="hidden lg:block h-4 w-12" />
@@ -209,24 +217,24 @@ export default function ExtinguisherList() {
             const badge = statusBadge(ext)
             return (
               <button key={ext.id} data-row={ext.id} {...enterProps(entering, i)} onClick={()=>navigate(`/extinguishers/${ext.id}`)}
-                className={`w-full flex items-start gap-3 min-h-[72px] px-4 py-3 border-b border-line text-left ${COLS} lg:items-center lg:min-h-14`}>
+                className={`w-full flex items-start gap-3 min-h-[72px] px-4 py-3 border-b border-line text-left ${COLS} lg:items-center lg:min-h-[52px] lg:py-1`}>
                 <div className="flex-1 min-w-0 lg:contents">
-                  <div className="flex items-baseline gap-2 lg:min-w-0 lg:flex-wrap">
+                  <div className="flex items-baseline gap-2 lg:min-w-0 lg:flex-wrap lg:gap-y-0">
                     <span className="font-cond text-[20px] leading-tight">{ext.serial}</span>
-                    {ext.placa && ext.placa !== ext.serial && <span className="num text-[14px] text-ink-3">#{ext.placa}</span>}
+                    {ext.placa && ext.placa !== ext.serial && <span className="num text-[14px] text-ink-3 lg:leading-tight">#{ext.placa}</span>}
                   </div>
-                  <p className="text-[15px] font-medium leading-tight">{ext.zone}</p>
+                  <p className="text-[15px] font-medium leading-tight lg:break-words">{ext.zone}</p>
                   <p className="text-[14px] text-ink-2 truncate lg:whitespace-normal lg:break-words">{ext.exactLocation}</p>
-                  <p className="text-[14px] text-ink-2 lg:contents"><span>{agentLabel(ext.type)}</span><span className="lg:hidden"> · </span><span><Num>{capacityLabel(ext)}</Num></span></p>
+                  <p className="text-[14px] text-ink-2 lg:contents"><span>{agentLabel(ext.type)}</span><span className="lg:hidden"> · </span><span className="lg:text-right"><Num>{capacityLabel(ext)}</Num></span></p>
                 </div>
                 <div className="shrink-0 text-right flex flex-col items-end gap-1 lg:contents">
-                  <div className="flex flex-col items-end gap-1 empty:hidden lg:items-start lg:empty:flex">
+                  <div className="flex flex-col items-end gap-1 empty:hidden lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-2 lg:gap-y-0 lg:empty:flex">
                   {badge.plate
                     ? <StatusPlate status={badge.plate} label={badge.label} />
                     : badge.level==='none' && <span className="sentence text-[14px] text-ink-2">{badge.label}</span>}
                   {badge.detail && <p className="text-[13px] text-ink-2"><Num>{badge.detail}</Num></p>}
                   </div>
-                  <p className={`num text-[14px] ${ext.expiryDate ? '' : 'hidden lg:block'}`}>{formatDate(ext.expiryDate) || '—'}</p>
+                  <p className={`num text-[14px] lg:text-right ${ext.expiryDate ? '' : 'hidden lg:block'}`}>{formatDate(ext.expiryDate) || '—'}</p>
                 </div>
               </button>
             )

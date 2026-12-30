@@ -12,7 +12,7 @@ export default function Sites() {
   const online = useOnlineStatus()
   return (
     <div className="min-h-dvh bg-page pb-20">
-      <TopBar title="Organización y sedes" back/>
+      <TopBar title="Organización y sedes" deskTitle="Organización" back/>
       <div className="p-4 flex flex-col gap-7">
         <section>
           <h2 className="font-title text-[18px] leading-tight pb-2 mb-3.5 border-b border-border">Mi organización</h2>
