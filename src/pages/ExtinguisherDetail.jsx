@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import LoadingNote from '../components/LoadingNote'
+import { Bone, Loading } from '../components/Skeletons'
 import { getDoc, deleteDoc, collection, query, orderBy, limit, getDocs } from 'firebase/firestore'
 import { writeExtinguisher } from '../lib/extinguisherWrite'
 import { changeLines, changeTitle } from '../lib/changeText'
@@ -253,8 +253,21 @@ export default function ExtinguisherDetail() {
   }
 
   if (loading) return (
-    <div className="min-h-dvh bg-page flex items-center justify-center" role="status">
-      <LoadingNote className="text-ink-2" label="Cargando..." />
+    <div className="min-h-dvh bg-page pb-16">
+      <TopBar title="Detalle del extintor" back/>
+      <Loading className="lg:[&>div]:grid lg:[&>div]:grid-cols-[360px_minmax(0,1fr)] lg:[&>div]:items-start">
+        <div className="px-4 pt-4 pb-3"><div className="h-56 rounded-xl bg-line" /></div>
+        <div className="min-w-0 lg:pt-4">
+          <Bone className="h-14 mx-4 mb-4" />
+          <div className="card mx-4 px-4">
+            {[0,1,2,3,4,5,6,7].map(i => (
+              <div key={i} className="flex justify-between gap-4 py-3 border-b border-line last:border-b-0">
+                <Bone className="h-5 w-32" /><Bone className="h-5 w-24" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </Loading>
     </div>
   )
 
@@ -487,7 +500,13 @@ export default function ExtinguisherDetail() {
       {tab === 'history' && (
         <div className="pb-4">
           {!historyLoaded ? (
-            <LoadingNote className="px-4 py-10 text-center text-ink-2" label="Cargando historial..." />
+            <Loading>
+              {[0,1,2].map(i => (
+                <div key={i} className="bg-surface border-b border-line px-4 py-3 flex flex-col gap-2">
+                  <Bone className="h-5 w-40" /><Bone className="h-4 w-56" />
+                </div>
+              ))}
+            </Loading>
           ) : timeline.length === 0 ? (
             <div className="text-center py-12 px-4">
               <p className="font-title text-[20px]">Sin historial</p>

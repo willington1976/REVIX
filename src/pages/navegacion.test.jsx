@@ -9,7 +9,8 @@ const as = (role, over = {}) => {
   auth = { user: { uid: 'u', email: 'a@x.com' }, profile: { name: 'Ana', role }, orgId: 'EYP', orgName: 'Org',
     isSuperAdmin: role === 'superadmin', readOnly: false, ...over }
 }
-vi.mock('firebase/firestore', () => ({ getDocs: vi.fn(async () => ({ docs: [{ id: 'e', data: () => ({}) }] })), getDoc: vi.fn(async () => ({ exists: () => false })), query: vi.fn(), where: vi.fn(), orderBy: vi.fn() }))
+vi.mock('firebase/firestore', () => ({
+  onSnapshot: (q, _o, next) => { import('firebase/firestore').then(f => f.getDocs(q)).then(next); return () => {} }, getDocs: vi.fn(async () => ({ docs: [{ id: 'e', data: () => ({}) }] })), getDoc: vi.fn(async () => ({ exists: () => false })), query: vi.fn(), where: vi.fn(), orderBy: vi.fn() }))
 vi.mock('firebase/auth', () => ({ updatePassword: vi.fn(), reauthenticateWithCredential: vi.fn(), EmailAuthProvider: {} }))
 vi.mock('../lib/paths', () => ({ extinguishersCol: vi.fn(), reportsCol: vi.fn(), orgsCol: vi.fn(), draftDoc: vi.fn() }))
 vi.mock('../lib/inspectionStore', () => ({ loadInspection: async () => null }))

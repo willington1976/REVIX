@@ -18,6 +18,7 @@ let extinguishers, local, cloud, scan // scan: lo que entrega la cámara simulad
 const auth = { user: { uid: 'u' }, profile: { name: 'Ana María Ruiz', role: 'inspector' }, orgId: 'EYP', org: { icaoCode: 'SKYP' }, orgName: 'El Alcaraván', sites: [], readOnly: false }
 
 vi.mock('firebase/firestore', () => ({
+  onSnapshot: (q, _o, next) => { import('firebase/firestore').then(f => f.getDocs(q)).then(next); return () => {} },
   doc: vi.fn(), setDoc: vi.fn(), deleteDoc: vi.fn(), serverTimestamp: vi.fn(), query: (c) => c, orderBy: vi.fn(), where: vi.fn(),
   getDocs: vi.fn(async (col) => snap(col === 'ext' ? extinguishers : col === 'rep' ? [{ id: 'r', items: [{ extinguisherId: 'a' }] }] : [])),
   getDoc: vi.fn(async (ref) => ({ exists: () => ref === 'draft' && !!cloud, data: () => cloud })),

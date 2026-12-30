@@ -5,7 +5,8 @@ import { getDoc, getDocs, query, where } from 'firebase/firestore'
 import { draftDoc, extinguishersCol, reportsCol, orgsCol } from '../lib/paths'
 import { notDeleted } from '../utils/deleted'
 import { loadPending } from '../lib/pendingInspection'
-import { NO_INVENTORY, notDownloaded } from '../lib/offlineCache'
+import { NO_INVENTORY } from '../lib/offlineCache'
+import { useLive } from '../lib/liveQuery'
 import { notifyExpiry } from '../lib/expiryNotification'
 import { withTimeout } from '../lib/withTimeout'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
@@ -13,7 +14,7 @@ import { useNotifications } from '../hooks/useNotifications'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import { useDesktop } from '../hooks/useDesktop'
 import SiteSelect from '../components/SiteSelect'
-import Skeletons from '../components/Skeletons'
+import Skeletons, { Bone, Loading } from '../components/Skeletons'
 import { ActionButton, DrawCheck, Icon, Odometer, SiteSelector, labelCls } from '../components/ui'
 import { completedOn, coverage, daysLeftLabel, monthInfo, monthState } from '../utils/month'
 import { enterProps, useFirstInSession } from '../lib/motion'
@@ -45,7 +46,7 @@ export default function Dashboard() {
   const navigate = useNavigate()
   const sel = useSiteSelection()
   const role = profile?.role || 'inspector'
-  const [data, setData] = useState(null) // { orgId, extinguishers, reports, local, cloud }
+  const [saved, setSaved] = useState({}) // inspección sin terminar: { orgId, local, cloud }
   const [orgList, setOrgList] = useState([])
   const [pickOrg, setPickOrg] = useState('')
   const noOrg = isSuperAdmin && !orgId
@@ -53,26 +54,19 @@ export default function Dashboard() {
   const desktop = useDesktop()
   useNotifications(user?.uid)
 
+  const { firstDay, lastDay } = monthInfo()
+  const extLive = useLive(orgId && `ext:${orgId}`, () => extinguishersCol(orgId))
+  const monthLive = useLive(orgId && `month:${orgId}:${firstDay}`,
+    () => query(reportsCol(orgId), where('date','>=',firstDay), where('date','<=',lastDay)))
+
+  // La inspección sin terminar (copia del dispositivo y drafts/{uid}) llega aparte: no frena la pantalla.
   useEffect(() => {
-    if (!orgId) return
+    if (!orgId || readOnly) return
     let alive = true
-    const load = async () => {
-      const { firstDay, lastDay } = monthInfo()
-      // La inspección sin terminar usa lo que ya existe: la copia del dispositivo y drafts/{uid}.
-      const [extSnap, reportsSnap, local, cloud] = await Promise.all([
-        getDocs(extinguishersCol(orgId)).catch(() => null),
-        getDocs(query(reportsCol(orgId), where('date','>=',firstDay), where('date','<=',lastDay))).catch(() => ({ docs: [] })),
-        readOnly ? null : loadPending(orgId, user.uid).catch(() => null),
-        readOnly ? null : withTimeout(getDoc(draftDoc(orgId, user.uid)), 5000)
-          .then(s => (s.exists() ? s.data() : null)).catch(() => null),
-      ])
-      if (!alive) return
-      const missing = !extSnap || notDownloaded(extSnap)
-      const extinguishers = extSnap ? extSnap.docs.map(d => ({ id:d.id, ...d.data() })).filter(notDeleted) : []
-      setData({ orgId, missing, extinguishers, reports: reportsSnap.docs.map(d => d.data()), local, cloud })
-      notifyExpiry(extinguishers, orgName)
-    }
-    load().catch(console.error)
+    const put = (key) => (value) => alive && setSaved(p => ({ ...(p.orgId === orgId ? p : { orgId }), [key]: value }))
+    loadPending(orgId, user.uid).catch(() => null).then(put('local'))
+    withTimeout(getDoc(draftDoc(orgId, user.uid)), 5000)
+      .then(s => (s.exists() ? s.data() : null)).catch(() => null).then(put('cloud'))
     return () => { alive = false }
   }, [orgId])  // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -85,22 +79,31 @@ export default function Dashboard() {
   }, [noOrg])
 
   const month = monthInfo()
-  const ready = data && data.orgId === orgId
+  const ready = !!orgId && !extLive.loading
+  const data = ready ? {
+    missing: extLive.missing || !!extLive.error,
+    extinguishers: extLive.docs.filter(notDeleted),
+    reports: monthLive.docs,
+  } : null
+  const counting = monthLive.loading // sin informes del mes todavía no hay cifra que mostrar
+  useEffect(() => {
+    if (ready) notifyExpiry(data.extinguishers, orgName)
+  }, [orgId, ready])  // eslint-disable-line react-hooks/exhaustive-deps
   // Sede de la tarjeta del mes: la elegida o, con varias, la primera.
   const siteId = sel.multiple ? sel.siteId || sel.sites[0].id : ''
   const ofSite = (id) => (e) => !sel.multiple || !id || e.siteId === id
   const progress = ready ? coverage(data.extinguishers, data.reports, ofSite(siteId)) : null
 
   // La copia del dispositivo es la más reciente (al pausar y sincronizar se borra); si no, la sesión guardada.
-  const draft = ready && [data.local, data.cloud].find(d => d?.inspected?.length)
+  const draft = ready && saved.orgId === orgId && [saved.local, saved.cloud].find(d => d?.inspected?.length)
   const draftSiteId = draft && (draft.siteId || data.extinguishers.find(e => e.id === draft.inspected[0].extinguisherId)?.siteId || '')
   const draftSite = draft && (sel.sites.find(s => s.id === draftSiteId) || (!sel.multiple && sel.sites[0]))
 
-  const state = progress ? monthState(progress, month.daysLeft) : 'open'
+  const state = progress && !counting ? monthState(progress, month.daysLeft) : 'open'
   const completed = state === 'done' ? completedOn(data.extinguishers, data.reports, ofSite(siteId)) : null
   const left = progress ? progress.total - progress.done : 0
-  const entering = useFirstInSession('enter:hoy', !!ready)
-  const growing = useFirstInSession('bar:hoy', !!ready)
+  const entering = useFirstInSession('enter:hoy', ready)
+  const growing = useFirstInSession('bar:hoy', ready && !counting)
 
   const canInspect = ready && !readOnly && data.extinguishers.length > 0
   const subtitle = [org?.icaoCode, profile?.name?.trim().split(/\s+/)[0], ROLE_LABEL[role]].filter(Boolean).join(' · ')
@@ -161,16 +164,20 @@ export default function Dashboard() {
                   </div>
                 )}
                 <SiteSelect sites={sel.sites} value={siteId} onChange={sel.setSiteId} label="" />
-                <p className="mt-3 num text-ink-3">
-                  <b className="font-title font-medium text-(length:--hoy-done) leading-none text-ink"><Odometer id={`${orgId}:done`} value={progress.done} /></b> <span className="text-[length:calc(var(--hoy-done)/2)]">/ <Odometer id={`${orgId}:total`} value={progress.total} /></span>
-                </p>
-                {state === 'last'
-                  ? <p className="mt-1 text-[12px] text-yellow-num font-medium">{plural(left, 'Falta', 'Faltan')} <span className="num">{left}</span> {plural(left, 'equipo', 'equipos')} por inspeccionar</p>
-                  : <p className="mt-1 text-[12px] text-ink-2">{plural(progress.total, 'equipo inspeccionado', 'equipos inspeccionados')} este mes</p>}
-                <div className="h-2 mt-(--hoy-bar-gap) rounded-xs bg-line overflow-hidden" role="progressbar" aria-label="Equipos inspeccionados este mes"
-                  aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done}>
-                  <div className={`h-full ${state === 'done' ? 'bg-green-num' : 'bg-ink'} ${growing ? 'bar-grow' : ''}`} style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }} />
-                </div>
+                {counting ? (
+                  <Loading><Bone className="h-11 w-1/3 mt-3" /><Bone className="h-2 mt-7" /></Loading>
+                ) : (<>
+                  <p className="mt-3 num text-ink-3">
+                    <b className="font-title font-medium text-(length:--hoy-done) leading-none text-ink"><Odometer id={`${orgId}:done`} value={progress.done} /></b> <span className="text-[length:calc(var(--hoy-done)/2)]">/ <Odometer id={`${orgId}:total`} value={progress.total} /></span>
+                  </p>
+                  {state === 'last'
+                    ? <p className="mt-1 text-[12px] text-yellow-num font-medium">{plural(left, 'Falta', 'Faltan')} <span className="num">{left}</span> {plural(left, 'equipo', 'equipos')} por inspeccionar</p>
+                    : <p className="mt-1 text-[12px] text-ink-2">{plural(progress.total, 'equipo inspeccionado', 'equipos inspeccionados')} este mes</p>}
+                  <div className="h-2 mt-(--hoy-bar-gap) rounded-xs bg-line overflow-hidden" role="progressbar" aria-label="Equipos inspeccionados este mes"
+                    aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done}>
+                    <div className={`h-full ${state === 'done' ? 'bg-green-num' : 'bg-ink'} ${growing ? 'bar-grow' : ''}`} style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }} />
+                  </div>
+                </>)}
                 {state === 'done' && (
                   <div className="flex flex-wrap items-center justify-between gap-x-3 mt-2 text-[12px] text-ink-2">
                     {completed && <p>Terminada el <span className="num">{formatDate(completed)}</span></p>}

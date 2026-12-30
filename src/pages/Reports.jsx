@@ -1,7 +1,8 @@
-import { useState, useEffect, Fragment } from 'react'
+import { useState, Fragment } from 'react'
 import { useLocation } from 'react-router-dom'
-import LoadingNote from '../components/LoadingNote'
-import { getDocs, query, orderBy } from 'firebase/firestore'
+import { Bone, Loading, SIX } from '../components/Skeletons'
+import { useLive } from '../lib/liveQuery'
+import { query, orderBy } from 'firebase/firestore'
 import { reportsCol } from '../lib/paths'
 import { reportTitle } from '../utils/reportMeta'
 import { useSiteSelection } from '../hooks/useSiteSelection'
@@ -13,7 +14,6 @@ import { DrawCheck, EmptyState, ErrorNote, Icon, Num, PlatePicture } from '../co
 import { formatDate, todayKey } from '../utils/dates'
 import { plural } from '../utils/plural'
 import { errorText } from '../lib/errorText'
-import { notDownloaded } from '../lib/offlineCache'
 
 // Columnas de escritorio: encabezado y filas.
 const COLS = 'lg:grid lg:grid-cols-[9rem_9rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)] lg:gap-3 lg:items-center'
@@ -24,29 +24,15 @@ export default function Reports() {
   const { orgId, org } = useAuth()
   const sel = useSiteSelection()
   const closed = useLocation().state?.closed // recién emitido desde la inspección
-  const [reports, setReports] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState('')
-  const [collapsedYears, setCollapsedYears] = useState({})
+  const live = useLive(`reports:${orgId}`, () => query(reportsCol(orgId),orderBy('createdAt','desc')))
+  const reports = [...live.docs].sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0))
+  const loading = live.loading
+  const loadError = live.error ? 'No se pudieron cargar los informes: ' + errorText(live.error)
+    : live.missing ? 'Sin conexión: los informes todavía no se han descargado en este dispositivo' : ''
+  const [toggled, setToggled] = useState({}) // los años anteriores empiezan plegados
+  const isCollapsed = (y) => toggled[y] ?? (y !== todayKey().slice(0,4) && y !== 'Sin fecha')
   const [generatingId, setGeneratingId] = useState(null)
   const [failed, setFailed] = useState(null) // { id, message }
-
-  useEffect(() => {
-    getDocs(query(reportsCol(orgId),orderBy('createdAt','desc')))
-      .then(snap => {
-        if (notDownloaded(snap)) setLoadError('Sin conexión: los informes todavía no se han descargado en este dispositivo')
-        const data = snap.docs.map(d=>({id:d.id,...d.data()}))
-          .sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0))
-        setReports(data)
-        const currentYear = todayKey().slice(0,4)
-        const years = [...new Set(data.map(r=>r.date?.slice(0,4)).filter(Boolean))]
-        const init = {}
-        years.forEach(y=>{ if(y!==currentYear) init[y]=true })
-        setCollapsedYears(init)
-        setLoading(false)
-      })
-      .catch(err => { setLoadError('No se pudieron cargar los informes: ' + errorText(err)); setLoading(false) })
-  }, [orgId])
 
   const handleOpen = async (r) => {
     if (generatingId) return
@@ -75,7 +61,7 @@ export default function Reports() {
     } catch(err) { setFailed({ id: r.id, message: 'Error: '+errorText(err) }) } finally { setGeneratingId(null) }
   }
 
-  const toggleYear = (y) => setCollapsedYears(p=>({...p,[y]:!p[y]}))
+  const toggleYear = (y) => setToggled(p=>({...p,[y]:!isCollapsed(y)}))
   const monthLabel = (key) => { const [,m]=key.split('-'); return MONTHS[parseInt(m,10)-1]||key }
 
   const visibleReports = reports.filter(sel.matches)
@@ -114,7 +100,19 @@ export default function Reports() {
       )}
 
       {loading ? (
-        <LoadingNote className="px-4 py-6 text-[16px] text-ink-2" label="Cargando informes..." />
+        <Loading className="pt-3">
+          <div className="list-card mx-4">
+            {SIX.map(i => (
+              <div key={i} className="flex items-stretch border-b border-line">
+                <div className={`flex-1 min-w-0 flex flex-col gap-2 px-4 py-3 min-h-[88px] ${COLS} lg:min-h-14`}>
+                  <Bone className="h-5 w-24" /><Bone className="h-4 w-24" /><Bone className="h-4 w-32 lg:w-full" />
+                  <Bone className="h-1.5 w-full" /><Bone className="h-4 w-40 lg:w-full" />
+                </div>
+                <div className="w-14 shrink-0 flex items-center justify-center border-l border-line"><Bone className="size-6" /></div>
+              </div>
+            ))}
+          </div>
+        </Loading>
       ) : loadError ? (
         <ErrorNote className="mx-4 mt-4">{loadError}</ErrorNote>
       ) : reports.length===0 ? (
@@ -123,7 +121,7 @@ export default function Reports() {
         <div className="pt-3">
           {years.map(year => {
             const months = byYear[year]
-            const collapsed = collapsedYears[year]
+            const collapsed = isCollapsed(year)
             const st = yearStats(months)
             const monthKeys = Object.keys(months).sort((a,b)=>b.localeCompare(a))
             const isCurrent = year===todayKey().slice(0,4)
