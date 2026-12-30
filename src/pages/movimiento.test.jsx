@@ -55,7 +55,7 @@ describe('estado del mes', () => {
     const c = await card('28')
     expect(c.textContent).toContain('Inspección de diciembre completa')
     expect(c.textContent).toContain('Terminada el 12/12/2026')
-    expect(c.querySelector('a[href="/reports"]').textContent).toContain('Ver informes del mes')
+    expect(c.querySelector('a[href="/reports?mes=2026-12"]').textContent).toContain('Ver informes del mes')
     expect(c.className).toContain('border-green-line')
     expect(c.querySelector('path.draw')).not.toBeNull()
     cleanup()

@@ -28,6 +28,7 @@ Pasos de consola del usuario, en orden y con casillas: [`docs/SEGURIDAD.md`](doc
 | Gestionar sedes | según reglas (la pantalla no, en soporte) | sí | no |
 | Registrar, editar y eliminar (recuperable) extintores | no (ni por reglas) | sí | sí |
 | Restaurar o eliminar definitivamente un extintor | no | sí | no |
+| Ver el archivo de eliminados definitivamente | sí (por reglas; sin pantalla) | sí | no |
 | Ver el historial de cambios de un extintor | sí | sí | sí |
 | Inspeccionar y emitir informes | no | sí | sí |
 | Editar informes | no | no | no |
@@ -46,8 +47,15 @@ Desactivar y eliminar se validan en `functions/users.js` (la fuente de verdad); 
 - `extinguishers/{id}/changes/{changeId}`: `action`, `by`, `byName`, `at` (hora del servidor), `changes` `{campo: {from, to}}`, `reason` opcional. El extintor guarda `lastChangeId`. Solo se crean; nadie los edita ni borra desde el cliente.
 - Las reglas exigen un registro nuevo del mismo uid (`at == request.time`) que liste cada campo cambiado. **No comprueban los valores `from`/`to` ni `byName`** (los pone la app; `by` sí es seguro).
 - Campos de sistema que nadie cambia: `orgId`, `createdAt`, `createdBy`, `importId`.
-- **Eliminar** marca `deleted`, `deletedAt`, `deletedBy`. Todo lo que lea extintores debe excluirlos (`notDeleted`, `src/utils/deleted.js`): Inventario, Hoy, inspección, etiquetas, alertas. Su serial y placa no se reutilizan (`deletedClash`; también la importación). **Restaurar** y **eliminar definitivamente** (solo admin): Inventario → "Eliminados" → ficha. El historial de un extintor borrado definitivamente queda huérfano en Firestore.
+- **Eliminar** marca `deleted`, `deletedAt`, `deletedBy`. Todo lo que lea extintores debe excluirlos (`notDeleted`, `src/utils/deleted.js`): Inventario, Hoy, inspección, etiquetas, alertas. Su serial y placa no se reutilizan (`deletedClash`; también la importación). **Restaurar** y **eliminar definitivamente** (solo admin): Inventario → "Eliminados" → ficha. Ver "Archivo de eliminados definitivamente".
 - Eliminar sede sigue contando los eliminados (se podrían restaurar).
+
+### Archivo de eliminados definitivamente (rama `ajustes-varios`)
+- "Eliminar definitivamente" va en **un solo lote** (`src/lib/purgeExtinguisher.js`): crea `organizations/{orgId}/purgedExtinguishers/{extId}` (copia exacta del documento, `purgedBy`, `purgedByName`, `purgedAt` y `reason` opcional) y borra el extintor. La subcolección `changes` se conserva.
+- **Reglas:** borrar un extintor exige admin de la organización activa y que el archivo exista al final del lote (`existsAfter`, con su uid y la hora de esa escritura). El archivo solo se crea en ese lote, con los mismos datos; nadie lo edita ni lo borra desde el cliente; lo leen el admin de la organización y el superadmin.
+- Se archiva `snap.data()` tal cual: si se le añade o cambia un campo, las reglas lo rechazan.
+- Vista: Inventario → "Eliminados" → "Eliminados definitivamente" (`components/PurgedList.jsx`), solo lectura.
+- **Falta (lo hace el usuario):** `firebase deploy --only firestore:rules --project revix-bc8c4`. Sin las reglas nuevas, eliminar definitivamente falla; con ellas, una app sin actualizar tampoco puede.
 - `scripts/import-inventario.mjs` (ya ejecutado) no escribe historial.
 - **Falta (lo hace el usuario):** desplegar reglas y functions (`firebase deploy --only firestore:rules,functions --project revix-bc8c4`). Una app sin actualizar no puede escribir extintores con las reglas nuevas.
 
@@ -96,6 +104,11 @@ El PDF reproduce el formato MSER 5.0-12-006 v04 de la Aerocivil, que **no se pue
 - **Datos existentes:** callable `migrateCatalog` (`functions/migrateCatalog.js`, solo superadmin; Organizaciones → "Actualizar catálogo"). Simula por defecto; aplicar pide ACTUALIZAR. Solo toca `extinguishers`; lo que no reconoce se reporta y no cambia.
 - **Falta (lo hace el usuario):** desplegar `migrateCatalog`, `importExtinguishers` y `checkExtinguisherExpiry` (después de unir la rama a `main`), esperar a que los celulares actualicen la app (una versión vieja muestra los códigos tal cual) y después "Actualizar catálogo".
 
+## Informes y avisos
+- Informes filtra por mes (`?mes=AAAA-MM`, según `report.date`, que ya es un día en hora de Colombia). "Ver informes del mes →" de Hoy abre ese mes.
+- Registro y ficha muestran los avisos de `capacityWarnings` (los mismos de la importación), sin bloquear.
+- Favicon (SVG, 16 y 32px): monograma "X"; los íconos grandes no cambian (`docs/design/grafito/make_icons.py`).
+
 ## Dónde están las acciones
 - **Hoy** (igual para admin e inspector; el superadmin sin modo soporte ve el selector de organización y en soporte no inspecciona):
   De arriba hacia abajo, en columna flexible:
@@ -109,7 +122,7 @@ El PDF reproduce el formato MSER 5.0-12-006 v04 de la Aerocivil, que **no se pue
 - **Cuenta → Administración:** "Usuarios" y "Organización y sedes" (admin) u "Organizaciones" (superadmin; en modo soporte sin "Usuarios"). El inspector no ve el bloque.
 
 ## Sedes: eliminar
-"Eliminar sede" (tarjeta de la sede; admin de la organización y superadmin) solo procede con 0 extintores y 0 informes con ese `siteId`, y nunca con la última sede ni con la última activa. **La comprobación de "vacía" se hace en el cliente** (`SitesManager`, con `getCountFromServer`, que exige conexión): las reglas de Firestore no pueden contar documentos y permiten `delete` de `sites` a quien pueda escribirlas (`canAdminWrite`). Quien use el SDK por fuera de la app puede borrar una sede con datos.
+"Eliminar sede" (tarjeta de la sede; admin de la organización y superadmin) solo procede con 0 extintores (**también cuentan los eliminados recuperables**) y 0 informes con ese `siteId`. Nunca se elimina la sede principal (id `principal`, la que se crea con la organización), la única sede ni la última activa. Si tiene datos ofrece "Desactivar sede". **Las comprobaciones se hacen en el cliente** (`SitesManager`, con `getCountFromServer`, que exige conexión): las reglas de Firestore no pueden contar documentos y permiten `delete` de `sites` a quien pueda escribirlas (`canAdminWrite`). Quien use el SDK por fuera de la app puede borrar una sede con datos.
 
 ## Acciones destructivas
 Todas pasan por `ConfirmSheet` (`src/components/ui/ConfirmSheet.jsx`); una acción nueva que borre o no se pueda deshacer también. Las hojas de confirmación no reciben `onClose` en `Sheet`: solo se cierran con sus botones. `requireText` = confirmación reforzada. Pruebas: `src/pages/destructivas.test.jsx` y `src/components/SitesManager.test.jsx`.
@@ -148,7 +161,7 @@ En `src/pages/Login.jsx`. La respuesta es la misma exista o no el correo (protec
 - Sin `alert()` ni `confirm()` (lo vigila `src/test/no-dialogs.test.js`): error de campo con `FieldError` / `Field error=`, error de una acción con `ErrorNote` junto al botón, éxito con `toast()`.
 - Nunca mostrar ids internos (extintor ni organización): usar placa (o serial), zona y `orgName` (queda `''` mientras carga, nunca el id). Nombres de PDF con `reportTitle()`.
 - Contadores con `plural(n, singular, plural)` (`src/utils/plural.js`), que devuelve solo la palabra.
-- El vencimiento `expiryDate` se llama "Recarga" en pantalla (el campo no cambia; el PDF del informe tampoco).
+- El vencimiento `expiryDate` se llama "Próxima recarga (vence)" en el formulario, la ficha y su historial, y "Próx. recarga" en la columna del inventario. La causa del vencimiento bajo el estado y la inspección siguen diciendo "Recarga" (el campo no cambia; el PDF tampoco).
 - Listas de extintores con `byPlaca` (orden natural por placa o serial).
 - Los conteos por estado cuentan extintores (no vencimientos), cada uno en su peor estado.
 - Etiquetas QR: un solo diseño en `src/utils/qrLabels.js` (individual y por lote desde Inventario, admin/superadmin y nunca en modo soporte; como el superadmin solo ve inventario en modo soporte, en la práctica es del admin). `scripts/import-inventario.mjs` conserva su diseño viejo (con id de organización).
@@ -196,7 +209,7 @@ La rama `ajustes-admin` (ubicación de las acciones, eliminar sede vacía y conf
 ## Sin conexión
 - **Las lecturas no dependen unas de otras:** nada de `Promise.all` con lecturas; cada una con su `catch`. `getDoc` falla sin conexión si el documento no está en caché (un borrador ausente cuenta como inexistente).
 - **Siempre hay un mensaje claro:** `getDocs` sin caché no falla, devuelve vacío; usar `notDownloaded(snap)` (`src/lib/offlineCache.js`) antes de decir que no hay datos, y nunca mostrar 0/0 ni una carga sin fin.
-- **Listas que se ven al instante** (Inventario, Informes, Hoy): con `useLive` (`src/lib/liveQuery.js`), no `getDocs`, que con conexión espera al servidor. La suscripción vive hasta que cambia la sesión. Sin datos aún, esqueleto (`Loading` de `components/Skeletons.jsx`), nunca 0.
+- **Listas que se ven al instante** (Inventario, Informes, Hoy, ficha, organización y sedes; el perfil, con `onSnapshot` en `AuthContext`): con `useLive` (`src/lib/liveQuery.js`), no `getDocs`, que con conexión espera al servidor. La suscripción vive hasta que cambia la sesión (`keep:false` la suelta al salir de la pantalla). **Un formulario no debe mezclar la caché con lo que llegue después:** la ficha congela lo abierto mientras se edita y "Mi organización" espera al servidor si hay conexión. Hoy no cuenta el mes hasta tener las sedes. Sin datos aún, esqueleto (`Loading` de `components/Skeletons.jsx`), nunca 0.
 - La inspección sin terminar se lee con `loadPending` (`src/lib/pendingInspection.js`), no con `loadInspection`: descarta la que ya salió como informe en cola. Las confirmaciones del servidor borran la copia solo con `clearInspectionIf`.
 - Plantilla y logo oficiales se descargan al cargar la organización (`AuthContext`). Sin el logo guardado no se genera el PDF sin conexión (`pdfBranding`).
 

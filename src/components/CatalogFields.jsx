@@ -2,6 +2,7 @@
 import { useId } from 'react'
 import { Field, inputCls } from './ui'
 import { AGENTS, HOMOLOGATION, HYDRO, MAX_HYDRO_YEARS, OTHER_AGENT, UNITS, findAgent, findHomologation, findUnit } from '../utils/catalog'
+import { capacityWarnings, parseCapacity } from '../utils/capacityRules'
 
 // Un valor guardado que no esté en el catálogo se conserva como opción para no perderlo.
 const Options = ({ list, value }) => (
@@ -36,6 +37,8 @@ export function AgentField({ label, value, onChange, error }) {
 export function CapacityFields({ label, type, capacity, unit, onCapacity, onUnit, error }) {
   const id = useId()
   const suggestions = findAgent(type)?.capacities ?? []
+  // Los mismos avisos de la importación: informan, no impiden guardar.
+  const warnings = capacityWarnings(type, parseCapacity(capacity, unit).value, unit)
   return (
     <div className="grid grid-cols-[1fr_7rem] gap-3.5">
       <Field label={label} error={error}>
@@ -47,6 +50,11 @@ export function CapacityFields({ label, type, capacity, unit, onCapacity, onUnit
           <Options list={UNITS} value={findUnit(unit) ? '' : unit} />
         </select>
       </Field>
+      {warnings.length > 0 && (
+        <div role="status" className="col-span-2 -mt-1.5 alert-warn px-3 py-2 text-[14px]">
+          {warnings.map(w => <p key={w.field}>{w.message}</p>)}
+        </div>
+      )}
     </div>
   )
 }

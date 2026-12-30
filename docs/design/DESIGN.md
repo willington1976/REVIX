@@ -66,7 +66,9 @@ Utilidades: `card`, `list-card` (lista en tarjeta, filas con divisor), `alert-da
 | pwa-192x192, pwa-512x512 | manifest `any` | 70 % |
 | pwa-maskable-512 | manifest `maskable`, fondo completo | 64 % (zona segura) |
 | apple-touch-icon (180) | iOS | 70 %, sin esquinas propias |
-| favicon.svg, favicon-32x32 | pestaña | 90 % |
+| favicon.svg, favicon-16x16, favicon-32x32 | pestaña | monograma, sin palabra |
+
+**Favicon:** en la pestaña la palabra no se lee, así que es un monograma: la "X" roja `#E5484D` sobre `#16181C` con esquinas redondeadas. Los íconos grandes conservan "REVIX".
 
 Manifest: `theme_color` #FFFFFF (igual que `<meta name="theme-color">`) y `background_color` #F3F4F6 (token `splash`).
 
@@ -95,6 +97,11 @@ Manifest: `theme_color` #FFFFFF (igual que `<meta name="theme-color">`) y `backg
 **Esqueletos con la forma del contenido; nunca contadores en 0 mientras se carga.** Un "0" o un "No hay…" solo aparece cuando la carga terminó y de verdad no hay datos.
 - `components/Skeletons.jsx`: `Loading` (`role="status"`, `aria-busy`, "Reintentar" a los 15 s) y `Bone`. Son estáticos, en `line`: sin brillo ni pulso. Una lista muestra 6 filas con las mismas columnas en escritorio.
 - El esqueleto solo se ve cuando no hay nada en caché (`lib/liveQuery.js`).
+
+## Filtros y archivo
+- **Informes, mes:** selector con "Todos los meses" y los meses con informes, del más reciente al más antiguo (`?mes=AAAA-MM`). En el celular va bajo el título; en escritorio, en la misma fila que la sede. "Ver informes del mes →" (Hoy) abre ese mes.
+- **Avisos de valores inusuales:** `alert-warn` bajo capacidad y unidad; informan y no bloquean.
+- **Eliminados definitivamente:** sección de solo lectura en "Eliminados" (solo admin). La hoja muestra los datos archivados y el historial, sin acciones.
 
 ## Dos distribuciones (celular y escritorio)
 El corte es **1024px** (`lg:` de Tailwind). **Toda pantalla nueva debe definir su versión de escritorio.**

@@ -2,6 +2,7 @@ import { describe, it, beforeAll, beforeEach, afterAll } from 'vitest'
 import { assertSucceeds, assertFails } from '@firebase/rules-unit-testing'
 import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where, writeBatch, serverTimestamp } from 'firebase/firestore'
 import { createEnv, seed, U } from './setup.js'
+import { purgeExtinguisher } from '../../src/lib/purgeExtinguisher.js'
 import { writeExtinguisher } from '../../src/lib/extinguisherWrite.js'
 
 let env
@@ -98,7 +99,9 @@ describe('admin de la organización', () => {
     const db = as(U.adminA)
     await assertSucceeds(newExt(db, U.adminA, 'organizations/orgA/extinguishers/nuevo'))
     await assertSucceeds(editExt(db, U.adminA, 'organizations/orgA/extinguishers/e1', { zone: 'Bodega' }))
-    await assertSucceeds(deleteDoc(doc(db, 'organizations/orgA/extinguishers/e1')))
+    const ref = doc(db, 'organizations/orgA/extinguishers/e1')
+    await assertFails(deleteDoc(ref)) // sin archivo no se elimina
+    await assertSucceeds(purgeExtinguisher(ref, doc(db, 'organizations/orgA/purgedExtinguishers/e1'), (await getDoc(ref)).data(), { uid: U.adminA, name: 'Admin A' }))
     await assertFails(updateDoc(doc(db, 'organizations/orgA/reports/r1'), { totalOk: 1 })) // informes inmutables
     await assertSucceeds(deleteDoc(doc(db, 'organizations/orgA/reports/r1')))
     await assertSucceeds(setDoc(doc(db, 'organizations/orgA/sites/nueva'), { name: 'N', active: true, zones: [] }))

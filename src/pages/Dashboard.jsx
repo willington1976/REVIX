@@ -42,7 +42,7 @@ function DoneSeal({ storeKey }) {
 }
 
 export default function Dashboard() {
-  const { user, profile, orgId, org, orgName, isSuperAdmin, readOnly, setSupportOrgId } = useAuth()
+  const { user, profile, orgId, org, orgName, sitesLoading, isSuperAdmin, readOnly, setSupportOrgId } = useAuth()
   const navigate = useNavigate()
   const sel = useSiteSelection()
   const role = profile?.role || 'inspector'
@@ -85,7 +85,7 @@ export default function Dashboard() {
     extinguishers: extLive.docs.filter(notDeleted),
     reports: monthLive.docs,
   } : null
-  const counting = monthLive.loading // sin informes del mes todavía no hay cifra que mostrar
+  const counting = monthLive.loading || sitesLoading // sin informes del mes o sin sedes aún no hay cifra
   useEffect(() => {
     if (ready) notifyExpiry(data.extinguishers, orgName)
   }, [orgId, ready])  // eslint-disable-line react-hooks/exhaustive-deps
@@ -181,7 +181,7 @@ export default function Dashboard() {
                 {state === 'done' && (
                   <div className="flex flex-wrap items-center justify-between gap-x-3 mt-2 text-[12px] text-ink-2">
                     {completed && <p>Terminada el <span className="num">{formatDate(completed)}</span></p>}
-                    <Link to="/reports" className="ml-auto inline-flex items-center min-h-12 -my-3 underline underline-offset-4 text-ink">Ver informes del mes →</Link>
+                    <Link to={`/reports?mes=${month.firstDay.slice(0, 7)}`} className="ml-auto inline-flex items-center min-h-12 -my-3 underline underline-offset-4 text-ink">Ver informes del mes →</Link>
                   </div>
                 )}
                 {desktop && canInspect && <div className="mt-auto pt-4">{newInspection}</div>}

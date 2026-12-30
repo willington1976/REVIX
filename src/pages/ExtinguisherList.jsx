@@ -8,6 +8,7 @@ import { extinguishersCol } from '../lib/paths'
 import { worstStatus, LEVEL_LABEL } from '../utils/expiry'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
+import PurgedList from '../components/PurgedList'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { TopBar } from '../components/AppShell'
@@ -156,7 +157,7 @@ export default function ExtinguisherList() {
           </ActionButton>
         </div>
       )}
-      {isAdmin && (removed > 0 || deletedView) && (
+      {isAdmin && (
         <div className="px-4 py-2 lg:p-0">
           <ActionButton variant="secondary" icon={deletedView ? 'left' : 'trash'} onClick={()=>setShowDeleted(v => !v)}>
             {deletedView ? 'Volver al inventario' : 'Eliminados'}
@@ -179,7 +180,7 @@ export default function ExtinguisherList() {
       {(loading || filtered.length > 0) && !loadError && (
         <div aria-hidden="true" className={`hidden ${COLS} sticky z-10 mx-4 px-4 py-2 bg-page border-b border-border text-[13px] font-medium text-ink-2`}
           style={{ top: 'calc(var(--support-offset, 0px) + 56px)' }}>
-          {['Serial / placa','Zona','Ubicación','Tipo','Capacidad','Estado','Recarga'].map(h => <span key={h}>{h}</span>)}
+          {['Serial / placa','Zona','Ubicación','Tipo','Capacidad','Estado','Próx. recarga'].map(h => <span key={h}>{h}</span>)}
         </div>
       )}
 
@@ -230,11 +231,13 @@ export default function ExtinguisherList() {
               </button>
             )
           })}
-          {filtered.length===0 && (
-            <EmptyState title="Sin resultados" text="Intenta con otro término" />
+          {filtered.length===0 && (deletedView && !search
+            ? <p className="px-4 py-4 text-ink-2">No hay extintores eliminados que se puedan restaurar.</p>
+            : <EmptyState title="Sin resultados" text="Intenta con otro término" />
           )}
         </div>
       )}
+      {deletedView && <PurgedList orgId={orgId} />}
     </div>
   )
 }

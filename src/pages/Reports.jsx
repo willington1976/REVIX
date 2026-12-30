@@ -1,5 +1,5 @@
 import { useState, Fragment } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { Bone, Loading, SIX } from '../components/Skeletons'
 import { useLive } from '../lib/liveQuery'
 import { query, orderBy } from 'firebase/firestore'
@@ -10,7 +10,7 @@ import SiteSelect from '../components/SiteSelect'
 import { useAuth } from '../contexts/AuthContext'
 import { reportBranding } from '../lib/templates'
 import { TopBar } from '../components/AppShell'
-import { DrawCheck, EmptyState, ErrorNote, Icon, Num, PlatePicture } from '../components/ui'
+import { DrawCheck, EmptyState, ErrorNote, Icon, Num, PlatePicture, SiteSelector } from '../components/ui'
 import { formatDate, todayKey } from '../utils/dates'
 import { plural } from '../utils/plural'
 import { errorText } from '../lib/errorText'
@@ -23,14 +23,17 @@ const MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto
 export default function Reports() {
   const { orgId, org } = useAuth()
   const sel = useSiteSelection()
-  const closed = useLocation().state?.closed // recién emitido desde la inspección
+  const location = useLocation()
+  const closed = location.state?.closed // recién emitido desde la inspección
+  const [params, setParams] = useSearchParams()
+  const mes = /^\d{4}-\d{2}$/.test(params.get('mes')) ? params.get('mes') : '' // 'AAAA-MM' o todos
   const live = useLive(`reports:${orgId}`, () => query(reportsCol(orgId),orderBy('createdAt','desc')))
   const reports = [...live.docs].sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0))
   const loading = live.loading
   const loadError = live.error ? 'No se pudieron cargar los informes: ' + errorText(live.error)
     : live.missing ? 'Sin conexión: los informes todavía no se han descargado en este dispositivo' : ''
   const [toggled, setToggled] = useState({}) // los años anteriores empiezan plegados
-  const isCollapsed = (y) => toggled[y] ?? (y !== todayKey().slice(0,4) && y !== 'Sin fecha')
+  const isCollapsed = (y) => toggled[y] ?? (!mes && y !== todayKey().slice(0,4) && y !== 'Sin fecha')
   const [generatingId, setGeneratingId] = useState(null)
   const [failed, setFailed] = useState(null) // { id, message }
 
@@ -64,7 +67,12 @@ export default function Reports() {
   const toggleYear = (y) => setToggled(p=>({...p,[y]:!isCollapsed(y)}))
   const monthLabel = (key) => { const [,m]=key.split('-'); return MONTHS[parseInt(m,10)-1]||key }
 
-  const visibleReports = reports.filter(sel.matches)
+  // `date` ya es un día de calendario en hora de Colombia: su mes no se convierte.
+  const siteReports = reports.filter(sel.matches)
+  const months = [...new Set([mes, ...siteReports.map(r => r.date?.slice(0,7))].filter(Boolean))].sort().reverse()
+  const visibleReports = mes ? siteReports.filter(r => r.date?.startsWith(mes)) : siteReports
+  const monthName = (key) => `${monthLabel(key)} ${key.slice(0,4)}`
+  const chooseMonth = (v) => setParams(v ? { mes: v } : {}, { replace: true, state: location.state })
   const byYear = visibleReports.reduce((acc,r)=>{
     const year=r.date?.slice(0,4)||'Sin fecha'
     const month=r.date?.slice(0,7)||'Sin fecha'
@@ -93,9 +101,19 @@ export default function Reports() {
           <DrawCheck size={20} strokeWidth={3} />Informe cerrado
         </p>
       )}
-      {sel.multiple && (
-        <div className="px-4 pt-3">
-          <SiteSelect sites={sel.sites} value={sel.siteId} onChange={sel.setSiteId} allowAll label=""/>
+      {(sel.multiple || months.length > 0) && (
+        <div className="px-4 pt-3 flex flex-col gap-2 lg:flex-row">
+          {sel.multiple && (
+            <div className="lg:w-72">
+              <SiteSelect sites={sel.sites} value={sel.siteId} onChange={sel.setSiteId} allowAll label=""/>
+            </div>
+          )}
+          {months.length > 0 && (
+            <SiteSelector label="" icon="history" aria-label="Mes" className="lg:w-72" value={mes} onChange={e => chooseMonth(e.target.value)}>
+              <option value="">Todos los meses</option>
+              {months.map(m => <option key={m} value={m}>{monthName(m)}</option>)}
+            </SiteSelector>
+          )}
         </div>
       )}
 
@@ -117,6 +135,8 @@ export default function Reports() {
         <ErrorNote className="mx-4 mt-4">{loadError}</ErrorNote>
       ) : reports.length===0 ? (
         <EmptyState className="pt-16" title="Sin informes aún" text="Los informes aparecen aquí al finalizar una inspección" />
+      ) : mes && visibleReports.length===0 ? (
+        <EmptyState className="pt-16" title={`Sin informes en ${monthName(mes)}`} text="Elige otro mes o Todos" />
       ) : (
         <div className="pt-3">
           {years.map(year => {

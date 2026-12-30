@@ -7,6 +7,7 @@ import {
 } from 'firebase/firestore'
 import { createEnv, seed, U } from './setup.js'
 import { writeExtinguisher } from '../../src/lib/extinguisherWrite.js'
+import { purgeExtinguisher } from '../../src/lib/purgeExtinguisher.js'
 
 let env
 const as = (uid) => env.authenticatedContext(uid).firestore()
@@ -30,6 +31,14 @@ const edit = async (uid, patch = { zone: 'Bodega' }) => {
 }
 const remove = async (uid, reason) => writeExtinguisher(refOf(uid), 'delete', await current(refOf(uid)), { deleted: true }, who(uid), reason)
 const restore = async (uid) => writeExtinguisher(refOf(uid), 'restore', await current(refOf(uid)), { deleted: false }, who(uid))
+const archiveOf = (uid, org = 'orgA', id = 'e1') => doc(as(uid), `organizations/${org}/purgedExtinguishers/${id}`)
+// Con los mismos datos que ve cada quien; `extra` para intentar alterar la copia.
+const purge = async (uid, { extra = {}, reason = '', org = 'orgA' } = {}) => {
+  let data
+  await env.withSecurityRulesDisabled(async ctx => { data = (await getDoc(doc(ctx.firestore(), `organizations/${org}/extinguishers/e1`))).data() })
+  const ref = refOf(uid, org)
+  return purgeExtinguisher(ref, doc(ref.firestore, `organizations/${org}/purgedExtinguishers/e1`), { ...data, ...extra }, who(uid), reason)
+}
 const logs = async () => {
   let out
   await env.withSecurityRulesDisabled(async ctx => {
@@ -138,7 +147,40 @@ describe('restaurar y eliminar definitivamente', () => {
     const data = await current(refOf(U.adminA))
     expect(data.deleted).toBe(false)
     expect(data).not.toHaveProperty('deletedBy')
-    await assertSucceeds(deleteDoc(refOf(U.adminA)))
+    await assertSucceeds(purge(U.adminA))
+  })
+})
+
+describe('archivo de eliminados definitivamente', () => {
+  it('el admin elimina con archivo: copia exacta y el historial se conserva', async () => {
+    await remove(U.inspA)
+    await assertSucceeds(purge(U.adminA, { reason: 'Dado de baja' }))
+    expect((await getDoc(refOf(U.adminA))).exists()).toBe(false)
+    expect((await getDoc(archiveOf(U.adminA))).data()).toMatchObject({ serial: 'E1', purgedBy: U.adminA, reason: 'Dado de baja', deleted: true })
+    expect((await getDocs(collection(refOf(U.adminA), 'changes'))).size).toBe(1)
+    await assertSucceeds(getDoc(archiveOf(U.sa)))
+    for (const uid of [U.inspA, U.adminB]) await assertFails(getDoc(archiveOf(uid)))
+  })
+  it('sin archivo, o solo el archivo, se rechaza', async () => {
+    await assertFails(deleteDoc(refOf(U.adminA)))
+    await assertFails(setDoc(archiveOf(U.adminA), { serial: 'E1', siteId: 'principal', ...SYSTEM, purgedBy: U.adminA, purgedByName: 'A', purgedAt: serverTimestamp() }))
+  })
+  it('la copia alterada, a nombre de otro o por quien no es el admin, se rechaza', async () => {
+    await assertFails(purge(U.adminA, { extra: { serial: 'OTRO' } }))
+    await assertFails(purge(U.adminA, { extra: { inventado: 1 } }))
+    for (const uid of [U.inspA, U.adminB, U.sa]) await assertFails(purge(uid))
+    const ref = refOf(U.adminA)
+    const batch = writeBatch(ref.firestore)
+    batch.set(doc(ref.firestore, 'organizations/orgA/purgedExtinguishers/e1'), { serial: 'E1', siteId: 'principal', ...SYSTEM, purgedBy: U.inspA, purgedByName: 'A', purgedAt: serverTimestamp() })
+    batch.delete(ref)
+    await assertFails(batch.commit())
+  })
+  it('el archivo no se modifica ni se borra', async () => {
+    await assertSucceeds(purge(U.adminA))
+    for (const uid of [U.adminA, U.inspA, U.sa]) {
+      await assertFails(updateDoc(archiveOf(uid), { serial: 'otro' }))
+      await assertFails(deleteDoc(archiveOf(uid)))
+    }
   })
 })
 

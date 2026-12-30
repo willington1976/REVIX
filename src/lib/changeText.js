@@ -10,7 +10,7 @@ const hydro = (v) => {
 const FIELDS = {
   serial: ['Serial'], placa: ['Placa'], siteId: ['Sede'], zone: ['Zona'], exactLocation: ['Ubicación exacta'],
   type: ['Tipo', agentLabel], capacity: ['Capacidad'], capacityUnit: ['Unidad', unitLabel],
-  expiryDate: ['Recarga', formatDate], lastRecharge: ['Última recarga', formatDate],
+  expiryDate: ['Próxima recarga (vence)', formatDate], lastRecharge: ['Última recarga', formatDate],
   lastHydroTest: ['Último test hidrostático', formatDate], hydroIntervalYears: ['Intervalo hidrostático', hydro],
   homolograma: ['Homologación', homologationLabel], photoContext: ['Foto de entorno'], photoClose: ['Foto del extintor'],
 }
