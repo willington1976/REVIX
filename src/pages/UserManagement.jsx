@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { closeRow } from '../lib/motion'
-import LoadingNote from '../components/LoadingNote'
+import { Bone, Loading, SIX } from '../components/Skeletons'
 import { getDocs, query, where, updateDoc } from 'firebase/firestore'
 import { setOrgUserDisabled, deleteOrgUser } from '../lib/userAdmin'
 import { usersCol, userDoc, orgsCol } from '../lib/paths'
@@ -12,6 +12,7 @@ import { plural } from '../utils/plural'
 import { matchKey } from '../utils/normalize'
 import { ActionButton, ConfirmSheet, EmptyState, ErrorNote, Icon, PlatePicture, Sheet, SheetAction, inputCls, labelCls } from '../components/ui'
 import { errorText } from '../lib/errorText'
+import { notDownloaded } from '../lib/offlineCache'
 
 // Columnas de escritorio: encabezado y filas.
 const COLS = 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_9rem_7rem] lg:gap-3 lg:items-center'
@@ -20,6 +21,7 @@ export default function UserManagement() {
   const { user, profile, orgId, orgName } = useAuth()
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [sheet, setSheet] = useState(null) // user object for bottom sheet
   const [confirm, setConfirm] = useState(null) // { type: 'delete'|'disable'|'role'|'transfer', user, value }
@@ -33,18 +35,21 @@ export default function UserManagement() {
   useEffect(() => { loadUsers() }, [orgId])
 
   const loadUsers = async () => {
-    setLoading(true)
+    setLoading(true); setLoadError('')
+    const offline = 'Sin conexión: los usuarios todavía no se han descargado en este dispositivo'
     try {
       if (isSuperAdmin) {
         const [uSnap, oSnap] = await Promise.all([getDocs(usersCol()), getDocs(orgsCol())])
+        if (notDownloaded(uSnap)) setLoadError(offline)
         setUsers(uSnap.docs.map(d=>({id:d.id,...d.data()})))
         setOrgs(oSnap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.name||'').localeCompare(b.name||'')))
       } else if (orgId) {
         // El admin solo ve (y la regla solo le permite consultar) usuarios de su organización
         const uSnap = await getDocs(query(usersCol(), where('orgId','==',orgId)))
+        if (notDownloaded(uSnap)) setLoadError(offline)
         setUsers(uSnap.docs.map(d=>({id:d.id,...d.data()})))
       }
-    } catch (err) { console.error(err) }
+    } catch (err) { setLoadError('No se pudieron cargar los usuarios: ' + errorText(err)) }
     setLoading(false)
   }
 
@@ -126,16 +131,16 @@ export default function UserManagement() {
       />
 
       {/* Resumen */}
-      <div className="px-4 pt-3 pb-2 grid grid-cols-2 border-b border-border lg:max-w-[512px] lg:border-b-0">
+      {!loadError && <div className="px-4 pt-3 pb-2 grid grid-cols-2 border-b border-border lg:max-w-[512px] lg:border-b-0">
         <div className="pb-2 pr-3 border-r border-border">
-          <p className="font-title text-[28px] leading-none num">{users.filter(u=>u.active!==false).length}</p>
+          {loading ? <Bone className="h-7 w-10" /> : <p className="font-title text-[28px] leading-none num">{users.filter(u=>u.active!==false).length}</p>}
           <p className="text-[15px] text-ink-2">{plural(users.filter(u=>u.active!==false).length, 'Usuario activo', 'Usuarios activos')}</p>
         </div>
         <div className="pb-2 pl-4">
-          <p className="font-title text-[28px] leading-none num">{orgCount}</p>
+          {loading ? <Bone className="h-7 w-10" /> : <p className="font-title text-[28px] leading-none num">{orgCount}</p>}
           <p className="text-[15px] text-ink-2">{plural(orgCount, 'Organización', 'Organizaciones')}</p>
         </div>
-      </div>
+      </div>}
 
       <div className="px-4 py-2 lg:max-w-[512px]">
         <input type="search" value={search} onChange={e=>setSearch(e.target.value)} aria-label="Buscar usuario"
@@ -144,7 +149,21 @@ export default function UserManagement() {
 
       {/* Lista de usuarios */}
       {loading ? (
-        <LoadingNote className="px-4 py-6 text-[16px] text-ink-2" label="Cargando usuarios..." onRetry={loadUsers} />
+        <Loading className="pt-4" onRetry={loadUsers}>
+          <div className="list-card mx-4">
+            {SIX.map(i => (
+              <div key={i} className="border-b border-line px-4 py-3 flex items-center gap-3">
+                <div className="size-10 shrink-0 rounded-md bg-line" />
+                <div className={`flex-1 min-w-0 flex flex-col gap-1.5 ${COLS}`}>
+                  <Bone className="h-4 w-32" /><Bone className="h-4 w-48 max-w-full" /><Bone className="h-4 w-20" /><Bone className="hidden lg:block h-4 w-14" />
+                </div>
+                <div className="size-12 shrink-0 rounded-md bg-line" />
+              </div>
+            ))}
+          </div>
+        </Loading>
+      ) : loadError ? (
+        <ErrorNote className="mx-4 mt-2">{loadError}</ErrorNote>
       ) : (
         <div>
           {Object.entries(grouped).map(([code, orgUsers]) => (

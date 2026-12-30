@@ -14,6 +14,7 @@ const snap = (list) => ({ docs: list.map(d => ({ id: d.id, data: () => d })) })
 const ext = ['a', 'b'].map(id => ({ id, serial: id, zone: 'Torre', capacity: '5', capacityUnit: 'kg', expiryDate: '2099-01-01' }))
 let reports
 vi.mock('firebase/firestore', () => ({
+  onSnapshot: (q, _o, next) => { import('firebase/firestore').then(f => f.getDocs(q)).then(next); return () => {} },
   getDocs: vi.fn(async (col) => snap(col === 'ext' ? ext : reports)), getDoc: vi.fn(async () => ({ exists: () => false })),
   query: (c) => c, where: vi.fn(),
 }))

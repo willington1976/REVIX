@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react'
 import { closeRow, enterProps, useFirstInSession } from '../lib/motion'
-import LoadingNote from '../components/LoadingNote'
-import { NO_INVENTORY, notDownloaded } from '../lib/offlineCache'
-import { getDocs, query, orderBy } from 'firebase/firestore'
+import { Bone, Loading, SIX } from '../components/Skeletons'
+import { NO_INVENTORY } from '../lib/offlineCache'
+import { useLive } from '../lib/liveQuery'
+import { query, orderBy } from 'firebase/firestore'
 import { extinguishersCol } from '../lib/paths'
 import { worstStatus, LEVEL_LABEL } from '../utils/expiry'
 import { useSiteSelection } from '../hooks/useSiteSelection'
@@ -48,30 +49,22 @@ export default function ExtinguisherList() {
   const canRegister = ['admin', 'inspector'].includes(profile?.role) && !readOnly
   const canImport = ['admin', 'superadmin'].includes(profile?.role) // el superadmin, también en soporte
   const sel = useSiteSelection()
-  const [extinguishers, setExtinguishers] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState('')
   const [search, setSearch] = useState('')
   const [params] = useSearchParams() // las tarjetas de Hoy entran con ?filter=
   const [filter, setFilter] = useState(() => FILTER_TABS.find(t => t.v === params.get('filter'))?.v ?? 'all')
   const purged = useLocation().state?.purged // recién eliminado para siempre desde su ficha
   const [showDeleted, setShowDeleted] = useState(!!purged) // vista "Eliminados", solo admin
+  // El borrado definitivo vuelve aquí: su fila se muestra un instante y se cierra.
+  const [ghost, setGhost] = useState(purged ?? null)
+  const live = useLive(`ext-list:${orgId}`, () => query(extinguishersCol(orgId), orderBy('createdAt','desc')))
+  const loading = live.loading && !ghost
+  const loadError = live.error ? 'No se pudo cargar el inventario: ' + errorText(live.error) : live.missing && !ghost ? NO_INVENTORY : ''
+  const extinguishers = ghost ? [...live.docs.filter(e => e.id !== ghost.id), ghost] : live.docs
   const entering = useFirstInSession('enter:inventario', !loading)
 
   useEffect(() => {
-    getDocs(query(extinguishersCol(orgId),orderBy('createdAt','desc')))
-      .then(snap=>{
-        if (notDownloaded(snap)) setLoadError(NO_INVENTORY)
-        const list = snap.docs.map(d=>({id:d.id,...d.data()}))
-        // El borrado definitivo vuelve aquí: su fila se muestra un instante y se cierra.
-        setExtinguishers(purged ? [...list.filter(e => e.id !== purged.id), purged] : list); setLoading(false)
-      })
-      .catch(err => { setLoadError('No se pudo cargar el inventario: ' + errorText(err)); setLoading(false) })
-  }, [orgId])
-
-  useEffect(() => {
     if (loading || !purged) return
-    closeRow(document.querySelector(`[data-row="${purged.id}"]`), () => setExtinguishers(p => p.filter(e => e.id !== purged.id)))
+    closeRow(document.querySelector(`[data-row="${purged.id}"]`), () => setGhost(null))
   }, [loading]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const active = extinguishers.filter(notDeleted)
@@ -101,16 +94,16 @@ export default function ExtinguisherList() {
     <div className="min-h-dvh bg-page pb-nav">
       <TopBar title={deletedView ? 'Extintores eliminados' : 'Inventario de extintores'}
         right={canRegister && (
-          <ActionButton variant="primary" icon="plus" block={false} className="shrink-0 !px-3 !text-[14px] lg:!hidden"
-            onClick={()=>navigate('/extinguishers/new')}>
-            Registrar extintor
+          <ActionButton variant="primary" icon="plus" block={false} className="shrink-0 !min-h-10 h-10 !py-0 !px-3 !text-[14px] lg:!hidden"
+            aria-label="Registrar extintor" onClick={()=>navigate('/extinguishers/new')}>
+            Registrar
           </ActionButton>
         )}
       />
 
       {/* Resumen */}
       <div className="px-4 pt-3 pb-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[15px]">
-        {deletedView
+        {loading ? <Bone className="h-[30px] w-52" /> : loadError ? null : deletedView
           ? <span><b className="font-title text-[20px] num">{removed}</b> {plural(removed, 'eliminado', 'eliminados')}</span>
           : <span><b className="font-title text-[20px] num">{active.length}</b> {plural(active.length, 'registrado', 'registrados')}</span>}
         {!deletedView && expired>0 && (
@@ -183,7 +176,7 @@ export default function ExtinguisherList() {
       </div>
 
       {/* Encabezado de columnas, fijo bajo la barra superior */}
-      {!loading && filtered.length > 0 && (
+      {(loading || filtered.length > 0) && !loadError && (
         <div aria-hidden="true" className={`hidden ${COLS} sticky z-10 mx-4 px-4 py-2 bg-page border-b border-border text-[13px] font-medium text-ink-2`}
           style={{ top: 'calc(var(--support-offset, 0px) + 56px)' }}>
           {['Serial / placa','Zona','Ubicación','Tipo','Capacidad','Estado','Recarga'].map(h => <span key={h}>{h}</span>)}
@@ -192,7 +185,21 @@ export default function ExtinguisherList() {
 
       {/* Lista */}
       {loading ? (
-        <LoadingNote className="px-4 py-6 text-[16px] text-ink-2" label="Cargando inventario..." />
+        <Loading className="mt-2">
+          <div className="list-card mx-4">
+            {SIX.map(i => (
+              <div key={i} className={`flex items-start gap-3 min-h-[72px] px-4 py-3 border-b border-line ${COLS} lg:items-center lg:min-h-14`}>
+                <div className="flex-1 min-w-0 flex flex-col gap-1.5 lg:contents">
+                  <Bone className="h-5 w-24" /><Bone className="h-4 w-20" /><Bone className="h-4 w-40 lg:w-full" />
+                  <Bone className="h-4 w-28 lg:w-full" /><Bone className="hidden lg:block h-4 w-12" />
+                </div>
+                <div className="shrink-0 flex flex-col items-end gap-1.5 lg:contents">
+                  <Bone className="h-5 w-20" /><Bone className="h-4 w-16" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </Loading>
       ) : loadError ? (
         <ErrorNote className="mx-4 mt-2">{loadError}</ErrorNote>
       ) : (

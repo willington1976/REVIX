@@ -196,6 +196,7 @@ La rama `ajustes-admin` (ubicación de las acciones, eliminar sede vacía y conf
 ## Sin conexión
 - **Las lecturas no dependen unas de otras:** nada de `Promise.all` con lecturas; cada una con su `catch`. `getDoc` falla sin conexión si el documento no está en caché (un borrador ausente cuenta como inexistente).
 - **Siempre hay un mensaje claro:** `getDocs` sin caché no falla, devuelve vacío; usar `notDownloaded(snap)` (`src/lib/offlineCache.js`) antes de decir que no hay datos, y nunca mostrar 0/0 ni una carga sin fin.
+- **Listas que se ven al instante** (Inventario, Informes, Hoy): con `useLive` (`src/lib/liveQuery.js`), no `getDocs`, que con conexión espera al servidor. La suscripción vive hasta que cambia la sesión. Sin datos aún, esqueleto (`Loading` de `components/Skeletons.jsx`), nunca 0.
 - La inspección sin terminar se lee con `loadPending` (`src/lib/pendingInspection.js`), no con `loadInspection`: descarta la que ya salió como informe en cola. Las confirmaciones del servidor borran la copia solo con `clearInspectionIf`.
 - Plantilla y logo oficiales se descargan al cargar la organización (`AuthContext`). Sin el logo guardado no se genera el PDF sin conexión (`pdfBranding`).
 

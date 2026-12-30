@@ -15,6 +15,7 @@ const inventory = [
 ]
 let auth
 vi.mock('firebase/firestore', () => ({
+  onSnapshot: (q, _o, next) => { import('firebase/firestore').then(f => f.getDocs(q)).then(next); return () => {} },
   getDocs: vi.fn(async () => ({ docs: inventory.map(e => ({ id: e.id, data: () => e })), size: 2 })), query: vi.fn(), orderBy: vi.fn(),
 }))
 vi.mock('../lib/paths', () => ({ extinguishersCol: vi.fn() }))

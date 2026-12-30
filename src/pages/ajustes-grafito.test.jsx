@@ -13,6 +13,7 @@ let docs = []
 const auth = { user: { uid: 'u' }, profile: { name: 'Ana', role: 'admin' }, orgId: 'EYP', orgName: 'Org', sites: [], readOnly: false }
 
 vi.mock('firebase/firestore', () => ({
+  onSnapshot: (q, _o, next) => { import('firebase/firestore').then(f => f.getDocs(q)).then(next); return () => {} },
   doc: vi.fn(), setDoc: vi.fn(), deleteDoc: vi.fn(), updateDoc: vi.fn(), addDoc: vi.fn(), serverTimestamp: vi.fn(),
   query: vi.fn(), orderBy: vi.fn(), limit: vi.fn(), where: vi.fn(), collection: vi.fn(), writeBatch: vi.fn(), deleteField: vi.fn(),
   getDocs: vi.fn(async () => snap(docs)),

@@ -8,6 +8,7 @@ import ErrorScreen from '../components/ErrorScreen'
 import { withTimeout } from '../lib/withTimeout'
 import { startPhotoSync } from '../lib/photoSync'
 import { formatSource } from '../lib/templates'
+import { clearLive } from '../lib/liveQuery'
 import { loadOrgBranding } from '../utils/branding'
 const AuthContext = createContext()
 export const useAuth = () => useContext(AuthContext)
@@ -24,6 +25,7 @@ export function AuthProvider({ children }) {
   const [supportOrgId, setSupportOrgId] = useState(null)
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (fu) => {
+      clearLive() // las lecturas compartidas son de la sesión anterior
       if (fu) {
         setProfileError(null)
         try {

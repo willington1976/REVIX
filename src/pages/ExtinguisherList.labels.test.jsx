@@ -13,6 +13,7 @@ const docs = [
 ]
 let auth, pdf
 vi.mock('firebase/firestore', () => ({
+  onSnapshot: (q, _o, next) => { import('firebase/firestore').then(f => f.getDocs(q)).then(next); return () => {} },
   getDocs: vi.fn(async () => ({ docs: docs.map(d => ({ id: d.id, data: () => d })) })),
   query: vi.fn(), orderBy: vi.fn(),
 }))

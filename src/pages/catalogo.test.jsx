@@ -7,6 +7,7 @@ import { mount, cleanup, type, click, button } from '../test/dom'
 const auth = { user: { uid: 'u' }, profile: { role: 'admin', name: 'Ana' }, orgId: 'orgA', orgName: 'Org A', readOnly: false, sites: [] }
 let inventory = []
 vi.mock('firebase/firestore', () => ({
+  onSnapshot: (q, _o, next) => { import('firebase/firestore').then(f => f.getDocs(q)).then(next); return () => {} },
   getDocs: vi.fn(async () => ({ docs: inventory.map(e => ({ id: e.id, data: () => e })), size: inventory.length })),
   query: vi.fn(), orderBy: vi.fn(), doc: vi.fn(() => ({ id: 'nuevo' })), serverTimestamp: () => ({}),
 }))

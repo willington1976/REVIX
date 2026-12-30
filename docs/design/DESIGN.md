@@ -91,6 +91,11 @@ Manifest: `theme_color` #FFFFFF (igual que `<meta name="theme-color">`) y `backg
 - **Vibración:** preferencia por dispositivo (Cuenta → Preferencias, activada por defecto; `revix:vibracion` en localStorage) que respeta `vibrate` de `lib/motion.js`. Tampoco vibra con `prefers-reduced-motion` ni con la app oculta. "Probar vibración" llama a `navigator.vibrate(200)` en el mismo toque.
 - Pantalla de carga (`pages/Splash.jsx`): `icon.svg` de 128px centrado sobre `splash`, sin texto (como el arranque de Android); 24px debajo, y solo tras 500 ms, tres puntos de 10px separados 10px, en `red-num`, `yellow-num` y `green-num`, con `role="status"` y etiqueta "Cargando". `animate-load-dot`: 1,2 s en bucle, ease-in-out, escala 0,6→1 y opacidad 0,25→1, desfase de 0,16 s. Con `prefers-reduced-motion` quedan quietos al 70 % de opacidad.
 
+## Estados de carga
+**Esqueletos con la forma del contenido; nunca contadores en 0 mientras se carga.** Un "0" o un "No hay…" solo aparece cuando la carga terminó y de verdad no hay datos.
+- `components/Skeletons.jsx`: `Loading` (`role="status"`, `aria-busy`, "Reintentar" a los 15 s) y `Bone`. Son estáticos, en `line`: sin brillo ni pulso. Una lista muestra 6 filas con las mismas columnas en escritorio.
+- El esqueleto solo se ve cuando no hay nada en caché (`lib/liveQuery.js`).
+
 ## Dos distribuciones (celular y escritorio)
 El corte es **1024px** (`lg:` de Tailwind). **Toda pantalla nueva debe definir su versión de escritorio.**
 - **Menos de 1024px:** una columna de `--app-width` (640px, en `tokens.css`) centrada, con `BottomNav`.
