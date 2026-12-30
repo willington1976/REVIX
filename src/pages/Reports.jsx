@@ -4,11 +4,10 @@ import { Bone, Loading, SIX } from '../components/Skeletons'
 import { useLive } from '../lib/liveQuery'
 import { query, orderBy } from 'firebase/firestore'
 import { reportsCol } from '../lib/paths'
-import { reportTitle } from '../utils/reportMeta'
+import { openReport } from '../lib/openReport'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
 import { useAuth } from '../contexts/AuthContext'
-import { reportBranding } from '../lib/templates'
 import { TopBar } from '../components/AppShell'
 import { DrawCheck, EmptyState, ErrorNote, Icon, Num, PlatePicture, SiteSelector } from '../components/ui'
 import { formatDate, todayKey } from '../utils/dates'
@@ -16,7 +15,7 @@ import { plural } from '../utils/plural'
 import { errorText } from '../lib/errorText'
 
 // Columnas de escritorio: encabezado y filas.
-const COLS = 'lg:grid lg:grid-cols-[9rem_9rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)] lg:gap-3 lg:items-center'
+const COLS = 'lg:grid lg:grid-cols-[9rem_9rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)] lg:gap-6 lg:items-center'
 
 const MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
 
@@ -42,25 +41,7 @@ export default function Reports() {
     setFailed(null)
     setGeneratingId(r.id)
     try {
-      const items = (r.items||[]).map(item=>({
-        ...item,
-        checks: item.checks ? {
-          pressure:item.checks.pressure===true, pasador:item.checks.pasador===true,
-          seal:item.checks.seal===true, paint:item.checks.paint===true,
-          handle:item.checks.handle===true, hose:item.checks.hose===true,
-          nozzle:item.checks.nozzle===true, cylinder:item.checks.cylinder===true,
-          signage:item.checks.signage===true,
-        } : {}
-      }))
-      // jsPDF y las fuentes del PDF se descargan solo ahora, al generar el informe
-      const { generateInspectionPDF } = await import('../utils/generatePDF')
-      const pdf = generateInspectionPDF(r, items, r.omitidos||[], await reportBranding(r, org))
-      const { file: fileName, title } = reportTitle(r)
-      const blob = pdf.output('blob')
-      const file = new File([blob], fileName, {type:'application/pdf'})
-      if (navigator.canShare && navigator.canShare({files:[file]})) {
-        await navigator.share({files:[file], title})
-      } else { pdf.save(fileName) }
+      await openReport(r, org)
     } catch(err) { setFailed({ id: r.id, message: 'Error: '+errorText(err) }) } finally { setGeneratingId(null) }
   }
 
@@ -95,7 +76,7 @@ export default function Reports() {
 
   return (
     <div className="min-h-dvh bg-page pb-nav">
-      <TopBar title="Informes de inspección"/>
+      <TopBar title="Informes de inspección" deskTitle="Informes"/>
       {closed && (
         <p role="status" className="alert-ok mx-4 mt-3 px-3.5 py-2.5 flex items-center gap-2.5 text-[15px] font-medium">
           <DrawCheck size={20} strokeWidth={3} />Informe cerrado
@@ -122,7 +103,7 @@ export default function Reports() {
           <div className="list-card mx-4">
             {SIX.map(i => (
               <div key={i} className="flex items-stretch border-b border-line">
-                <div className={`flex-1 min-w-0 flex flex-col gap-2 px-4 py-3 min-h-[88px] ${COLS} lg:min-h-14`}>
+                <div className={`flex-1 min-w-0 flex flex-col gap-2 px-4 py-3 min-h-[88px] ${COLS} lg:min-h-[52px] lg:py-1.5`}>
                   <Bone className="h-5 w-24" /><Bone className="h-4 w-24" /><Bone className="h-4 w-32 lg:w-full" />
                   <Bone className="h-1.5 w-full" /><Bone className="h-4 w-40 lg:w-full" />
                 </div>
@@ -170,8 +151,8 @@ export default function Reports() {
                   <div key={mk}>
                     <p className="px-4 pt-4 pb-2 font-title text-[15px] text-ink-2">{monthLabel(mk)} <span className="num">{year}</span></p>
                     <div className="list-card mx-4">
-                    <div aria-hidden="true" className={`hidden ${COLS} pl-4 pr-14 py-2 border-b border-line text-[13px] font-medium text-ink-2`}>
-                      {['Fecha','Horario','Inspector','Cobertura','Resultado'].map(h => <span key={h}>{h}</span>)}
+                    <div aria-hidden="true" className={`hidden ${COLS} pl-4 pr-[72px] py-2 border-b border-line text-[13px] font-medium text-ink-2`}>
+                      {['Fecha','Horario','Inspector','Cobertura','Resultado'].map(h => <span key={h} className={['Fecha','Horario','Cobertura'].includes(h) ? 'text-right' : ''}>{h}</span>)}
                     </div>
                     {[...months[mk]].sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0)).map(r => {
                       const cov = r.totalRegistered>0 ? Math.round(((r.totalInspected||0)/r.totalRegistered)*100) : 100
@@ -180,10 +161,10 @@ export default function Reports() {
                       return (
                         <Fragment key={r.id}>
                         <div className="flex items-stretch border-b border-line">
-                          <button onClick={()=>handleOpen(r)} disabled={!!generatingId} className={`tap flex-1 min-w-0 text-left px-4 py-3 min-h-[88px] ${COLS} lg:min-h-14`}>
+                          <button onClick={()=>handleOpen(r)} disabled={!!generatingId} className={`tap flex-1 min-w-0 text-left px-4 py-3 min-h-[88px] ${COLS} lg:min-h-[52px] lg:py-1.5`}>
                             <span className="flex items-baseline gap-2 flex-wrap lg:contents">
-                              <span className="num font-medium text-[17px]">{formatDate(r.date)}</span>
-                              <span className="num text-[15px] text-ink-2">{r.startTime||'--'} → {r.endTime||'--'}</span>
+                              <span className="num font-medium text-[17px] lg:text-right">{formatDate(r.date)}</span>
+                              <span className="num text-[15px] text-ink-2 lg:text-right">{r.startTime||'--'} → {r.endTime||'--'}</span>
                             </span>
                             <span className="block text-[15px] text-ink-2 truncate lg:whitespace-normal">{r.inspectorName}</span>
                             <span className="flex items-center gap-2 mt-1.5 lg:mt-0">

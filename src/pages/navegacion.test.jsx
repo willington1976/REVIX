@@ -39,11 +39,11 @@ describe('Hoy', () => {
 describe('Inventario: "Registrar extintor" para admin e inspector', () => {
   it.each(['admin', 'inspector'])('%s', async (role) => {
     as(role)
-    expect(button(await render(ExtinguisherList), 'Registrar extintor')).toBeTruthy()
+    expect((await render(ExtinguisherList)).querySelector('[aria-label="Registrar extintor"]')).not.toBeNull()
   })
   it.each([['superadmin', { readOnly: true }]])('no aparece para %s', async (role, over) => {
     as(role, over)
-    expect(button(await render(ExtinguisherList), 'Registrar extintor')).toBeUndefined()
+    expect((await render(ExtinguisherList)).querySelector('[aria-label="Registrar extintor"]')).toBeNull()
   })
 })
 

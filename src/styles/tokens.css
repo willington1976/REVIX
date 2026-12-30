@@ -114,6 +114,18 @@
 /* En escritorio Hoy no se estira con la altura: se queda en los mínimos. */
 @media (min-width: 64rem) { :root, :root:has([aria-label="Continuar inspección"]) { --hoy-extra: 0px; } }
 
+/* Escritorio: la escala sube un escalón (12→13, 13→14, 14→15), texto base 15px y título de página 22px.
+   Sin capa: le gana a las utilidades `text-[Npx]` de las pantallas sin tocarlas. */
+@media (min-width: 64rem) {
+  :root { --fs-xs: 13px; --fs-sm: 14px; --fs-md: 15px; --fs-title: 22px; }
+  :root, :root:has([aria-label="Continuar inspección"]) { --hoy-done: 56px; --hoy-num: 28px; }
+  body { font-size: var(--fs-md); }
+  .text-\[12px\] { font-size: var(--fs-xs); }
+  .text-\[13px\] { font-size: var(--fs-sm); }
+  .text-\[14px\] { font-size: var(--fs-md); }
+  .page-title { font-size: var(--fs-title); font-weight: 500; }
+}
+
 /* Títulos y cifras grandes: Archivo (cero sin barra) con cifras tabulares */
 @utility font-title { font-family: 'Archivo', 'Arial Narrow', sans-serif; font-weight: 600; font-variant-numeric: tabular-nums lining-nums; }
 /* Placas y seriales */
