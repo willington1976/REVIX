@@ -19,7 +19,8 @@ Pasos de consola del usuario, en orden y con casillas: [`docs/SEGURIDAD.md`](doc
 | Acción | superadmin | admin (su empresa) | inspector (su empresa) |
 |---|---|---|---|
 | Ver empresas | todas | la suya | la suya |
-| Crear empresas, cambiar sector o activarlas | sí | no | no |
+| Crear empresas o cambiar su sector | sí | no | no |
+| Desactivar, reactivar o eliminar empresas | sí (por functions) | no | no |
 | Editar datos de la empresa | sí | sí (con plantilla oficial: ni nombre, ni NIT, ni encabezado) | no |
 | Editar logo, clave, versión, fecha y cargos | sí | solo sin plantilla oficial | no |
 | Plantillas oficiales, asignarlas y código OACI | sí | no (lee la suya) | no (lee la suya) |
@@ -121,6 +122,16 @@ El PDF reproduce el formato MSER 5.0-12-006 v04 de la Aerocivil, que **no se pue
 - **Inventario:** "Registrar extintor" en la barra superior (admin e inspector, nunca en modo soporte). "Etiquetas QR (PDF)" (solo admin) sigue sobre la lista. "Eliminados" (solo admin).
 - **Cuenta → Administración:** "Usuarios" y "Organización y sedes" (admin) u "Organizaciones" (superadmin; en modo soporte sin "Usuarios"). El inspector no ve el bloque.
 
+## Organizaciones: desactivar y eliminar (solo superadmin)
+Lógica en `functions/organizations.js`; pantalla en Organizaciones (`components/OrgActions.jsx`). El estado ya no se cambia en `OrgEditor`: escribir `active` a mano no deshabilita cuentas.
+- **`setOrganizationActive({orgId, active})`:** desactivar pone `active:false`, `deactivatedAt`, `deactivatedBy`, deshabilita en Auth a sus admin e inspectores (`setDisabled` de `users.js`) y revoca sus tokens; no borra nada. A quien deshabilita lo marca con `users.disabledByOrg`; reactivar habilita solo a esos (una desactivación o activación individual quita la marca). El estado de la organización cambia al final: si falla a mitad, el mismo botón reintenta.
+- **Ingreso:** con `auth/user-disabled`, `Login` pregunta a `loginBlockReason` (callable sin sesión; solo responde `'org'` o `null`) para mostrar "Tu organización está desactivada…".
+- **`deleteOrganization({orgId, mode, confirmName})`:** `summary` (por defecto) solo cuenta. `confirm` exige el nombre exacto y **0 informes** (con informes solo se desactiva). Marca `status:'deleting'`, `active:false` y `deletionId`; borra cuentas y perfiles (nunca superadmin), Storage `organizations/{orgId}/`, las subcolecciones (`recursiveDelete`) y por último el documento. Repetirla termina lo pendiente (la lista muestra "Eliminación pendiente"). No borra `formatTemplates`; sí saca la organización de `templateUsage`. No ve informes que sigan sin sincronizar en un celular.
+- **Protegidas:** la organización que tenga un superadmin (la de la plataforma) y la de quien ejecuta: ni desactivar ni eliminar.
+- **`platformAudit/{id}`:** `action` (`deleteOrganization`, `deactivateOrganization`, `reactivateOrganization`), `orgId`, `orgName`, `counts`, `by`, `byName`, `at` (y `completedAt` al terminar de eliminar). Solo la escriben las functions y solo la lee el superadmin.
+- En modo soporte, el destino "Organizaciones" dice "Volver a Organizaciones"; la propia pantalla sale del modo al abrirse.
+- **Falta (lo hace el usuario):** `firebase deploy --only functions,firestore:rules --project revix-bc8c4`.
+
 ## Sedes: eliminar
 "Eliminar sede" (tarjeta de la sede; admin de la organización y superadmin) solo procede con 0 extintores (**también cuentan los eliminados recuperables**) y 0 informes con ese `siteId`. Nunca se elimina la sede principal (id `principal`, la que se crea con la organización), la única sede ni la última activa. Si tiene datos ofrece "Desactivar sede". **Las comprobaciones se hacen en el cliente** (`SitesManager`, con `getCountFromServer`, que exige conexión): las reglas de Firestore no pueden contar documentos y permiten `delete` de `sites` a quien pueda escribirlas (`canAdminWrite`). Quien use el SDK por fuera de la app puede borrar una sede con datos.
 
@@ -141,7 +152,8 @@ Todas pasan por `ConfirmSheet` (`src/components/ui/ConfirmSheet.jsx`); una acci�
 | Retomar la sesión guardada encima de lo ya revisado | reforzada | DESCARTAR |
 | Desactivar usuario · cambiar su rol · trasladarlo | normal | |
 | Desactivar sede · quitar una zona | normal | |
-| Desactivar organización · reemplazar su logo | normal | |
+| Desactivar o reactivar organización · reemplazar su logo | normal | |
+| Eliminar organización (superadmin, solo sin informes) | reforzada | el nombre de la organización |
 | Reemplazar la foto de un extintor · quitar la foto de evidencia | normal | |
 | "Marcar todo como OK" cuando hay alguna Falla | normal | |
 | Normalizar datos existentes (superadmin) | reforzada | NORMALIZAR |
@@ -149,7 +161,7 @@ Todas pasan por `ConfirmSheet` (`src/components/ui/ConfirmSheet.jsx`); una acci�
 | Emitir el informe (no se puede editar después) | normal (botón oscuro, no rojo) | |
 | Cerrar sesión | normal (no borra nada) | |
 
-No existen en la app: eliminar informe, eliminar organización ni quitar el logo (solo reemplazarlo). Activar usuario o sede va directo. "Corregir último" conserva la foto. Al emitir el informe, la sesión guardada solo se borra si el informe incluye todos sus extintores.
+No existen en la app: eliminar informe ni quitar el logo (solo reemplazarlo). Activar usuario o sede va directo. "Corregir último" conserva la foto. Al emitir el informe, la sesión guardada solo se borra si el informe incluye todos sus extintores.
 
 ## Recuperar contraseña
 En `src/pages/Login.jsx`. La respuesta es la misma exista o no el correo (protección de enumeración): no distinguirlos. Probada el 26/12/2026 (correo recibido, enlace y nueva contraseña funcionando). Detalle en [`docs/AUTH.md`](docs/AUTH.md).
@@ -240,6 +252,8 @@ El corte es **1024px** (`lg:` de Tailwind). **Toda pantalla nueva debe definir s
 
 ## Comandos
 `npm run build` · `npm run lint` · `npm test` (unitarias) · `npm run test:rules` (emuladores, requiere Java 21) · `npm run dev:emu`.
+
+**Para probar en local se usan siempre los emuladores (`npm run emu` y `npm run dev:emu`); nunca el Firebase de producción.** `npm run dev` a secas apunta a producción.
 
 ## Carga de inventario desde JSON
 `scripts/import-inventario.mjs` reemplaza el inventario de `organizations/EYP` (Aeropuerto El Alcaraván) con 104 extintores de un JSON, ajusta las zonas de la sede y genera `QR_Alcaravan.pdf` junto al JSON. **Ya se ejecutó en producción**; si hay extintores importados, aborta.

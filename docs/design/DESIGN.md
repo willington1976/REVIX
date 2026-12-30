@@ -113,7 +113,7 @@ El corte es **1024px** (`lg:` de Tailwind). **Toda pantalla nueva debe definir s
 
 ## Escritorio: tipografía, menú, encabezados y Hoy
 Capturas en `escritorio/` (1280 y 1920).
-- **Escala** (desde 1024px, variables `--fs-*` en `tokens.css`): 12→13, 13→14, 14→15px; texto base 15px; título de página 22px en 500 (`page-title`); cifra del mes 56px y cifras de estado 28px. Las pantallas siguen escribiendo `text-[12px|13px|14px]`: el escalón se aplica en un solo sitio.
+- **Escala** (desde 1024px, variables `--fs-*` en `tokens.css`): 12→13, 13→14, 14→15px; texto base 16px; título de página 22px en 500 (`page-title`); cifra del mes 56px y cifras de estado 28px. Las pantallas siguen escribiendo `text-[12px|13px|14px]`: el escalón se aplica en un solo sitio.
 - **Menú lateral:** arriba, organización y código OACI (gris). Pie fijo: inicial en círculo, primer nombre, rol y botón de ícono "Cerrar sesión" (con la confirmación de siempre, `LogoutSheet`). En escritorio, Cuenta no muestra la fila "Cerrar sesión".
 - **Encabezado de página:** el título de la página, no la organización. `TopBar` acepta `deskTitle` (Inventario, Informes, Cuenta, Usuarios, Organización); Hoy muestra "Hoy" y la fecha en hora de Colombia. Las acciones van a la derecha del título.
 - **Hoy:** fila 1, tarjeta del mes (con "Nueva inspección") y los tres estados apilados. Fila 2, solo escritorio (`components/HoyDesktop.jsx`): "Siguientes en vencer" (5 extintores activos de la sede, por recarga o hidrostática; vencido rojo, por vencer naranja, al día gris) y "Últimos informes" (3 más recientes, con PDF). Lado a lado desde 1280px; apiladas antes.

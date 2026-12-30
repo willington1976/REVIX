@@ -190,6 +190,12 @@ service cloud.firestore {
       allow read, write: if isSuperAdmin();
     }
 
+    // Registro de la plataforma (desactivar, reactivar y eliminar organizaciones):
+    // solo lo escriben las functions (Admin SDK).
+    match /platformAudit/{auditId} {
+      allow read: if isSuperAdmin();
+    }
+
     // ── users/{uid} ──────────────────────────────────────────────
     match /users/{uid} {
       allow read: if isAuth() && (

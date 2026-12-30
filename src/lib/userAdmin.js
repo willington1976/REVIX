@@ -10,3 +10,8 @@ export const deleteOrgUser = call('deleteOrgUser')
 export const listOrgSigners = call('listOrgSigners')
 export const normalizeOrgData = call('normalizeOrgData')
 export const migrateCatalog = call('migrateCatalog')
+export const setOrganizationActive = call('setOrganizationActive')
+export const loginBlockReason = call('loginBlockReason')
+// El servidor tiene 9 minutos para borrar; el cliente espera lo mismo (por defecto serían 70 s).
+export const deleteOrganization = async (data) =>
+  (await httpsCallable(functions, 'deleteOrganization', { timeout: 540_000 })(data)).data

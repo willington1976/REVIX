@@ -10,6 +10,8 @@ import { createUserCore, setUserDisabledCore, deleteUserCore, listSignersCore } 
 import { normalizeOrgDataCore } from './normalizeData.js'
 import { migrateCatalogCore } from './migrateCatalog.js'
 import { importExtinguishersCore, undoImportCore } from './importInventory.js'
+import { setOrganizationActiveCore, deleteOrganizationCore, loginBlockReasonCore } from './organizations.js'
+import { getStorage } from 'firebase-admin/storage'
 
 initializeApp()
 
@@ -36,3 +38,11 @@ export const migrateCatalog = onCall(options, run(migrateCatalogCore))
 const withFieldValue = (core) => (req) => core({ db: getFirestore(), fv: FieldValue, caller: req.auth, data: req.data })
 export const importExtinguishers = onCall(options, withFieldValue(importExtinguishersCore))
 export const undoImport = onCall(options, withFieldValue(undoImportCore))
+// Organizaciones (solo superadmin). Ver organizations.js.
+export const setOrganizationActive = onCall(options, (req) => setOrganizationActiveCore(
+  { db: getFirestore(), fv: FieldValue, auth: getAuth(), caller: req.auth, data: req.data }))
+// Borrar una organización grande tarda más que el límite por defecto (60 s).
+const longOptions = { ...options, timeoutSeconds: 540 }
+export const deleteOrganization = onCall(longOptions, (req) => deleteOrganizationCore(
+  { db: getFirestore(), fv: FieldValue, auth: getAuth(), bucket: getStorage().bucket(), caller: req.auth, data: req.data }))
+export const loginBlockReason = onCall(options, run(loginBlockReasonCore))

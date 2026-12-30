@@ -10,6 +10,8 @@ import SitesManager from '../components/SitesManager'
 import FormatTemplates from './FormatTemplates'
 import NormalizeData from '../components/NormalizeData'
 import UpdateCatalog from '../components/UpdateCatalog'
+import { OrgActiveSheet, DeleteOrgSheet } from '../components/OrgActions'
+import { useAuth } from '../contexts/AuthContext'
 import { listTemplates, templateFromOrg, trackTemplateUse } from '../lib/templates'
 import { ActionButton, EmptyState, ErrorNote, Field, Icon, Num, PlatePicture, inputCls, typed } from '../components/ui'
 import { errorText } from '../lib/errorText'
@@ -20,6 +22,10 @@ const SECTORS = ['Empresa','Aeropuerto','Colegio','Hospital','Conjunto residenci
 const EMPTY = { name:'', nit:'', sector:'Empresa', city:'', siteName:'', siteAddress:'', templateId:'', icaoCode:'' }
 
 export default function Organizations() {
+  // Llegar a la lista sale del modo soporte. Aquí y no en el enlace: limpiar el modo antes de
+  // navegar haría que la ruta de origen (needsOrg) redirigiera a Hoy.
+  const { supportOrgId, setSupportOrgId } = useAuth()
+  useEffect(() => { if (supportOrgId) setSupportOrgId(null) }, [supportOrgId, setSupportOrgId])
   const [orgs, setOrgs] = useState([])
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
@@ -35,6 +41,8 @@ export default function Organizations() {
   const [copying, setCopying] = useState(false)
   const [copyError, setCopyError] = useState('')
   const [templates, setTemplates] = useState([])
+  const [toggling, setToggling] = useState(null) // organización a desactivar o reactivar
+  const [deleting, setDeleting] = useState(null) // organización a eliminar
   const loadTemplates = () => listTemplates().then(setTemplates).catch(console.error)
   const set = (k, v) => { setForm(p => ({ ...p, [k]: v })); setErrors({}) }
 
@@ -197,13 +205,19 @@ export default function Organizations() {
                   {o.nit && <><Num>{`NIT ${o.nit}`}</Num> · </>}{o.sector}{o.city ? ` · ${o.city}` : ''}
                 </span>
               </span>
-              {o.active===false && <span className="inline-flex items-center gap-1 text-[14px] font-medium text-red"><PlatePicture status="exp" className="size-4" /><span className="sentence">INACTIVA</span></span>}
+              {o.active===false && <span className="inline-flex items-center gap-1 text-[14px] font-medium text-red"><PlatePicture status="exp" className="size-4" />{o.status === 'deleting' ? 'Eliminación pendiente' : 'Desactivada'}</span>}
               <Icon name="down" size={20} className={`transition-transform ${openId === o.id ? '' : '-rotate-90'}`} />
             </button>
 
-            {openId === o.id && (
+            {openId === o.id && o.status === 'deleting' && (
               <div className="px-4 pb-4 pt-3 border-t border-line flex flex-col gap-4">
-                <ActionButton variant="secondary" onClick={()=>setAdminFor(o)}>Crear administrador</ActionButton>
+                <p>La eliminación no terminó. Vuelve a ejecutarla para borrar lo que falta.</p>
+                <ActionButton variant="secondary" icon="trash" className="!text-red" onClick={()=>setDeleting(o)}>Eliminar organización</ActionButton>
+              </div>
+            )}
+            {openId === o.id && o.status !== 'deleting' && (
+              <div className="px-4 pb-4 pt-3 border-t border-line flex flex-col gap-4">
+                {o.active !== false && <ActionButton variant="secondary" onClick={()=>setAdminFor(o)}>Crear administrador</ActionButton>}
                 <SitesManager orgId={o.id}/>
                 <h3 className={h2}>Datos de la organización</h3>
                 <OrgEditor key={o.id} org={o} canEditStatus templates={templates} onSaved={load}/>
@@ -215,11 +229,17 @@ export default function Organizations() {
                     </ActionButton>
                   </>
                 )}
+                <h3 className={h2}>Estado de la organización</h3>
+                <ActionButton variant="secondary" onClick={()=>setToggling(o)}>{o.active === false ? 'Reactivar' : 'Desactivar'}</ActionButton>
+                <ActionButton variant="secondary" icon="trash" className="!text-red" onClick={()=>setDeleting(o)}>Eliminar organización</ActionButton>
               </div>
             )}
           </div>
         ))}
       </div>
+      {toggling && <OrgActiveSheet org={toggling} onClose={()=>setToggling(null)} onDone={load}/>}
+      {deleting && <DeleteOrgSheet org={deleting} onClose={()=>setDeleting(null)} onDone={load}
+        onDeactivate={()=>{ setDeleting(null); setToggling(deleting) }}/>}
       <AppFooter/>
     </div>
   )

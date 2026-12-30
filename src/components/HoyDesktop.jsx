@@ -65,7 +65,7 @@ export default function HoyDesktop({ orgId, org, sites, extinguishers }) {
         ) : live.error || live.missing ? (
           <p className="px-4 py-4 text-ink-2">Los informes no están disponibles en este momento</p>
         ) : live.docs.length === 0 ? (
-          <p className="px-4 py-4 text-ink-2">Aún no hay informes este mes</p>
+          <p className="px-4 py-4 text-ink-2">Aún no hay informes</p>
         ) : live.docs.map(r => (
           <div key={r.id} className="flex items-center gap-3 pl-4 pr-1 min-h-[52px] py-1 border-b border-line">
             <div className={`flex-1 min-w-0 ${REPORT_COLS}`}>
