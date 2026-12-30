@@ -47,7 +47,10 @@ def icon(ratio, radius=0):
 
 
 ANY = icon(.70, 112)
-FAVICON = icon(.90, 96)  # a 16-32px se necesita todo el ancho
+# Pestaña (SVG, 16 y 32px): solo la X, porque la palabra no se lee a ese tamaño.
+FAVICON = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#16181C"/>'
+           '<path transform="translate(-1121.7 432) scale(0.5131)" fill="#E5484D" d="M2353 0 2600 -360 2376 -686H2535L2687 -457H2692'
+           'L2844 -686H2993L2769 -361L3017 0H2859L2683 -265H2677L2503 0Z"/></svg>\n')
 (root / "public/icon.svg").write_text(ANY, encoding="utf-8")
 (root / "public/favicon.svg").write_text(FAVICON, encoding="utf-8")
 
@@ -55,6 +58,7 @@ PNGS = [
     ("public/pwa-192x192.png", 192, ANY), ("public/pwa-512x512.png", 512, ANY),
     ("public/pwa-maskable-512.png", 512, icon(.64)),  # fondo completo, marca dentro del 80% central
     ("public/apple-touch-icon.png", 180, icon(.70)),  # iOS recorta las esquinas
+    ("public/favicon-16x16.png", 16, FAVICON),
     ("public/favicon-32x32.png", 32, FAVICON),
     ("docs/design/icono.png", 512, ANY),
 ]

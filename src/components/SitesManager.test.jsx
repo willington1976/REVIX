@@ -47,14 +47,14 @@ describe('Eliminar sede', () => {
     expect(dialog(el)).toBeNull()
   })
   it.each([
-    [{ extinguishers: 3, reports: 0 }, 'Esta sede tiene 3 extintores y 0 informes.'],
-    [{ extinguishers: 0, reports: 1 }, 'Esta sede tiene 0 extintores y 1 informe.'],
+    [{ extinguishers: 3, reports: 0 }, 'Esta sede tiene 3 extintores. Muévelos o elimínalos definitivamente antes de eliminar la sede'],
+    [{ extinguishers: 0, reports: 1 }, 'Esta sede tiene 1 informe: no se puede eliminar. Desactívala.'],
   ])('con datos %o no se elimina y ofrece desactivarla', async (c, message) => {
     counts = c
     const el = await open()
     await click(button(el, 'Eliminar sede'))
     expect(dialog(el)).toBeNull()
-    expect(el.querySelector('[role="alert"]').textContent).toBe(`${message} Traslada los extintores a otra sede o desactívala.`)
+    expect(el.querySelector('[role="alert"]').textContent).toBe(message)
     expect(button(el, 'Desactivar sede')).toBeTruthy()
     expect(deleteDoc).not.toHaveBeenCalled()
     expect(updateDoc).not.toHaveBeenCalled()
@@ -64,6 +64,13 @@ describe('Eliminar sede', () => {
     const el = await open()
     await click(button(el, 'Eliminar sede'))
     expect(el.textContent).toContain('No se puede eliminar la última sede de la organización')
+    expect(getCountFromServer).not.toHaveBeenCalled()
+  })
+  it('la sede principal no se elimina', async () => {
+    sites = [{ id: 'principal', name: 'Central', active: true }, sites[1]]
+    const el = await open('Central')
+    await click(button(el, 'Eliminar sede'))
+    expect(el.textContent).toContain('La sede principal no se puede eliminar')
     expect(getCountFromServer).not.toHaveBeenCalled()
   })
   it('sin conexión no se asume que está vacía', async () => {

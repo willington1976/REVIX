@@ -8,9 +8,10 @@ describe('"Recarga" en pantalla', () => {
   })
   it('ficha, registro e inspección usan la etiqueta', () => {
     const read = (f) => readFileSync(`src/pages/${f}.jsx`, 'utf8')
-    expect(read('ExtinguisherForm')).toContain('label="Recarga" value={form.expiryDate}')
-    expect(read('ExtinguisherDetail')).toContain('label="Recarga" value={form.expiryDate}')
-    expect(read('ExtinguisherDetail')).toContain("l:'Recarga'")
+    expect(read('ExtinguisherForm')).toContain('label="Próxima recarga (vence)" value={form.expiryDate}')
+    expect(read('ExtinguisherDetail')).toContain('label="Próxima recarga (vence)" value={form.expiryDate}')
+    expect(read('ExtinguisherDetail')).toContain("l:'Próxima recarga (vence)'")
+    expect(read('ExtinguisherList')).toContain("'Próx. recarga'")
     expect(read('InspectSession')).toContain('>Recarga</p>')
   })
 })

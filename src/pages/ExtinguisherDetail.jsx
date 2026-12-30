@@ -1,10 +1,12 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Bone, Loading } from '../components/Skeletons'
-import { getDoc, deleteDoc, collection, query, orderBy, limit, getDocs } from 'firebase/firestore'
+import { getDoc, collection, query, orderBy, limit, getDocs } from 'firebase/firestore'
 import { writeExtinguisher } from '../lib/extinguisherWrite'
 import { changeLines, changeTitle } from '../lib/changeText'
 import { deletedClash } from '../utils/deleted'
-import { extinguisherDoc, extinguishersCol, reportsCol, extinguisherPhotoPath } from '../lib/paths'
+import { extinguisherDoc, extinguishersCol, reportsCol, extinguisherPhotoPath, purgedDoc } from '../lib/paths'
+import { purgeExtinguisher } from '../lib/purgeExtinguisher'
+import { useLive } from '../lib/liveQuery'
 import { commit } from '../lib/offlineWrite'
 import { compressImage, enqueuePhoto } from '../lib/photoQueue'
 import { syncPhotos } from '../lib/photoSync'
@@ -59,7 +61,6 @@ export default function ExtinguisherDetail() {
   const navigate = useNavigate()
 
   const [ext, setExt] = useState(null)
-  const [loading, setLoading] = useState(true)
   const [editing, setEditing] = useState(false)
   const [typeSel, setTypeSel] = useState(agentState('')) // tipo = lista + Otro (texto libre)
   const [hydro, setHydro] = useState(hydroState(''))
@@ -75,6 +76,9 @@ export default function ExtinguisherDetail() {
   const [history, setHistory] = useState([])
   const [historyLoaded, setHistoryLoaded] = useState(false)
   const [errors, setErrors] = useState({})
+  const photos = useRef({}) // vista previa de las fotos que aún no han subido
+  const live = useLive(`ficha:${orgId}/${id}`, () => extinguisherDoc(orgId, id), { keep: false })
+  const stored = live.docs[0]
 
   // Los campos de edición, a partir de lo guardado.
   const resetForm = (data) => {
@@ -123,18 +127,16 @@ export default function ExtinguisherDetail() {
   const write = (action, patch, why) => commit(
     writeExtinguisher(extinguisherDoc(orgId, id), action, ext, patch, who(), why), { ref: extinguisherDoc(orgId, id) })
 
+  // Mientras se edita no se toca `ext`: al guardar se compara con lo que se abrió y solo se escribe
+  // lo que cambió la persona, sin deshacer lo que haya llegado del servidor entretanto.
   useEffect(() => {
-    getDoc(extinguisherDoc(orgId, id))
-      .then(snap => {
-        if (snap.exists()) {
-          const data = { id: snap.id, ...snap.data() }
-          setExt(data)
-          resetForm(data)
-        }
-        setLoading(false)
-      })
-      .catch(err => { setErrors({ load: 'No se pudo cargar el extintor: ' + errorText(err) }); setLoading(false) })
-  }, [id, orgId])
+    if (editing) return
+    if (stored) {
+      const data = { ...stored, ...photos.current }
+      setExt(data)
+      resetForm(data)
+    } else if (!live.loading && !showDeleteModal) setExt(null)
+  }, [live.docs, editing]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = (k, v) => setForm(p => ({ ...p, [k]: v }))
   const locked = readOnly || ext?.deleted === true // eliminado: solo restaurar o eliminar definitivamente
@@ -200,7 +202,10 @@ export default function ExtinguisherDetail() {
 
   const handleDelete = async () => {
     if (readOnly) return
-    await commit(deleteDoc(extinguisherDoc(orgId, id)), { ref: extinguisherDoc(orgId, id) })
+    const ref = extinguisherDoc(orgId, id)
+    const current = await getDoc(ref) // copia exacta de lo guardado: las reglas la comparan
+    if (!current.exists()) throw new Error('El extintor ya no existe')
+    await commit(purgeExtinguisher(ref, purgedDoc(orgId, id), current.data(), who(), freeText(reason)), { ref })
     navigate('/extinguishers', { state: { purged: { ...ext, id } } })
   }
 
@@ -242,7 +247,8 @@ export default function ExtinguisherDetail() {
         storagePath: extinguisherPhotoPath(orgId, id, type),
         target: { docPath: extinguisherDoc(orgId, id).path, field },
       })
-      setExt(p => ({ ...p, [field]: URL.createObjectURL(blob) }))
+      photos.current[field] = URL.createObjectURL(blob)
+      setExt(p => ({ ...p, [field]: photos.current[field] }))
       toast(navigator.onLine === false ? 'Foto guardada — se subirá al recuperar conexión' : 'Subiendo foto…')
       syncPhotos(user.uid).catch(() => {})
     } catch (err) {
@@ -252,7 +258,7 @@ export default function ExtinguisherDetail() {
     }
   }
 
-  if (loading) return (
+  if (!ext && (live.loading || stored)) return (
     <div className="min-h-dvh bg-page pb-16">
       <TopBar title="Detalle del extintor" back/>
       <Loading className="lg:[&>div]:grid lg:[&>div]:grid-cols-[360px_minmax(0,1fr)] lg:[&>div]:items-start">
@@ -273,7 +279,8 @@ export default function ExtinguisherDetail() {
 
   if (!ext) return (
     <div className="min-h-dvh bg-page flex items-center justify-center">
-      <p className="font-medium px-4 text-center">{errors.load || 'Extintor no encontrado'}</p>
+      <p className="font-medium px-4 text-center">{live.error ? 'No se pudo cargar el extintor: ' + errorText(live.error)
+        : live.missing ? 'Sin conexión: este extintor todavía no se ha descargado en este dispositivo' : 'Extintor no encontrado'}</p>
     </div>
   )
 
@@ -328,7 +335,7 @@ export default function ExtinguisherDetail() {
           {isAdmin && (
             <>
               <ActionButton variant="primary" icon="refresh" onClick={handleRestore}>Restaurar extintor</ActionButton>
-              <ActionButton variant="danger" icon="trash" onClick={() => setShowDeleteModal(true)}>Eliminar definitivamente</ActionButton>
+              <ActionButton variant="danger" icon="trash" onClick={() => { setReason(''); setShowDeleteModal(true) }}>Eliminar definitivamente</ActionButton>
             </>
           )}
         </div>
@@ -398,7 +405,7 @@ export default function ExtinguisherDetail() {
               <CapacityFields label="Capacidad" type={typeSel.choice} capacity={form.capacity} unit={form.capacityUnit}
                 onCapacity={v=>set('capacity',v)} onUnit={v=>set('capacityUnit',v)} error={errors.capacity}/>
               <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3 lg:contents">
-                <DateField label="Recarga" value={form.expiryDate} onChange={e=>set('expiryDate',e.target.value)}/>
+                <DateField label="Próxima recarga (vence)" value={form.expiryDate} onChange={e=>set('expiryDate',e.target.value)}/>
                 <DateField label="Última recarga" value={form.lastRecharge} onChange={e=>set('lastRecharge',e.target.value)}/>
               </div>
 
@@ -431,7 +438,7 @@ export default function ExtinguisherDetail() {
               <div className="card px-4">
                 {[
                   ...(sites.length>1 ? [{ l:'Sede', v: sites.find(s=>s.id===ext.siteId)?.name || '—' }] : []),
-                  { l:'Recarga', v: formatDate(ext.expiryDate) || '—' },
+                  { l:'Próxima recarga (vence)', v: formatDate(ext.expiryDate) || '—' },
                   { l:'Última recarga', v: formatDate(ext.lastRecharge) || '—' },
                   { l:'# Placa inventario', v: ext.placa || '—' },
                   { l:'Último test hidrostático', v: formatDate(ext.lastHydroTest) || '—' },
@@ -456,7 +463,7 @@ export default function ExtinguisherDetail() {
                 </ActionButton>
               )}
               {!locked && isAdmin && (
-                <ActionButton variant="danger" icon="trash" onClick={() => { setShowDeleteModal(true); setErrors({}) }} className="mt-2">
+                <ActionButton variant="danger" icon="trash" onClick={() => { setReason(''); setShowDeleteModal(true); setErrors({}) }} className="mt-2">
                   Eliminar definitivamente
                 </ActionButton>
               )}
@@ -557,7 +564,11 @@ export default function ExtinguisherDetail() {
         <ConfirmSheet title={`¿Eliminar definitivamente el extintor ${name}?`} confirmLabel="Eliminar"
           requireText={ext.placa || ext.serial} requireLabel="Escribe la placa para confirmar"
           onConfirm={handleDelete} onCancel={()=>setShowDeleteModal(false)}>
-          <p>Se borra su registro para siempre. Los informes anteriores que lo incluyen no cambian.</p>
+          <p>Sale del inventario para siempre. Sus datos y su historial quedan archivados, solo para consulta. Los informes anteriores no cambian.</p>
+          <label className="block">
+            <span className={labelCls}>Motivo (opcional)</span>
+            <textarea {...typed.text} value={reason} onChange={e=>setReason(e.target.value)} rows={2} maxLength={200} className={textareaCls}/>
+          </label>
         </ConfirmSheet>
       )}
       {showRemoveModal && (

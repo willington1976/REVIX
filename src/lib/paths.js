@@ -14,6 +14,10 @@ export const siteDoc = (orgId, siteId) => doc(sitesCol(orgId), siteId)
 export const extinguishersCol = (orgId) => collection(orgDoc(orgId), 'extinguishers')
 export const extinguisherDoc = (orgId, extId) => doc(extinguishersCol(orgId), extId)
 
+// Archivo de los eliminados definitivamente: copia del extintor, solo lectura.
+export const purgedCol = (orgId) => collection(orgDoc(orgId), 'purgedExtinguishers')
+export const purgedDoc = (orgId, extId) => doc(purgedCol(orgId), extId)
+
 export const reportsCol = (orgId) => collection(orgDoc(orgId), 'reports')
 export const reportDoc = (orgId, reportId) => doc(reportsCol(orgId), reportId)
 

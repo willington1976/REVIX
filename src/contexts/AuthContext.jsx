@@ -1,14 +1,13 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth'
-import { getDoc, getDocs } from 'firebase/firestore'
+import { onSnapshot } from 'firebase/firestore'
 import { auth } from '../firebase'
 import { userDoc, orgDoc, sitesCol } from '../lib/paths'
 import Splash from '../pages/Splash'
 import ErrorScreen from '../components/ErrorScreen'
-import { withTimeout } from '../lib/withTimeout'
 import { startPhotoSync } from '../lib/photoSync'
 import { formatSource } from '../lib/templates'
-import { clearLive } from '../lib/liveQuery'
+import { clearLive, useLive } from '../lib/liveQuery'
 import { loadOrgBranding } from '../utils/branding'
 const AuthContext = createContext()
 export const useAuth = () => useContext(AuthContext)
@@ -18,25 +17,39 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true)
   const [profileError, setProfileError] = useState(null)
   const [attempt, setAttempt] = useState(0) // "Reintentar" vuelve a suscribirse y recarga el perfil
-  const [org, setOrg] = useState(null)
-  const [sites, setSites] = useState([])
-  const [orgVersion, setOrgVersion] = useState(0) // fuerza recarga tras editar la organización/sedes
   // Modo soporte (solo superadmin): vive en memoria, nunca en Firestore.
   const [supportOrgId, setSupportOrgId] = useState(null)
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (fu) => {
-      clearLive() // las lecturas compartidas son de la sesión anterior
-      if (fu) {
-        setProfileError(null)
-        try {
-          const s = await withTimeout(getDoc(userDoc(fu.uid)), 15000, 'No se pudo cargar tu perfil a tiempo')
-          setUser(fu); setProfile(s.exists()?s.data():{})
-        } catch (err) { console.error('Error cargando el perfil:', err); setProfileError(err) }
+    let uid, timer, stopProfile
+    const stop = () => { stopProfile?.(); clearTimeout(timer) }
+    const unsub = onAuthStateChanged(auth, (fu) => {
+      stop()
+      if (fu?.uid !== uid) {
+        clearLive() // las lecturas compartidas son de la sesión anterior
+        setProfile(null); setLoading(true)
       }
-      else { setUser(null); setProfile(null); setSupportOrgId(null); setProfileError(null) }
-      setLoading(false)
+      uid = fu?.uid
+      setProfileError(null)
+      if (!fu) { setUser(null); setSupportOrgId(null); setLoading(false); return }
+      let ready = false
+      const fail = (err) => {
+        console.error('Error cargando el perfil:', err)
+        if (ready) return // ya hay perfil en pantalla
+        clearTimeout(timer); setProfileError(err); setLoading(false)
+      }
+      timer = setTimeout(() => fail(new Error('No se pudo cargar tu perfil a tiempo')), 15000)
+      // Primero el perfil en caché y después el del servidor. Los permisos los deciden las reglas.
+      stopProfile = onSnapshot(userDoc(fu.uid), { includeMetadataChanges: true }, (s) => {
+        // "No existe" desde la caché no dice nada: se espera al servidor.
+        if (!s.exists() && s.metadata.fromCache) {
+          if (navigator.onLine === false) fail(new Error('Sin conexión y sin perfil en este dispositivo'))
+          return
+        }
+        ready = true; clearTimeout(timer)
+        setUser(fu); setProfile(s.exists() ? s.data() : {}); setProfileError(null); setLoading(false)
+      }, fail)
     })
-    return unsub
+    return () => { unsub(); stop() }
   }, [attempt])
   const isSuperAdmin = profile?.role === 'superadmin'
   // orgId efectivo. El superadmin no tiene org propia: usa la del modo soporte.
@@ -49,36 +62,24 @@ export function AuthProvider({ children }) {
   // Sube las fotos pendientes al abrir la app y cada vez que vuelve la conexión
   useEffect(() => startPhotoSync(user?.uid), [user?.uid])
 
-  // Datos de la organización y sus sedes activas
+  // Organización y sedes activas: caché al instante, servidor cuando responda. Los cambios llegan solos.
+  const orgLive = useLive(orgId && `org:${orgId}`, () => orgDoc(orgId))
+  const sitesLive = useLive(orgId && `sites:${orgId}`, () => sitesCol(orgId))
+  const org = orgLive.docs[0] ?? null
+  const sites = useMemo(() => sitesLive.docs.filter(x => x.active !== false)
+    .sort((a, b) => (a.name || '').localeCompare(b.name || '')), [sitesLive.docs])
+  const sitesLoading = !!orgId && sitesLive.loading
+  const orgStale = orgLive.stale
+  // Plantilla y logo oficiales quedan en el dispositivo para emitir sin conexión.
   useEffect(() => {
-    let alive = true
-    if (!orgId) { setOrg(null); setSites([]); return }
-    // Lecturas independientes: sin conexión, que falte una en la caché no puede tumbar la otra.
-    getDoc(orgDoc(orgId))
-      .then(o => {
-        if (!alive) return
-        const data = o.exists() ? { id: o.id, ...o.data() } : null
-        setOrg(data)
-        // Plantilla y logo oficiales quedan en el dispositivo para emitir sin conexión.
-        if (data) formatSource(data).then(loadOrgBranding).catch(() => {})
-      })
-      .catch(err => { console.error('Error cargando organización:', err); if (alive) setOrg(null) })
-    getDocs(sitesCol(orgId))
-      .then(s => {
-        if (!alive) return
-        setSites(s.docs.map(d => ({ id: d.id, ...d.data() }))
-          .filter(x => x.active !== false)
-          .sort((a, b) => (a.name || '').localeCompare(b.name || '')))
-      })
-      .catch(err => { console.error('Error cargando sedes:', err); if (alive) setSites([]) })
-    return () => { alive = false }
-  }, [orgId, orgVersion])
-  const refreshOrg = () => setOrgVersion(v => v + 1)
+    if (org) formatSource(org).then(loadOrgBranding).catch(() => {})
+  }, [org?.id, org?.templateId, org?.logoUrl]) // eslint-disable-line react-hooks/exhaustive-deps
+  const refreshOrg = () => {} // la suscripción ya entrega los cambios
   const orgName = org?.name ?? profile?.airportName ?? ''   // nunca el id interno en pantalla
 
   const login = (e,p) => signInWithEmailAndPassword(auth,e,p)
   const logout = () => { setSupportOrgId(null); return signOut(auth) }
-  return <AuthContext.Provider value={{user,profile,orgId,org,orgName,sites,refreshOrg,isSuperAdmin,isSupport,readOnly,supportOrgId,setSupportOrgId,loading,login,logout}}>{loading ? <Splash/> : profileError
+  return <AuthContext.Provider value={{user,profile,orgId,org,orgName,orgStale,sites,sitesLoading,refreshOrg,isSuperAdmin,isSupport,readOnly,supportOrgId,setSupportOrgId,loading,login,logout}}>{loading ? <Splash/> : profileError
     ? <ErrorScreen title="No se pudo cargar tu perfil" message="Revisa tu conexión e inténtalo de nuevo." actionLabel="Reintentar"
         onAction={()=>{ setLoading(true); setAttempt(a=>a+1) }}/>
     : children}</AuthContext.Provider>

@@ -110,8 +110,11 @@ service cloud.firestore {
           // Ningún campo cambia sin figurar en el registro.
           && changedKeys().difference(['lastChangeId', 'updatedAt', 'deletedAt', 'deletedBy'].toSet())
                .hasOnly(logAfter(orgId, extId).changes.keys());
-        // Eliminar definitivamente.
-        allow delete: if isOrgAdmin(orgId) && orgIsActive(orgId);
+        // Eliminar definitivamente: solo el admin y solo si en el mismo lote queda archivado.
+        allow delete: if isOrgAdmin(orgId) && orgIsActive(orgId)
+          && existsAfter(/databases/$(database)/documents/organizations/$(orgId)/purgedExtinguishers/$(extId))
+          && getAfter(/databases/$(database)/documents/organizations/$(orgId)/purgedExtinguishers/$(extId)).data.purgedBy == request.auth.uid
+          && getAfter(/databases/$(database)/documents/organizations/$(orgId)/purgedExtinguishers/$(extId)).data.purgedAt == request.time;
 
         // Historial: solo se crea, junto con la escritura del extintor. Nadie lo edita ni lo borra.
         match /changes/{changeId} {
@@ -127,6 +130,19 @@ service cloud.firestore {
             && request.resource.data.byName is string
             && !request.resource.data.byName.matches('Sistema:.*'); // reservado a las functions
         }
+      }
+
+      // Archivo de los eliminados definitivamente. Solo se crea en el lote que borra el extintor, con
+      // una copia exacta de sus datos; nadie lo cambia ni lo borra desde el cliente.
+      match /purgedExtinguishers/{extId} {
+        allow read: if isSuperAdmin() || isOrgAdmin(orgId);
+        allow create: if isOrgAdmin(orgId) && orgIsActive(orgId)
+          && !existsAfter(/databases/$(database)/documents/organizations/$(orgId)/extinguishers/$(extId))
+          && request.resource.data.diff(get(/databases/$(database)/documents/organizations/$(orgId)/extinguishers/$(extId)).data)
+               .affectedKeys().hasOnly(['purgedBy', 'purgedByName', 'purgedAt', 'reason'])
+          && request.resource.data.purgedBy == request.auth.uid
+          && request.resource.data.purgedByName is string
+          && request.resource.data.purgedAt == request.time;
       }
 
       match /reports/{reportId} {

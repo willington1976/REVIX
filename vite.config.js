@@ -26,7 +26,7 @@ export default defineConfig({
       registerType: 'prompt',      // el usuario decide cuándo actualizar (ver UpdatePrompt)
       injectRegister: false,      // el registro se hace en main.jsx
       useCredentials: true,       // manifest con cookies: sin ellas Vercel redirige las vistas previas a su login
-      includeAssets: ['favicon.svg', 'favicon-32x32.png', 'apple-touch-icon.png'],
+      includeAssets: ['favicon.svg', 'favicon-16x16.png', 'favicon-32x32.png', 'apple-touch-icon.png'],
       manifest: {
         name: 'REVIX - Inspección de Extintores',
         short_name: 'REVIX',

@@ -20,6 +20,7 @@ vi.mock('firebase/firestore', () => ({
   getDoc: vi.fn(async (ref) => docs[ref] ? { exists: () => true, data: () => docs[ref] } : ref === 'draft'
     ? { exists: () => !!draft, data: () => ({ inspected: draft }) }
     : { id: 'e1', exists: () => true, data: () => ext }),
+  onSnapshot: (ref, _o, next) => { import('firebase/firestore').then(f => f.getDoc(ref)).then(next); return () => {} },
   updateDoc: vi.fn(), deleteDoc: vi.fn(), setDoc: vi.fn(), addDoc: vi.fn(), serverTimestamp: vi.fn(),
   doc: vi.fn(() => ({ id: 'r1' })), query: vi.fn((c) => c), where: vi.fn(), orderBy: vi.fn(), limit: vi.fn(), getCountFromServer: vi.fn(), collection: vi.fn(),
 }))
@@ -28,10 +29,11 @@ vi.mock('../firebase', () => ({ db: {} }))
 vi.mock('firebase/auth', () => ({ updatePassword: vi.fn(), reauthenticateWithCredential: vi.fn(), EmailAuthProvider: {} }))
 vi.mock('../lib/paths', () => ({
   usersCol: () => 'users', orgsCol: () => 'orgs', sitesCol: () => 'sites', extinguishersCol: () => 'extinguishers', reportsCol: () => 'reports',
-  userDoc: (id) => id, orgDoc: (id) => id, siteDoc: (o, id) => id, extinguisherDoc: () => 'ext', draftDoc: () => 'draft',
+  userDoc: (id) => id, orgDoc: (id) => id, siteDoc: (o, id) => id, extinguisherDoc: () => 'ext', purgedDoc: () => 'purged', draftDoc: () => 'draft',
   brandingLogoRef: () => 'logo', templateDoc: (id) => id || { id: 't' }, extinguisherPhotoPath: () => 'p', inspectionPhotoPath: () => 'p',
 }))
 vi.mock('../lib/extinguisherWrite', () => ({ writeExtinguisher: vi.fn(async () => {}) }))
+vi.mock('../lib/purgeExtinguisher', () => ({ purgeExtinguisher: vi.fn(async () => {}) }))
 vi.mock('../lib/signerList', () => ({ loadSigners: async () => [{ uid: 'u', name: 'Ana' }, { uid: 'b', name: 'Beto Díaz' }] }))
 vi.mock('../lib/offlineWrite', () => ({ commit: vi.fn(async () => 'synced') }))
 vi.mock('../lib/userAdmin', () => ({ setOrgUserDisabled: vi.fn(), deleteOrgUser: vi.fn() }))
@@ -48,6 +50,7 @@ vi.mock('../components/ui/BottomNav', () => ({ BottomNav: () => null }))
 
 const { updateDoc, deleteDoc, setDoc } = await import('firebase/firestore')
 const { writeExtinguisher } = await import('../lib/extinguisherWrite')
+const { purgeExtinguisher } = await import('../lib/purgeExtinguisher')
 const { uploadBytes } = await import('firebase/storage')
 const { commit } = await import('../lib/offlineWrite')
 const { setOrgUserDisabled, deleteOrgUser } = await import('../lib/userAdmin')
@@ -135,8 +138,11 @@ describe('Extintor', () => {
   })
   it('eliminar definitivamente (reforzada: la placa)', async () => {
     const el = await page()
-    await confirms(el, { title: '¿Eliminar definitivamente el extintor Y-1?', label: 'Eliminar', word: 'Y-1', spy: deleteDoc,
+    await confirms(el, { title: '¿Eliminar definitivamente el extintor Y-1?', label: 'Eliminar', word: 'Y-1', spy: purgeExtinguisher,
       open: () => click(button(el, 'Eliminar definitivamente')) })
+    // Se archiva lo guardado tal cual, sin el id que añade la pantalla.
+    expect(purgeExtinguisher.mock.calls[0][2]).toEqual(ext)
+    expect(deleteDoc).not.toHaveBeenCalled()
   })
   it('el inspector no tiene "Eliminar definitivamente"', async () => {
     auth.profile.role = 'inspector'

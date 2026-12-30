@@ -75,6 +75,7 @@ function SiteCard({ orgId, site, siteCount, activeCount, onChanged }) {
   const askDelete = async () => {
     setErrors({}); setInUse(null)
     if (siteCount <= 1) { setErrors({ action: 'No se puede eliminar la última sede de la organización' }); return }
+    if (site.id === 'principal') { setErrors({ action: 'La sede principal no se puede eliminar' }); return } // se crea con la organización
     if (isActive && activeCount <= 1) { setErrors({ action: 'La organización necesita al menos una sede activa' }); return }
     setChecking(true)
     try {
@@ -160,7 +161,9 @@ function SiteCard({ orgId, site, siteCount, activeCount, onChanged }) {
 
           {inUse && (
             <div className="flex flex-col gap-2">
-              <ErrorNote>{`Esta sede tiene ${inUse.extinguishers} ${plural(inUse.extinguishers, 'extintor', 'extintores')} y ${inUse.reports} ${plural(inUse.reports, 'informe', 'informes')}. Traslada los extintores a otra sede o desactívala.`}</ErrorNote>
+              <ErrorNote>{inUse.extinguishers
+                ? `Esta sede tiene ${inUse.extinguishers} ${plural(inUse.extinguishers, 'extintor', 'extintores')}. ${plural(inUse.extinguishers, 'Muévelo o elimínalo', 'Muévelos o elimínalos')} definitivamente antes de eliminar la sede`
+                : `Esta sede tiene ${inUse.reports} ${plural(inUse.reports, 'informe', 'informes')}: no se puede eliminar. Desactívala.`}</ErrorNote>
               {isActive && <ActionButton variant="danger" onClick={toggleActive}>Desactivar sede</ActionButton>}
             </div>
           )}

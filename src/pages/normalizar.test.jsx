@@ -10,7 +10,7 @@ const checks = { pressure: true, pasador: true, seal: true, paint: true, handle:
 let auth, local, data
 const snap = (list) => ({ docs: list.map(d => ({ id: d.id, data: () => d })), size: list.length, empty: !list.length })
 vi.mock('firebase/firestore', () => ({
-  onSnapshot: (q, _o, next) => { import('firebase/firestore').then(f => f.getDocs(q)).then(next); return () => {} },
+  onSnapshot: (ref, _o, next) => { import('firebase/firestore').then(f => (ref === 'ext' ? f.getDoc(ref) : f.getDocs(ref))).then(next); return () => {} },
   getDocs: vi.fn(async (col) => snap(data[col] || [])),
   getDoc: vi.fn(async () => ({ id: 'e1', exists: () => true, data: () => stored })),
   updateDoc: vi.fn(), deleteDoc: vi.fn(), setDoc: vi.fn(), addDoc: vi.fn(), serverTimestamp: vi.fn(() => 'ahora'),

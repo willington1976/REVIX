@@ -13,7 +13,7 @@ let docs = []
 const auth = { user: { uid: 'u' }, profile: { name: 'Ana', role: 'admin' }, orgId: 'EYP', orgName: 'Org', sites: [], readOnly: false }
 
 vi.mock('firebase/firestore', () => ({
-  onSnapshot: (q, _o, next) => { import('firebase/firestore').then(f => f.getDocs(q)).then(next); return () => {} },
+  onSnapshot: (ref, _o, next) => { import('firebase/firestore').then(f => (ref === 'ficha' ? f.getDoc(ref) : f.getDocs(ref))).then(next); return () => {} },
   doc: vi.fn(), setDoc: vi.fn(), deleteDoc: vi.fn(), updateDoc: vi.fn(), addDoc: vi.fn(), serverTimestamp: vi.fn(),
   query: vi.fn(), orderBy: vi.fn(), limit: vi.fn(), where: vi.fn(), collection: vi.fn(), writeBatch: vi.fn(), deleteField: vi.fn(),
   getDocs: vi.fn(async () => snap(docs)),
@@ -21,7 +21,7 @@ vi.mock('firebase/firestore', () => ({
 }))
 vi.mock('firebase/storage', () => ({ ref: vi.fn(), uploadBytes: vi.fn(), getDownloadURL: vi.fn(), deleteObject: vi.fn() }))
 vi.mock('../firebase', () => ({ db: {}, storage: {}, auth: {} }))
-vi.mock('../lib/paths', () => ({ extinguishersCol: vi.fn(), extinguisherDoc: vi.fn(), reportsCol: vi.fn(), draftDoc: vi.fn(), orgsCol: vi.fn(), inspectionPhotoPath: vi.fn() }))
+vi.mock('../lib/paths', () => ({ extinguishersCol: vi.fn(), extinguisherDoc: () => 'ficha', reportsCol: vi.fn(), draftDoc: vi.fn(), orgsCol: vi.fn(), inspectionPhotoPath: vi.fn() }))
 vi.mock('../lib/inspectionStore', () => ({
   loadInspection: async () => ({ inspected: [{ extinguisherId: 'e1', serial: 'Y-1', capacity: '5 kg', checks, result: 'novedad' }] }),
   saveInspection: async () => {}, clearInspection: async () => {},
