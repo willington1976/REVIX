@@ -16,7 +16,9 @@ export function adminItems(role, readOnly) {
     ...(readOnly ? [] : [{ to: '/users', label: 'Usuarios', sub: 'Gestión de acceso', icon: 'users' }]),
     role === 'admin'
       ? { to: '/sites', label: 'Organización y sedes', sub: 'Datos, logo, sedes y zonas', icon: 'building' }
-      : { to: '/organizations', label: 'Organizaciones', sub: 'Crear y gestionar clientes', icon: 'users' },
+      : readOnly // en modo soporte, entrar a la lista sale del modo (Organizations.jsx)
+        ? { to: '/organizations', label: 'Volver a Organizaciones', sub: 'Salir del modo soporte', icon: 'left' }
+        : { to: '/organizations', label: 'Organizaciones', sub: 'Crear y gestionar clientes', icon: 'users' },
   ]
 }
 

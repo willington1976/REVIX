@@ -185,12 +185,6 @@ describe('Sede y zonas', () => {
 
 describe('Organización', () => {
   const org = { id: 'EYP', name: 'Aeropuerto', nit: '900', logoUrl: 'https://x/logo.png' }
-  it('desactivar', async () => {
-    const el = await mount(<OrgEditor org={org} canEditStatus />)
-    await type([...el.querySelectorAll('select')].find(s => s.textContent.includes('Inactiva')), '0')
-    await confirms(el, { title: '¿Desactivar Aeropuerto?', label: 'Desactivar', spy: updateDoc,
-      open: () => click(button(el, 'Guardar organización')) })
-  })
   it('admin con plantilla: nombre, NIT y OACI en solo lectura y no se envían', async () => {
     const el = await mount(<OrgEditor org={{ ...org, templateId: 't', icaoCode: 'SKYP' }} />)
     const locked = [...el.querySelectorAll('input[readonly]')].map(i => i.value)

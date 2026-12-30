@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import { Logo, ActionButton, Icon, inputCls, labelCls, FieldError, ErrorNote, typed } from '../components/ui'
 import { plural } from '../utils/plural'
 import { email as toEmail } from '../utils/normalize'
+import { loginBlockReason } from '../lib/userAdmin'
 import { vibrate, ERROR_PULSE } from '../lib/motion'
 
 // Mismo texto exista o no el correo: el proyecto tiene protección de enumeración.
@@ -97,9 +98,14 @@ export default function Login() {
     try { await login(toEmail(email), password); navigate('/') }
     catch (err) {
       vibrate(ERROR_PULSE)
-      setError(err.code === 'auth/user-disabled'
-        ? 'Tu cuenta está desactivada. Comunícate con el administrador de tu empresa.'
-        : 'Correo o contraseña incorrectos')
+      if (err.code !== 'auth/user-disabled') setError('Correo o contraseña incorrectos')
+      else {
+        // Auth no dice por qué está deshabilitada: se pregunta al servidor.
+        const reason = await loginBlockReason({ email: toEmail(email) }).then(r => r.reason).catch(() => null)
+        setError(reason === 'org'
+          ? 'Tu organización está desactivada. Contacta al administrador de la plataforma'
+          : 'Tu cuenta está desactivada. Comunícate con el administrador de tu empresa.')
+      }
     }
     finally { setLoading(false) }
   }

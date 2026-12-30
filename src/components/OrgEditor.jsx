@@ -15,12 +15,13 @@ import { nit as toNit, properName, titleName } from '../utils/normalize'
 const SECTORS = ['Empresa','Aeropuerto','Colegio','Hospital','Conjunto residencial','Otro']
 
 // Datos de la organización y su identidad para el PDF.
-// Sector, estado activo, plantilla oficial y código OACI solo los cambia el superadmin (canEditStatus).
+// Sector, plantilla oficial y código OACI solo los cambia el superadmin (canEditStatus).
+// Activar o desactivar va aparte, en Organizaciones (setOrganizationActive deshabilita las cuentas).
 // Con plantilla, el encabezado se muestra en solo lectura y el admin tampoco cambia el nombre ni el NIT.
 export default function OrgEditor({ org, canEditStatus = false, templates = [], onSaved }) {
   const [form, setForm] = useState({
     name: org.name || '', nit: org.nit || '', city: org.city || '',
-    sector: org.sector || 'Empresa', active: org.active !== false,
+    sector: org.sector || 'Empresa',
     ...headerForm(org),
     templateId: org.templateId || '', icaoCode: org.icaoCode || '', stationLeader: org.stationLeader || '',
   })
@@ -28,7 +29,6 @@ export default function OrgEditor({ org, canEditStatus = false, templates = [], 
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [errors, setErrors] = useState({})
-  const [confirmOff, setConfirmOff] = useState(false)
   const [newLogo, setNewLogo] = useState(null) // archivo pendiente de confirmar
   const set = (k, v) => { setForm(p => ({ ...p, [k]: v })); setErrors({}) }
   const linked = !!form.templateId
@@ -45,7 +45,7 @@ export default function OrgEditor({ org, canEditStatus = false, templates = [], 
   }, [org.templateId])  // eslint-disable-line react-hooks/exhaustive-deps
   const template = canEditStatus ? templates.find(t => t.id === form.templateId) : ownTemplate
 
-  const handleSave = async (confirmed) => {
+  const handleSave = async () => {
     const found = {}
     if (!locked && !form.name.trim()) found.name = 'El nombre es obligatorio'
     if (!locked && !form.nit.trim()) found.nit = 'El NIT es obligatorio'
@@ -55,14 +55,13 @@ export default function OrgEditor({ org, canEditStatus = false, templates = [], 
     else if (found.name || found.nit) found.save = 'Nombre y NIT son obligatorios'
     setErrors(found)
     if (found.save) return
-    if (canEditStatus && org.active !== false && !form.active && confirmed !== true) { setConfirmOff(true); return }
     setSaving(true)
     try {
       const fixed = { stationLeader: titleName(form.stationLeader), ...(locked ? {} : { name: properName(form.name), nit: toNit(form.nit) }) }
       const data = {
         city: form.city.trim(), ...fixed,
         ...(linked ? {} : headerData(form)),
-        ...(canEditStatus ? { sector: form.sector, active: form.active, templateId: form.templateId, icaoCode: form.icaoCode } : {}),
+        ...(canEditStatus ? { sector: form.sector, templateId: form.templateId, icaoCode: form.icaoCode } : {}),
         updatedAt: serverTimestamp(),
       }
       const before = org.templateId || ''
@@ -115,11 +114,6 @@ export default function OrgEditor({ org, canEditStatus = false, templates = [], 
               {SECTORS.map(s=><option key={s} value={s}>{s}</option>)}
             </select>
           </Field>
-          <Field label="Estado">
-            <select value={form.active ? '1' : '0'} onChange={e=>set('active',e.target.value==='1')} className={inputCls}>
-              <option value="1">Activa</option><option value="0">Inactiva</option>
-            </select>
-          </Field>
         </div>
       )}
 
@@ -158,12 +152,6 @@ export default function OrgEditor({ org, canEditStatus = false, templates = [], 
         {saving ? 'Guardando...' : 'Guardar organización'}
       </ActionButton>
 
-      {confirmOff && (
-        <ConfirmSheet title={`¿Desactivar ${org.name}?`} confirmLabel="Desactivar"
-          onConfirm={()=>{ setConfirmOff(false); handleSave(true) }} onCancel={()=>setConfirmOff(false)}>
-          <p>Sus usuarios no podrán guardar nada hasta que la actives de nuevo. Los datos se conservan.</p>
-        </ConfirmSheet>
-      )}
       {newLogo && (
         <ConfirmSheet title={`¿Reemplazar el logo de ${org.name}?`} confirmLabel="Reemplazar"
           onConfirm={()=>{ setNewLogo(null); uploadLogo(newLogo) }} onCancel={()=>setNewLogo(null)}>

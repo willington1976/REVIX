@@ -11,7 +11,7 @@ const denied = (msg = 'No tienes permiso para gestionar usuarios') => new HttpsE
 const str = (v) => (typeof v === 'string' ? v.trim() : '')
 
 // Quién llama: debe estar autenticado, activo y ser admin o superadmin.
-async function getCaller({ db, caller }) {
+export async function getCaller({ db, caller }) {
   if (!caller?.uid) throw new HttpsError('unauthenticated', 'Inicia sesión para continuar')
   const snap = await db.collection('users').doc(caller.uid).get()
   const p = snap.exists ? snap.data() : null
@@ -46,6 +46,7 @@ export async function createUserCore({ db, auth, caller, data }) {
     await assertOrgAccess({ db }, who, orgId)
     const org = await db.collection('organizations').doc(orgId).get()
     if (!org.exists) throw new HttpsError('not-found', 'La organización no existe')
+    if (org.data().active === false) throw new HttpsError('failed-precondition', 'La organización está desactivada')
   }
 
   const { uid, reused } = await createOrReuseAccount({ db, auth, email, password, name })
@@ -97,10 +98,17 @@ async function loadManageable({ db, caller, data }) {
 export async function setUserDisabledCore({ db, auth, caller, data }) {
   const uid = await loadManageable({ db, caller, data })
   if (typeof data.disabled !== 'boolean') throw new HttpsError('invalid-argument', 'Falta indicar si se desactiva o se activa')
-  await auth.updateUser(uid, { disabled: data.disabled })
-  if (data.disabled) await auth.revokeRefreshTokens(uid)
-  await db.collection('users').doc(uid).update({ active: !data.disabled })
+  await setDisabled({ db, auth }, uid, data.disabled)
+  // Decisión individual: la reactivación de la organización ya no toca a este usuario.
+  await db.collection('users').doc(uid).update({ disabledByOrg: false })
   return { uid, disabled: data.disabled }
+}
+
+// Deshabilita o habilita la cuenta y su perfil (también lo usa la desactivación de organizaciones).
+export async function setDisabled({ db, auth }, uid, disabled) {
+  await auth.updateUser(uid, { disabled })
+  if (disabled) await auth.revokeRefreshTokens(uid)
+  await db.collection('users').doc(uid).update({ active: !disabled })
 }
 
 // Nombres de los usuarios activos de una organización, para elegir firmantes del informe.
