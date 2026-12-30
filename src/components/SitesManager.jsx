@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { closeRow, vibrate, ERROR_PULSE } from '../lib/motion'
 import { getDocs, addDoc, updateDoc, deleteDoc, getCountFromServer, query, where } from 'firebase/firestore'
 import { sitesCol, siteDoc, extinguishersCol, reportsCol } from '../lib/paths'
 import { ZONES } from '../utils/zones'
@@ -49,7 +50,7 @@ function SiteCard({ orgId, site, siteCount, activeCount, onChanged }) {
       await updateDoc(siteDoc(orgId, site.id), { ...data, zones: clean })
       setName(data.name); setAddress(data.address); setZones(clean)
       await onChanged()
-    } catch (err) { setErrors({ action: 'Error al guardar la sede: ' + errorText(err) }) } finally { setSaving(false) }
+    } catch (err) { vibrate(ERROR_PULSE); setErrors({ action: 'Error al guardar la sede: ' + errorText(err) }) } finally { setSaving(false) }
   }
 
   const setActive = async (active) => {
@@ -121,7 +122,7 @@ function SiteCard({ orgId, site, siteCount, activeCount, onChanged }) {
             )}
             <div className="flex flex-col gap-2 lg:grid lg:grid-cols-2">
               {zones.map((z, i) => (
-                <div key={i} className="flex gap-2">
+                <div key={i} data-zone={`${site.id}:${i}`} className="flex gap-2">
                   <input {...typed.text} value={z} onChange={e=>renameZone(i, e.target.value)} aria-label={`Zona ${i+1}`} className={inputCls}/>
                   <button onClick={()=>setZoneToRemove(i)} aria-label="Eliminar zona"
                     className="size-12 shrink-0 flex items-center justify-center bg-surface border border-red text-red rounded-md">
@@ -171,7 +172,7 @@ function SiteCard({ orgId, site, siteCount, activeCount, onChanged }) {
 
       {zoneToRemove !== null && (
         <ConfirmSheet title={`¿Quitar la zona ${zones[zoneToRemove]}?`} confirmLabel="Quitar zona"
-          onConfirm={()=>{ removeZone(zoneToRemove); setZoneToRemove(null) }} onCancel={()=>setZoneToRemove(null)}>
+          onConfirm={()=>{ const i = zoneToRemove; setZoneToRemove(null); closeRow(document.querySelector(`[data-zone="${site.id}:${i}"]`), () => removeZone(i)) }} onCancel={()=>setZoneToRemove(null)}>
           <p>Deja de ofrecerse al guardar la sede. Los extintores ya registrados no cambian.</p>
         </ConfirmSheet>
       )}
@@ -216,7 +217,7 @@ export default function SitesManager({ orgId, onChanged }) {
       await addDoc(sitesCol(orgId), { name: properName(newSite.name), address: freeText(newSite.address), active: true, zones: [] })
       setNewSite({ name: '', address: '' })
       await changed()
-    } catch (err) { setCreateError('Error al crear la sede: ' + errorText(err)) }
+    } catch (err) { vibrate(ERROR_PULSE); setCreateError('Error al crear la sede: ' + errorText(err)) }
   }
 
   if (!sites) return <p className="text-ink-2" role="status">Cargando sedes...</p>
@@ -234,7 +235,7 @@ export default function SitesManager({ orgId, onChanged }) {
           <Icon name="plus" />
         </button>
       </div>
-      <FieldError>{nameError}</FieldError>
+      <div><FieldError>{nameError}</FieldError></div>
       <ErrorNote>{createError}</ErrorNote>
     </div>
   )

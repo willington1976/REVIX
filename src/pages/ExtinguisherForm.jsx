@@ -1,3 +1,4 @@
+import { vibrate, ERROR_PULSE } from '../lib/motion'
 import { useState } from 'react'
 import { doc, serverTimestamp, getDocs } from 'firebase/firestore'
 import { writeExtinguisher } from '../lib/extinguisherWrite'
@@ -89,7 +90,7 @@ export default function ExtinguisherForm() {
       }, { uid: user.uid, name: profile.name }), { ref })
       setForm({ ...data, zone: finalZone }) // la confirmación y el QR muestran lo guardado
       setSavedId(ref.id)
-    } catch(err) { setErrors({ save: 'Error: '+errorText(err) }) } finally { setSaving(false) }
+    } catch(err) { vibrate(ERROR_PULSE); setErrors({ save: 'Error: '+errorText(err) }) } finally { setSaving(false) }
   }
 
   const downloadQR = async () => {

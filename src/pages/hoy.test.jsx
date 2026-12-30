@@ -54,7 +54,9 @@ afterEach(cleanup)
 
 describe('Hoy', () => {
   it('encabezado, "X / Y" y el botón fuera de la tarjeta del mes', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-10T12:00:00-05:00'), toFake: ['Date'] }) // mes en curso
     const el = await app()
+    vi.useRealTimers()
     expect(el.querySelector('header').textContent).toBe('El AlcaravánSKYP · Ana · Inspector')
     const card = el.querySelector('section[aria-label^="Inspección de"]')
     expect(card.textContent).toContain('1 / 4equipos inspeccionados este mes')

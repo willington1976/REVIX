@@ -1,3 +1,4 @@
+import { vibrate, ERROR_PULSE } from '../lib/motion'
 import { useEffect, useState } from 'react'
 import { updateDoc, writeBatch, serverTimestamp } from 'firebase/firestore'
 import { db } from '../firebase'
@@ -74,7 +75,7 @@ export default function OrgEditor({ org, canEditStatus = false, templates = [], 
       setForm(p => ({ ...p, ...fixed }))
       onSaved?.({ ...org, ...data, logoUrl })
       toast('Organización actualizada')
-    } catch (err) { setErrors({ save: 'Error al guardar: ' + errorText(err) }) } finally { setSaving(false) }
+    } catch (err) { vibrate(ERROR_PULSE); setErrors({ save: 'Error al guardar: ' + errorText(err) }) } finally { setSaving(false) }
   }
 
   const handleLogo = (file) => {

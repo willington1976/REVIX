@@ -43,7 +43,8 @@ Prohibido: degradados, brillos, vidrio o blur, sombras de color o grandes y difu
 | shadow-card | 0 1px 2px .06, 0 4px 12px .05 | tarjetas y contenedores de lista |
 | shadow-sheet | 0 8px 24px .12, 0 2px 6px .08 | solo hojas y ventanas de confirmación |
 | shadow-button / -press | relieve y sombra corta | solo el botón primario |
-| duración y curva | 150 ms ease-out | toda transición; se apaga con `prefers-reduced-motion` |
+| --dur-fast / base / slow | 150 / 250 / 450 ms | toque y transiciones / filas, pestañas y entradas / contador y barra |
+| --ease-out / --ease-in-out | (0,0,.2,1) / (.4,0,.2,1) | curva por defecto / sacudida |
 
 Utilidades: `card`, `list-card` (lista en tarjeta, filas con divisor), `alert-danger` / `alert-warn` / `alert-ok`, `btn-primary`, `pressable`.
 
@@ -54,9 +55,38 @@ Utilidades: `card`, `list-card` (lista en tarjeta, filas con divisor), `alert-da
 - Campos: 48 px, etiqueta encima 14/500, error rojo debajo, autocompletado de Chrome en blanco.
 - Estado en listas: pictograma de 16 px + texto del color (círculo con X, cuadrado con reloj, cuadrado con chulo, triángulo con "!"). Se distinguen en grises por la forma. Placa completa (`size="md"`) solo en la ficha.
 - Avisos: `alert-*` (borde completo de 1 px, fondo tenue, radio 10 px).
-- Marca: "REVIX" en Archivo 600, X roja. Íconos: `python docs/design/grafito/make_icons.py`.
 
-- Indicador de carga (`pages/Splash.jsx`): tres puntos de 10px separados 10px, en `red-num`, `yellow-num` y `green-num`, con `role="status"` y etiqueta "Cargando". `animate-load-dot`: 1,2 s en bucle, ease-in-out, escala 0,6→1 y opacidad 0,25→1, desfase de 0,16 s. Con `prefers-reduced-motion` quedan quietos al 70 % de opacidad. Es la única animación en bucle.
+## Marca e íconos
+- Una sola marca: "REVI" en blanco y la "X" en `#E5484D` sobre `#16181C`, con Archivo 600 convertida a trazos (sin raya). Vista: `icono.png`. Dentro de la app, el `Logo` de texto sigue en tinta con la X en rojo.
+- Se generan con `python docs/design/grafito/make_icons.py` (fontTools, brotli, Playwright); no editar los archivos a mano.
+
+| Archivo (`public/`) | Uso | Palabra / ancho |
+|---|---|---|
+| icon.svg | fuente y pantalla de carga (esquinas redondeadas) | 70 % |
+| pwa-192x192, pwa-512x512 | manifest `any` | 70 % |
+| pwa-maskable-512 | manifest `maskable`, fondo completo | 64 % (zona segura) |
+| apple-touch-icon (180) | iOS | 70 %, sin esquinas propias |
+| favicon.svg, favicon-32x32 | pestaña | 90 % |
+
+Manifest: `theme_color` #FFFFFF (igual que `<meta name="theme-color">`) y `background_color` #F3F4F6 (token `splash`).
+
+## Movimiento
+**Todo movimiento debe tener un propósito (confirmar, ubicar o avisar) y respetar `prefers-reduced-motion`:** se ve el estado final, sin animar ni vibrar. Vive en `tokens.css`, `lib/motion.js` y los componentes compartidos. Nada se repite en bucle salvo los puntitos de carga y las flechas mientras se sincroniza. Sin confeti, rebotes, efectos al desplazarse ni fondos animados.
+
+| Efecto | Dónde |
+|---|---|
+| Contador que gira (`Odometer`), solo si el valor cambió en la sesión | "X / Y" y estados de Hoy |
+| Chulo que se dibuja (`DrawCheck`): 600 ms; 200 ms en el checklist | mes completo (una vez por mes y dispositivo), "Informe cerrado", ítem OK |
+| Fila que se cierra (`closeRow`) | zonas, usuarios, extintor eliminado definitivamente |
+| Marco del visor verde 300 ms / rojo | escáner |
+| Vibración: 30 (bien), 20-60-20 (error) | escaneo, informe cerrado, errores al guardar |
+| Barra que se llena y entrada escalonada (30 ms, 12 piezas), una vez por sesión | Hoy e Inventario |
+| Indicador de pestaña que se desliza | barra inferior y menú lateral |
+| Escala 0,98 al presionar | botones, tarjetas y filas tocables |
+| Sacudida ±4 px, 300 ms (`.field-error`, `.shake`) | errores de campo y de ingreso |
+| Flechas que giran → chulo verde, se oculta a los 1,5 s | aviso "Pendiente de sincronizar" |
+
+- Pantalla de carga (`pages/Splash.jsx`): `icon.svg` de 128px centrado sobre `splash`, sin texto (como el arranque de Android); 24px debajo, y solo tras 500 ms, tres puntos de 10px separados 10px, en `red-num`, `yellow-num` y `green-num`, con `role="status"` y etiqueta "Cargando". `animate-load-dot`: 1,2 s en bucle, ease-in-out, escala 0,6→1 y opacidad 0,25→1, desfase de 0,16 s. Con `prefers-reduced-motion` quedan quietos al 70 % de opacidad.
 
 ## Dos distribuciones (celular y escritorio)
 El corte es **1024px** (`lg:` de Tailwind). **Toda pantalla nueva debe definir su versión de escritorio.**

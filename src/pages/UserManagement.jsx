@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { closeRow } from '../lib/motion'
 import LoadingNote from '../components/LoadingNote'
 import { getDocs, query, where, updateDoc } from 'firebase/firestore'
 import { setOrgUserDisabled, deleteOrgUser } from '../lib/userAdmin'
@@ -52,6 +53,11 @@ export default function UserManagement() {
   // El admin solo gestiona inspectores; la regla real está en functions/users.js
   const canManage = (u) => u.id !== user?.uid && (isSuperAdmin || (isAdmin && u.role === 'inspector' && u.orgId === orgId))
   const done = () => { setConfirm(null); setSheet(null); loadUsers() }
+  // La fila eliminada se cierra en vez de recargar la lista.
+  const removed = (id) => {
+    setConfirm(null); setSheet(null)
+    closeRow(document.querySelector(`[data-row="${id}"]`), () => setUsers(p => p.filter(u => u.id !== id)))
+  }
   const ask = (type, u, value) => { setSheet(null); setConfirm({ type, user:u, value }) }
 
   // Activar no es destructivo: va directo y, si falla, la hoja queda abierta con el mensaje.
@@ -156,7 +162,7 @@ export default function UserManagement() {
                 const cfg = ROLE_CFG[u.role]||ROLE_CFG.inspector
                 const isMe = u.id === user?.uid
                 return (
-                  <div key={u.id} className={`border-b border-line px-4 py-3 flex items-center gap-3 ${u.active===false ? 'bg-page' : 'bg-surface'}`}>
+                  <div key={u.id} data-row={u.id} className={`border-b border-line px-4 py-3 flex items-center gap-3 ${u.active===false ? 'bg-page' : 'bg-surface'}`}>
                     <div className="size-10 shrink-0 bg-page border border-border flex items-center justify-center rounded-md" aria-hidden="true">
                       <span className="font-title text-[18px] leading-none">{u.name?.charAt(0)?.toUpperCase()||'?'}</span>
                     </div>
@@ -242,7 +248,7 @@ export default function UserManagement() {
 
       {c && (
         <ConfirmSheet key={confirm.type} title={c.title} confirmLabel={c.confirmLabel} requireText={c.requireText}
-          onConfirm={async ()=>{ await c.run(); done() }} onCancel={()=>setConfirm(null)}>
+          onConfirm={async ()=>{ await c.run(); if (confirm.type==='delete') removed(confirm.user.id); else done() }} onCancel={()=>setConfirm(null)}>
           {confirm.type==='delete' && <p className="text-[15px] text-ink-2 break-words">{confirm.user.email}</p>}
           <p>{c.text}</p>
           {confirm.type==='delete' && confirm.user.active!==false && (

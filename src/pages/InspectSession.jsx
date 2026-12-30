@@ -4,6 +4,7 @@ import { orgDoc, extinguishersCol, extinguisherDoc, reportsCol, draftDoc, inspec
 import { commit } from '../lib/offlineWrite'
 import { compressImage, enqueuePhoto } from '../lib/photoQueue'
 import { syncPhotos } from '../lib/photoSync'
+import { vibrate, OK_PULSE, ERROR_PULSE } from '../lib/motion'
 import { saveInspection, clearInspection, clearInspectionIf } from '../lib/inspectionStore'
 import { loadPending } from '../lib/pendingInspection'
 import { NO_INVENTORY, notDownloaded } from '../lib/offlineCache'
@@ -25,7 +26,7 @@ import { formatSource, pdfBranding } from '../lib/templates'
 import { withTimeout } from '../lib/withTimeout'
 import { loadSigners } from '../lib/signerList'
 import { resolveSignatureLabels } from '../utils/signatureLabels'
-import { ActionButton, ConfirmSheet, DateField, ErrorNote, FieldError, GaugeIllustration, Icon, Logo, Num, PlatePicture, ProgressBoxes, Sheet, StatusPlate, labelCls, textareaCls, typed } from '../components/ui'
+import { ActionButton, ConfirmSheet, DateField, DrawCheck, ErrorNote, FieldError, GaugeIllustration, Icon, Logo, Num, PlatePicture, ProgressBoxes, Sheet, StatusPlate, labelCls, textareaCls, typed } from '../components/ui'
 import { formatDate, timeLabel, todayKey } from '../utils/dates'
 import { daysUntil } from '../utils/expiry'
 import { byPlaca } from '../utils/byPlaca'
@@ -90,6 +91,7 @@ export default function InspectSession() {
   const [people, setPeople] = useState([])            // usuarios activos de la organización
   const [scanError, setScanError] = useState('')
   const [camError, setCamError] = useState('')
+  const [scanned, setScanned] = useState(false) // marco del visor en verde antes de seguir
   const [saving, setSaving] = useState(false)
   const [showWarning, setShowWarning] = useState(false)
   const [editandoLast, setEditandoLast] = useState(false)
@@ -188,7 +190,7 @@ export default function InspectSession() {
     if (phase !== 'scanning') return
     if (!scannerRef.current) return
     lockRef.current = false
-    setScanError(''); setCamError('')
+    setScanError(''); setCamError(''); setScanned(false)
 
     const qr = new Html5Qrcode('qr-viewport')
     qrInstanceRef.current = qr
@@ -226,6 +228,8 @@ export default function InspectSession() {
           }
           setCurrentExt({ id:snap.id, ...snap.data() })
           setChecks(defaultChecks()); setNovedad(''); setPhoto(null); setPhotoPreview(null)
+          setScanned(true); vibrate(OK_PULSE)
+          await new Promise(done => setTimeout(done, 300))
           setPhase('checklist')
         } catch { setScanError('Error al cargar extintor'); lockRef.current = false }
       },
@@ -234,6 +238,9 @@ export default function InspectSession() {
 
     return () => { try { qr.stop().catch(()=>{}) } catch {} }
   }, [phase])
+
+  // Todo rechazo del escáner (QR inválido, otra sede...) vibra; el marco queda en rojo mientras se ve el aviso.
+  useEffect(() => { if (scanError) vibrate(ERROR_PULSE) }, [scanError])
 
   const handleSaveCheck = () => {
     if (!allChecked) return   // el botón ya está deshabilitado y el pie dice cuántos faltan
@@ -292,7 +299,7 @@ export default function InspectSession() {
       }), { ref: draftDoc(orgId, user.uid), onSynced: () => clearInspectionIf(orgId, user.uid, s => s.savedAt <= pausedAt).catch(console.error) })
       toast(`Sesión ${out==='queued'?'pendiente de sincronizar':'guardada'}. Llevas ${inspected.length} ${plural(inspected.length, 'extintor inspeccionado', 'extintores inspeccionados')}. Puedes retomar mañana.`, { ms:8000 })
       navigate('/')
-    } catch(err) { setActionError('Error al guardar: '+errorText(err)) }
+    } catch(err) { vibrate(ERROR_PULSE); setActionError('Error al guardar: '+errorText(err)) }
     finally { setSavingDraft(false) }
   }
   const handleSaveDraft = () => {
@@ -393,6 +400,7 @@ export default function InspectSession() {
       // La copia queda marcada con el informe: mientras esté en cola no se ofrece retomarla.
       await saveInspection(orgId, user.uid, { sessionDate, startTime, siteId:sel.siteId, inspected, second, officer, reportId:reportRef.id }).catch(console.error)
       await commit(setDoc(reportRef, data), { ref: reportRef, onSynced: () => clearInspectionIf(orgId, user.uid, s => s.reportId === reportRef.id).catch(console.error) })
+      vibrate(OK_PULSE)
       // 2) Fotos a la cola persistente (si una no se puede guardar, se avisa pero el informe ya existe)
       let lostPhotos = 0
       for (const p of photos) {
@@ -421,8 +429,8 @@ export default function InspectSession() {
       }
       // 4) Sesión guardada: se borra solo si el informe la incluye completa (la copia local, al confirmar el servidor)
       if (draftCovered) try { await commit(deleteDoc(draftDoc(orgId, user.uid)), { ref: draftDoc(orgId, user.uid) }) } catch { /* el borrador sobrante no es crítico */ }
-      navigate('/reports')
-    } catch(err) { setActionError('Error: '+errorText(err)) } finally { setSaving(false); setGenPdf(false) }
+      navigate('/reports', { state: { closed: true } })
+    } catch(err) { vibrate(ERROR_PULSE); setActionError('Error: '+errorText(err)) } finally { setSaving(false); setGenPdf(false) }
   }
 
   const markAllOk = () => { setChecks(Object.fromEntries(CHECKS.map(c => [c.key, true]))); setConfirm(null) }
@@ -575,7 +583,7 @@ export default function InspectSession() {
           <div id="qr-viewport" ref={scannerRef} className="w-full h-full"/>
           <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
             <div className="relative size-[200px]">
-              <svg viewBox="0 0 200 200" aria-hidden="true" className="size-full fill-none stroke-white stroke-[3]" strokeLinecap="round">
+              <svg viewBox="0 0 200 200" aria-hidden="true" className={`size-full fill-none stroke-[3] ${scanError ? 'stroke-red-num' : scanned ? 'stroke-green-num' : 'stroke-white'}`} strokeLinecap="round">
                 <path d="M2 40V2h38M160 2h38v38M198 160v38h-38M40 198H2v-38"/>
               </svg>
             </div>
@@ -715,7 +723,7 @@ export default function InspectSession() {
                   <p className="flex-1 font-title text-[18px] leading-snug">{item.label}</p>
                   {val!==null && (
                     <span className={`inline-flex items-center gap-1 font-medium text-[14px] pt-0.5 ${val?'text-green':'text-red'}`}>
-                      <Icon name={val?'check':'x'} size={16} strokeWidth={3} />{val?'OK':'Falla'}
+                      {val ? <DrawCheck size={16} strokeWidth={3} short /> : <Icon name="x" size={16} strokeWidth={3} />}{val?'OK':'Falla'}
                     </span>
                   )}
                 </div>
