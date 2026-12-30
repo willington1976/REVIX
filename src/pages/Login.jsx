@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import { Logo, ActionButton, Icon, inputCls, labelCls, FieldError, ErrorNote, typed } from '../components/ui'
 import { plural } from '../utils/plural'
 import { email as toEmail } from '../utils/normalize'
+import { vibrate, ERROR_PULSE } from '../lib/motion'
 
 // Mismo texto exista o no el correo: el proyecto tiene protección de enumeración.
 const SENT = 'Si el correo está registrado en REVIX, te llegará un enlace para crear una nueva contraseña. Revisa también la carpeta de spam.'
@@ -95,6 +96,7 @@ export default function Login() {
     setLoading(true)
     try { await login(toEmail(email), password); navigate('/') }
     catch (err) {
+      vibrate(ERROR_PULSE)
       setError(err.code === 'auth/user-disabled'
         ? 'Tu cuenta está desactivada. Comunícate con el administrador de tu empresa.'
         : 'Correo o contraseña incorrectos')

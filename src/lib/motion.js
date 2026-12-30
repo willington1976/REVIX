@@ -7,8 +7,18 @@ export const ERROR_PULSE = [20, 60, 20]
 
 export const reducedMotion = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
+// Preferencia "Vibración" (Cuenta): por dispositivo y activada por defecto.
+const VIBRATION_KEY = 'revix:vibracion'
+export function vibrationEnabled() {
+  try { return localStorage.getItem(VIBRATION_KEY) !== '0' } catch { return true }
+}
+export function setVibrationEnabled(on) {
+  try { localStorage.setItem(VIBRATION_KEY, on ? '1' : '0') } catch { /* sin almacenamiento: no se recuerda */ }
+}
+
+// Chrome solo vibra si ya hubo un toque en la página (activación "sticky"): sirve también tras una respuesta asíncrona.
 export function vibrate(pattern) {
-  if (reducedMotion()) return
+  if (!vibrationEnabled() || reducedMotion() || globalThis.document?.visibilityState === 'hidden') return
   try { navigator.vibrate?.(pattern) } catch { /* el navegador puede negarlo */ }
 }
 

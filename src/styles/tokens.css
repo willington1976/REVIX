@@ -163,10 +163,11 @@
 @utility app-width { max-width: var(--app-width); margin-inline: auto; }
 @utility app-width-inset { max-width: calc(var(--app-width) - 1rem); margin-inline: auto; }
 
-/* Al presionar, botones, tarjetas y filas tocables se encogen a 0.98. El primario además reduce su relieve. */
+/* Al presionar, botones, tarjetas y filas tocables se encogen a 0.97. El primario además reduce su relieve.
+   La bajada es inmediata (un toque corto no alcanzaba a verse); --dur-fast anima la vuelta. */
 @utility pressable {
-  transition: scale var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
-  &:active:not(:disabled) { scale: .98; }
+  transition: scale var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+  &:active:not(:disabled) { scale: .97; transition-duration: 0s; }
 }
 @utility btn-primary {
   background-color: var(--color-ink);
@@ -192,6 +193,7 @@
 
 @layer base {
   html { -webkit-text-size-adjust: 100%; }
+  a, button, summary, label { -webkit-tap-highlight-color: transparent; }
   body {
     margin: 0;
     background: var(--color-page);
@@ -228,9 +230,9 @@
 }
 
 /* Movimiento con propósito. Ninguno se repite, salvo los puntitos y las flechas mientras se sincroniza. */
-:is(a.card, button.card, .list-card > a, .list-card > button, .list-card > div > button, .card > button[aria-expanded]) {
-  transition: scale var(--dur-fast) var(--ease-out);
-  &:active:not(:disabled) { scale: .98; }
+:is(a.card, button.card, .list-card > a, .list-card > button, .list-card > div > button, .card > button[aria-expanded], .tap) {
+  transition: scale var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+  &:active:not(:disabled) { scale: .97; background-color: var(--color-line); transition-duration: 0s; }
 }
 
 [data-enter] { animation: enter var(--dur-base) var(--ease-out) both; animation-delay: calc(var(--i) * 30ms); }
@@ -238,10 +240,6 @@
 
 .bar-grow { transform-origin: left; animation: bar-grow var(--dur-slow) var(--ease-out); }
 @keyframes bar-grow { from { scale: 0 1; } }
-
-/* Indicador de pestaña: parte de la posición anterior (--from) */
-.tab-slide { animation: tab-slide var(--dur-base) var(--ease-out); }
-@keyframes tab-slide { from { translate: var(--from) 0; } }
 
 .draw { stroke-dasharray: 1; animation: draw .6s var(--ease-out); }
 .draw-short { animation-duration: .2s; }
@@ -270,4 +268,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
+  *:active { scale: none !important; } /* queda solo el cambio de fondo */
 }

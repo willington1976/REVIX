@@ -14,7 +14,7 @@ import { useSiteSelection } from '../hooks/useSiteSelection'
 import { useDesktop } from '../hooks/useDesktop'
 import SiteSelect from '../components/SiteSelect'
 import Skeletons from '../components/Skeletons'
-import { ActionButton, BottomNav, DrawCheck, Icon, Odometer, SiteSelector, labelCls } from '../components/ui'
+import { ActionButton, DrawCheck, Icon, Odometer, SiteSelector, labelCls } from '../components/ui'
 import { completedOn, coverage, daysLeftLabel, monthInfo, monthState } from '../utils/month'
 import { enterProps, useFirstInSession } from '../lib/motion'
 import { formatDate } from '../utils/dates'
@@ -235,7 +235,6 @@ export default function Dashboard() {
         </div>
       )}
 
-      <BottomNav />
     </div>
   )
 }

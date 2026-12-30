@@ -8,6 +8,7 @@ import Dashboard from './pages/Dashboard'
 import SyncStatus from './components/SyncStatus'
 import UpdatePrompt from './components/UpdatePrompt'
 import { SideNav } from './components/ui/SideNav'
+import { BottomNav } from './components/ui/BottomNav'
 import Skeletons from './components/Skeletons'
 
 // Solo Hoy e ingreso van en la primera carga; cada pantalla nueva se agrega aquí con lazy().
@@ -60,6 +61,7 @@ function AppRoutes() {
     </Routes>
     </Suspense>
     </div>
+    <BottomNav />
     <SyncStatus />
     <UpdatePrompt />
     </div>

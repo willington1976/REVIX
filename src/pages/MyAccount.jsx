@@ -3,9 +3,10 @@ import { useNavigate } from 'react-router-dom'
 import { updatePassword, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth'
 import { useAuth } from '../contexts/AuthContext'
 import { TopBar } from '../components/AppShell'
-import { ActionButton, BottomNav, Icon, Num, PlatePicture, Sheet, inputCls, labelCls } from '../components/ui'
+import { ActionButton, Icon, Num, PlatePicture, Sheet, inputCls, labelCls } from '../components/ui'
 import { errorText } from '../lib/errorText'
 import { adminItems } from '../components/ui/navItems'
+import { setVibrationEnabled, vibrationEnabled } from '../lib/motion'
 
 const ROLE_CFG = {
   superadmin:{label:'Superadmin'},
@@ -19,6 +20,26 @@ const EyeBtn = ({show,onToggle}) => (
     <Icon name={show ? 'eyeoff' : 'eye'} size={20} />
   </button>
 )
+
+function Preferences() {
+  const [on, setOn] = useState(vibrationEnabled)
+  const [failed, setFailed] = useState(() => !navigator.vibrate)
+  return (
+    <section aria-label="Preferencias">
+      <h2 className="font-title text-[18px] leading-tight pb-2 border-b border-border">Preferencias</h2>
+      <button type="button" role="switch" aria-checked={on} onClick={() => { setVibrationEnabled(!on); setOn(!on) }}
+        className="tap flex w-full min-h-14 items-center justify-between gap-3 text-left border-b border-line mb-3.5">
+        <span className="font-medium">Vibración</span>
+        <span aria-hidden="true" className={`w-12 h-7 p-0.5 shrink-0 rounded-xl border flex ${on ? 'justify-end bg-ink border-ink' : 'justify-start bg-surface border-border'}`}>
+          <span className={`w-[22px] h-full rounded-md ${on ? 'bg-white' : 'bg-border'}`} />
+        </span>
+      </button>
+      <ActionButton variant="secondary" disabled={!on}
+        onClick={() => { if (!navigator.vibrate?.(200)) setFailed(true) }}>Probar vibración</ActionButton>
+      {failed && <p role="status" className="text-[14px] text-ink-2 mt-1.5">Este dispositivo o navegador no permite vibrar</p>}
+    </section>
+  )
+}
 
 export default function MyAccount() {
   const { user, profile, orgName, isSuperAdmin, readOnly, logout } = useAuth()
@@ -78,7 +99,7 @@ export default function MyAccount() {
             <h2 className="font-title text-[18px] leading-tight pb-2 border-b border-border">Administración</h2>
             {adminLinks.map(a=>(
               <button key={a.to} type="button" onClick={()=>navigate(a.to)}
-                className="flex w-[calc(100%+2rem)] -mx-4 lg:w-full lg:mx-0 min-h-16 px-4 items-center gap-3.5 text-left bg-surface border-b border-line">
+                className="tap flex w-[calc(100%+2rem)] -mx-4 lg:w-full lg:mx-0 min-h-16 px-4 items-center gap-3.5 text-left bg-surface border-b border-line">
                 <Icon name={a.icon} />
                 <span className="flex-1 min-w-0">
                   <span className="block font-medium leading-tight">{a.label}</span>
@@ -125,6 +146,8 @@ export default function MyAccount() {
           </div>
         </section>
 
+        <Preferences />
+
         {/* Información del sistema */}
         <section>
           <h2 className="font-title text-[18px] leading-tight pb-2 border-b border-border">Información del sistema</h2>
@@ -144,7 +167,7 @@ export default function MyAccount() {
         {/* Sesión */}
         <section className="lg:col-span-2">
           <button type="button" onClick={()=>setShowLogout(true)}
-            className="flex w-[calc(100%+2rem)] -mx-4 lg:w-full lg:mx-0 min-h-14 items-center gap-3.5 text-left border-y border-line bg-surface px-4">
+            className="tap flex w-[calc(100%+2rem)] -mx-4 lg:w-full lg:mx-0 min-h-14 items-center gap-3.5 text-left border-y border-line bg-surface px-4">
             <Icon name="logout" />
             <span className="flex-1 font-medium">Cerrar sesión</span>
             <Icon name="right" size={20} className="text-ink-3" />
@@ -160,7 +183,6 @@ export default function MyAccount() {
           </div>
         </Sheet>
       )}
-      <BottomNav />
     </div>
   )
 }

@@ -10,7 +10,7 @@ import SiteSelect from '../components/SiteSelect'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { TopBar } from '../components/AppShell'
-import { ActionButton, BottomNav, EmptyState, ErrorNote, Icon, Num, PlatePicture, StatusPlate, inputCls } from '../components/ui'
+import { ActionButton, EmptyState, ErrorNote, Icon, Num, PlatePicture, StatusPlate, inputCls } from '../components/ui'
 import { formatDate } from '../utils/dates'
 import { inTab } from '../utils/inventoryTabs'
 import { byPlaca } from '../utils/byPlaca'
@@ -148,7 +148,7 @@ export default function ExtinguisherList() {
       {!deletedView && <div className="flex border-b border-border px-1 lg:border-b-0 lg:w-[300px] xl:w-[360px]" role="tablist">
         {FILTER_TABS.map(t=>(
           <button key={t.v} role="tab" aria-selected={filter===t.v} onClick={()=>setFilter(t.v)}
-            className={`relative flex-1 min-h-12 px-1 text-[15px] leading-tight ${filter===t.v ? 'font-medium text-ink' : 'text-ink-3'}`}>
+            className={`tap relative flex-1 min-h-12 px-1 text-[15px] leading-tight ${filter===t.v ? 'font-medium text-ink' : 'text-ink-3'}`}>
             {t.l}
             {filter===t.v && <span aria-hidden="true" className="absolute inset-x-3 -bottom-px h-0.5 bg-ink" />}
           </button>
@@ -228,7 +228,6 @@ export default function ExtinguisherList() {
           )}
         </div>
       )}
-      <BottomNav />
     </div>
   )
 }
