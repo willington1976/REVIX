@@ -9,7 +9,7 @@ import SiteSelect from '../components/SiteSelect'
 import { useAuth } from '../contexts/AuthContext'
 import { reportBranding } from '../lib/templates'
 import { TopBar } from '../components/AppShell'
-import { BottomNav, DrawCheck, EmptyState, ErrorNote, Icon, Num, PlatePicture } from '../components/ui'
+import { DrawCheck, EmptyState, ErrorNote, Icon, Num, PlatePicture } from '../components/ui'
 import { formatDate, todayKey } from '../utils/dates'
 import { plural } from '../utils/plural'
 import { errorText } from '../lib/errorText'
@@ -132,7 +132,7 @@ export default function Reports() {
               <section key={year}>
                 {/* Encabezado del año */}
                 <button onClick={()=>toggleYear(year)} aria-expanded={!collapsed}
-                  className={`w-full min-h-16 px-4 flex items-center justify-between gap-3 border-y border-line text-left ${isCurrent ? 'bg-surface' : 'bg-page'}`}>
+                  className={`tap w-full min-h-16 px-4 flex items-center justify-between gap-3 border-y border-line text-left ${isCurrent ? 'bg-surface' : 'bg-page'}`}>
                   <span className="flex items-center gap-2.5 min-w-0">
                     <Icon name="down" size={20} className={`transition-transform ${collapsed ? '-rotate-90' : ''}`} />
                     <span className="font-title text-[24px] leading-none num">{year}</span>
@@ -162,7 +162,7 @@ export default function Reports() {
                       return (
                         <Fragment key={r.id}>
                         <div className="flex items-stretch border-b border-line">
-                          <button onClick={()=>handleOpen(r)} disabled={!!generatingId} className={`flex-1 min-w-0 text-left px-4 py-3 min-h-[88px] ${COLS} lg:min-h-14`}>
+                          <button onClick={()=>handleOpen(r)} disabled={!!generatingId} className={`tap flex-1 min-w-0 text-left px-4 py-3 min-h-[88px] ${COLS} lg:min-h-14`}>
                             <span className="flex items-baseline gap-2 flex-wrap lg:contents">
                               <span className="num font-medium text-[17px]">{formatDate(r.date)}</span>
                               <span className="num text-[15px] text-ink-2">{r.startTime||'--'} → {r.endTime||'--'}</span>
@@ -182,7 +182,7 @@ export default function Reports() {
                             </span>
                           </button>
                           <button onClick={()=>handleOpen(r)} disabled={!!generatingId} aria-label={`Descargar PDF del ${formatDate(r.date)}`}
-                            className={`${generatingId===r.id ? 'w-24' : 'w-14'} shrink-0 flex flex-col items-center justify-center gap-0.5 border-l border-line text-ink disabled:text-ink-2`}>
+                            className={`tap ${generatingId===r.id ? 'w-24' : 'w-14'} shrink-0 flex flex-col items-center justify-center gap-0.5 border-l border-line text-ink disabled:text-ink-2`}>
                             {generatingId===r.id
                               ? <span role="status" className="px-1 text-center text-[13px] font-medium leading-tight">Generando PDF…</span>
                               : <Icon name="download" />}
@@ -200,7 +200,6 @@ export default function Reports() {
           })}
         </div>
       )}
-      <BottomNav />
     </div>
   )
 }

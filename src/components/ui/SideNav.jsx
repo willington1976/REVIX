@@ -28,7 +28,8 @@ export function SideNav() {
   return (
     <nav ref={nav} data-side-nav aria-label="Lateral"
       className="hidden lg:flex fixed left-0 top-0 bottom-0 w-[240px] z-20 flex-col overflow-y-auto bg-surface border-r border-card">
-      {mark && <span aria-hidden="true" className="absolute inset-x-2 rounded-md bg-line transition-[top,height] duration-(--dur-base)" style={mark} />}
+      {mark && <span aria-hidden="true" className="absolute inset-x-2 top-0 rounded-md bg-line transition-[transform,height] duration-(--dur-base) ease-out"
+        style={{ height: mark.height, transform: `translateY(${mark.top}px)` }} />}
       <p className="px-4 min-h-14 py-3 shrink-0 flex items-center font-title text-[17px] leading-tight break-words border-b border-line">
         {isSuperAdmin && !orgId ? 'Plataforma' : orgName}
       </p>

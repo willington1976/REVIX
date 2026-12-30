@@ -79,13 +79,16 @@ Manifest: `theme_color` #FFFFFF (igual que `<meta name="theme-color">`) y `backg
 | Chulo que se dibuja (`DrawCheck`): 600 ms; 200 ms en el checklist | mes completo (una vez por mes y dispositivo), "Informe cerrado", ítem OK |
 | Fila que se cierra (`closeRow`) | zonas, usuarios, extintor eliminado definitivamente |
 | Marco del visor verde 300 ms / rojo | escáner |
-| Vibración: 30 (bien), 20-60-20 (error) | escaneo, informe cerrado, errores al guardar |
+| Vibración: 30 (bien), 20-60-20 (error) | escaneo, informe cerrado, errores al guardar, ingreso fallido |
 | Barra que se llena y entrada escalonada (30 ms, 12 piezas), una vez por sesión | Hoy e Inventario |
-| Indicador de pestaña que se desliza | barra inferior y menú lateral |
-| Escala 0,98 al presionar | botones, tarjetas y filas tocables |
+| Indicador de pestaña que se desliza (`--dur-base`, ease-out) | barra inferior y menú lateral |
+| Escala 0,97 y fondo al presionar | botones, tarjetas, filas y pestañas |
 | Sacudida ±4 px, 300 ms (`.field-error`, `.shake`) | errores de campo y de ingreso |
 | Flechas que giran → chulo verde, se oculta a los 1,5 s | aviso "Pendiente de sincronizar" |
 
+- **Respuesta al tocar:** tarjetas, filas y contadores pasan a 0,97 con fondo `line` (`.tap` para una fila que no sea `.card` ni hija de `.list-card`). El botón principal se encoge y baja su sombra; el secundario se encoge y oscurece su fondo. La bajada es inmediata y `--dur-fast` anima la vuelta. Con `prefers-reduced-motion`, sin escala: solo el fondo.
+- **Indicador:** la barra inferior la monta `App` (no cada pantalla) y no se desmonta al cambiar de pestaña; la línea se mueve con `transform`. En el menú lateral, el resaltado se mueve igual en vertical. Con `prefers-reduced-motion`, salta sin animar.
+- **Vibración:** preferencia por dispositivo (Cuenta → Preferencias, activada por defecto; `revix:vibracion` en localStorage) que respeta `vibrate` de `lib/motion.js`. Tampoco vibra con `prefers-reduced-motion` ni con la app oculta. "Probar vibración" llama a `navigator.vibrate(200)` en el mismo toque.
 - Pantalla de carga (`pages/Splash.jsx`): `icon.svg` de 128px centrado sobre `splash`, sin texto (como el arranque de Android); 24px debajo, y solo tras 500 ms, tres puntos de 10px separados 10px, en `red-num`, `yellow-num` y `green-num`, con `role="status"` y etiqueta "Cargando". `animate-load-dot`: 1,2 s en bucle, ease-in-out, escala 0,6→1 y opacidad 0,25→1, desfase de 0,16 s. Con `prefers-reduced-motion` quedan quietos al 70 % de opacidad.
 
 ## Dos distribuciones (celular y escritorio)

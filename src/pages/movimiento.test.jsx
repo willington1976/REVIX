@@ -21,7 +21,6 @@ vi.mock('../lib/paths', () => ({ extinguishersCol: () => 'ext', reportsCol: () =
 vi.mock('../lib/pendingInspection', () => ({ loadPending: async () => null }))
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: { uid: 'u' }, profile: { role: 'inspector' }, orgId: 'EYP', orgName: 'Org', sites: [] }) }))
 vi.mock('../hooks/useNotifications', () => ({ useNotifications: () => {} }))
-vi.mock('../components/ui/BottomNav', () => ({ BottomNav: () => null }))
 const { default: Dashboard } = await import('./Dashboard')
 
 const report = (date, ...ids) => ({ id: date, date, items: ids.map(extinguisherId => ({ extinguisherId })) })

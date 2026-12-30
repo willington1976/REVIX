@@ -2,7 +2,7 @@ import { Icon } from './Icon'
 
 const VARIANT = {
   primary: 'btn-primary',
-  secondary: 'bg-surface border border-border text-ink',
+  secondary: 'bg-surface border border-border text-ink [&:active:not(:disabled)]:bg-line',
   danger: 'bg-red text-white',                                   // solo borrar o desactivar
   ok: 'bg-green text-white',                                     // respuesta OK marcada
   fail: 'bg-red text-white',                                     // respuesta Falla marcada
