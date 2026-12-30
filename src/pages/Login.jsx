@@ -122,7 +122,7 @@ export default function Login() {
           </div>
         </div>
 
-        <div>
+        <div className={error ? 'shake' : ''}>
           <label htmlFor="login-password" className={labelCls}>Contraseña</label>
           <div className="relative">
             <Icon name="lock" size={20} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3 pointer-events-none" />
@@ -138,7 +138,7 @@ export default function Login() {
         </div>
 
         {error && (
-          <div role="alert" className="flex items-start gap-2.5 alert-danger px-3.5 py-2.5 text-[15px] font-medium">
+          <div role="alert" className="shake flex items-start gap-2.5 alert-danger px-3.5 py-2.5 text-[15px] font-medium">
             <Icon name="alert" size={20} />
             <p>{error}</p>
           </div>

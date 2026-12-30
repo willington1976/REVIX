@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { vibrate, ERROR_PULSE } from '../../lib/motion'
 import { Sheet } from './Sheet'
 import { ActionButton } from './ActionButton'
 import { ErrorNote } from './Field'
@@ -17,7 +18,7 @@ export function ConfirmSheet({ title, confirmLabel, onConfirm, onCancel, require
   const run = async () => {
     setError(''); setBusy(true)
     try { await onConfirm() }
-    catch (err) { setError('Error: ' + errorText(err)) }
+    catch (err) { vibrate(ERROR_PULSE); setError('Error: ' + errorText(err)) }
     finally { setBusy(false) }
   }
 

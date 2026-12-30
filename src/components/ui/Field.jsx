@@ -3,7 +3,7 @@ import { Icon } from './Icon'
 
 // Error de un campo: en rojo, debajo del control.
 export function FieldError({ children }) {
-  return children ? <p role="alert" className="text-[14px] text-red mt-1">{children}</p> : null
+  return children ? <p role="alert" className="field-error text-[14px] text-red mt-1">{children}</p> : null
 }
 
 // Error de una acción (guardar, eliminar...): recuadro junto al botón que la lanzó.

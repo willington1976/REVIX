@@ -52,6 +52,7 @@
   --color-green-ink:   #145A32;
   --color-green-num:   #1E7A45;
   --color-white:   #FFFFFF;
+  --color-splash:  #F3F4F6;  /* arranque: igual al background_color del manifest */
   --color-scrim:   rgb(22 24 27 / 0.55);
 
   --font-sans: 'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', system-ui, sans-serif;
@@ -74,9 +75,11 @@
   --shadow-button: inset 0 1px 0 rgb(255 255 255 / .10), 0 1px 2px rgb(16 18 22 / .25), 0 2px 6px rgb(16 18 22 / .12);
   --shadow-button-press: inset 0 1px 0 rgb(255 255 255 / .06), 0 0 1px rgb(16 18 22 / .3);
 
-  /* Movimiento: 150 ms ease-out (se apaga con prefers-reduced-motion, al final del archivo) */
-  --default-transition-duration: 150ms;
-  --default-transition-timing-function: cubic-bezier(0, 0, .2, 1);
+  /* Movimiento (duraciones en :root; se apaga con prefers-reduced-motion, al final del archivo) */
+  --ease-out: cubic-bezier(0, 0, .2, 1);
+  --ease-in-out: cubic-bezier(.4, 0, .2, 1);
+  --default-transition-duration: var(--dur-fast);
+  --default-transition-timing-function: var(--ease-out);
 
   --animate-stamp-in: stamp-in .4s cubic-bezier(.3,.7,.3,1) both;
   --animate-load-dot: load-dot 1.2s ease-in-out infinite both;
@@ -84,7 +87,7 @@
 
 /* Dos distribuciones. Menos de 1024px: columna de hasta 640px centrada. Desde 1024px (`lg:`),
    con el menú lateral en pantalla: todo el ancho junto al menú. Sin menú (ingreso, inspección) sigue en 640px. */
-:root { --app-width: 640px; }
+:root { --app-width: 640px; --dur-fast: 150ms; --dur-base: 250ms; --dur-slow: 450ms; }
 @media (min-width: 64rem) {
   :root:has([data-side-nav]) { --app-width: 100%; --sidebar: 240px; }
   body:has([data-side-nav]) #root { padding-left: var(--sidebar); }
@@ -160,11 +163,10 @@
 @utility app-width { max-width: var(--app-width); margin-inline: auto; }
 @utility app-width-inset { max-width: calc(var(--app-width) - 1rem); margin-inline: auto; }
 
-/* Al presionar, los botones bajan 1px. El primario además reduce su relieve. */
+/* Al presionar, botones, tarjetas y filas tocables se encogen a 0.98. El primario además reduce su relieve. */
 @utility pressable {
-  transition: transform var(--default-transition-duration) var(--default-transition-timing-function),
-    box-shadow var(--default-transition-duration) var(--default-transition-timing-function);
-  &:active:not(:disabled) { transform: translateY(1px); }
+  transition: scale var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+  &:active:not(:disabled) { scale: .98; }
 }
 @utility btn-primary {
   background-color: var(--color-ink);
@@ -224,6 +226,47 @@
   0%, 100% { opacity: .25; transform: scale(.6); }
   50%      { opacity: 1; transform: scale(1); }
 }
+
+/* Movimiento con propósito. Ninguno se repite, salvo los puntitos y las flechas mientras se sincroniza. */
+:is(a.card, button.card, .list-card > a, .list-card > button, .list-card > div > button, .card > button[aria-expanded]) {
+  transition: scale var(--dur-fast) var(--ease-out);
+  &:active:not(:disabled) { scale: .98; }
+}
+
+[data-enter] { animation: enter var(--dur-base) var(--ease-out) both; animation-delay: calc(var(--i) * 30ms); }
+@keyframes enter { from { opacity: 0; translate: 0 8px; } }
+
+.bar-grow { transform-origin: left; animation: bar-grow var(--dur-slow) var(--ease-out); }
+@keyframes bar-grow { from { scale: 0 1; } }
+
+/* Indicador de pestaña: parte de la posición anterior (--from) */
+.tab-slide { animation: tab-slide var(--dur-base) var(--ease-out); }
+@keyframes tab-slide { from { translate: var(--from) 0; } }
+
+.draw { stroke-dasharray: 1; animation: draw .6s var(--ease-out); }
+.draw-short { animation-duration: .2s; }
+@keyframes draw { from { stroke-dashoffset: 1; } }
+
+/* Contador: clip-path (no overflow) para no mover la línea base */
+.odo { display: inline-block; clip-path: inset(0); }
+.odo > span { display: inline-block; position: relative; animation: odo var(--dur-slow) var(--ease-out); }
+.odo > span::before, .odo > span::after { position: absolute; left: 0; }
+.odo-up > .odo > span { --odo-from: 100%; }
+.odo-up > .odo > span::before { content: attr(data-from); bottom: 100%; }
+.odo-down > .odo > span { --odo-from: -100%; }
+.odo-down > .odo > span::after { content: attr(data-from); top: 100%; }
+@keyframes odo { from { translate: 0 var(--odo-from); } }
+
+/* El campo con error se sacude junto con su mensaje */
+:has(> .field-error), .shake { animation: shake .3s var(--ease-in-out); }
+@keyframes shake {
+  0%, 100% { translate: 0; }
+  17%, 50%, 83% { translate: -4px; }
+  33%, 67% { translate: 4px; }
+}
+
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { rotate: 360deg; } }
 
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }

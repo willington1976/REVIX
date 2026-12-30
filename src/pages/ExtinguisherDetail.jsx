@@ -201,7 +201,7 @@ export default function ExtinguisherDetail() {
   const handleDelete = async () => {
     if (readOnly) return
     await commit(deleteDoc(extinguisherDoc(orgId, id)), { ref: extinguisherDoc(orgId, id) })
-    navigate('/extinguishers')
+    navigate('/extinguishers', { state: { purged: { ...ext, id } } })
   }
 
   // Eliminar recuperable: sale del inventario y un admin puede restaurarlo.

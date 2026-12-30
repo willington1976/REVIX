@@ -1,4 +1,5 @@
 import { useState, useEffect, Fragment } from 'react'
+import { useLocation } from 'react-router-dom'
 import LoadingNote from '../components/LoadingNote'
 import { getDocs, query, orderBy } from 'firebase/firestore'
 import { reportsCol } from '../lib/paths'
@@ -8,7 +9,7 @@ import SiteSelect from '../components/SiteSelect'
 import { useAuth } from '../contexts/AuthContext'
 import { reportBranding } from '../lib/templates'
 import { TopBar } from '../components/AppShell'
-import { BottomNav, EmptyState, ErrorNote, Icon, Num, PlatePicture } from '../components/ui'
+import { BottomNav, DrawCheck, EmptyState, ErrorNote, Icon, Num, PlatePicture } from '../components/ui'
 import { formatDate, todayKey } from '../utils/dates'
 import { plural } from '../utils/plural'
 import { errorText } from '../lib/errorText'
@@ -22,6 +23,7 @@ const MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto
 export default function Reports() {
   const { orgId, org } = useAuth()
   const sel = useSiteSelection()
+  const closed = useLocation().state?.closed // recién emitido desde la inspección
   const [reports, setReports] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -100,6 +102,11 @@ export default function Reports() {
   return (
     <div className="min-h-dvh bg-page pb-nav">
       <TopBar title="Informes de inspección"/>
+      {closed && (
+        <p role="status" className="alert-ok mx-4 mt-3 px-3.5 py-2.5 flex items-center gap-2.5 text-[15px] font-medium">
+          <DrawCheck size={20} strokeWidth={3} />Informe cerrado
+        </p>
+      )}
       {sel.multiple && (
         <div className="px-4 pt-3">
           <SiteSelect sites={sel.sites} value={sel.siteId} onChange={sel.setSiteId} allowAll label=""/>

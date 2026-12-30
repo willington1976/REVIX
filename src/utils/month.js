@@ -12,6 +12,24 @@ export function monthInfo(now = new Date()) {
 
 export const daysLeftLabel = (n) => (n ? `${plural(n, 'Falta', 'Faltan')} ${n} ${plural(n, 'día', 'días')}` : 'Último día')
 
+// Estado de la tarjeta del mes: 'done' (completa), 'last' (3 días o menos) o 'open'.
+export function monthState({ done, total }, daysLeft) {
+  if (total > 0 && done >= total) return 'done'
+  return done < total && daysLeft <= 3 ? 'last' : 'open'
+}
+
+// Fecha del informe con el que se llegó a Y (el primero, en orden, que completa la sede); null si no se sabe.
+export function completedOn(extinguishers, reports, matches = () => true) {
+  const missing = new Set(extinguishers.filter(e => e.active !== false && matches(e)).map(e => e.id))
+  const created = (r) => r.createdAt?.seconds ?? Infinity // en cola: todavía sin hora del servidor
+  const sorted = [...reports].sort((a, b) => (a.date || '').localeCompare(b.date || '') || (created(a) - created(b) || 0))
+  for (const r of sorted) {
+    for (const i of r.items || []) missing.delete(i.extinguisherId)
+    if (!missing.size) return r.date || null
+  }
+  return null
+}
+
 // "X de Y equipos": Y = activos de la sede (matches); X = los de Y que están en algún informe del mes.
 export function coverage(extinguishers, reports, matches = () => true) {
   const inspected = new Set(reports.flatMap(r => (r.items || []).map(i => i.extinguisherId)))

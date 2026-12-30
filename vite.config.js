@@ -26,18 +26,18 @@ export default defineConfig({
       registerType: 'prompt',      // el usuario decide cuándo actualizar (ver UpdatePrompt)
       injectRegister: false,      // el registro se hace en main.jsx
       useCredentials: true,       // manifest con cookies: sin ellas Vercel redirige las vistas previas a su login
-      includeAssets: ['favicon.ico', 'favicon-16x16.png', 'favicon-32x32.png', 'apple-touch-icon.png'],
+      includeAssets: ['favicon.svg', 'favicon-32x32.png', 'apple-touch-icon.png'],
       manifest: {
         name: 'REVIX - Inspección de Extintores',
         short_name: 'REVIX',
         description: 'Sistema de inspección y control de extintores para organizaciones y sedes',
-        theme_color: '#16181B',
-        background_color: '#F4F5F6',
+        theme_color: '#FFFFFF',
+        background_color: '#F3F4F6',
         display: 'standalone',
         orientation: 'portrait',
         icons: [
-          { src: 'pwa-192x192.png',      sizes: '192x192', type: 'image/png' },
-          { src: 'pwa-512x512.png',      sizes: '512x512', type: 'image/png' },
+          { src: 'pwa-192x192.png',      sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'pwa-512x512.png',      sizes: '512x512', type: 'image/png', purpose: 'any' },
           { src: 'pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ]
       },

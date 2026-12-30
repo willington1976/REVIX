@@ -1,3 +1,4 @@
+import { vibrate, ERROR_PULSE } from '../lib/motion'
 import { useEffect, useState } from 'react'
 import { setDoc, updateDoc, serverTimestamp } from 'firebase/firestore'
 import LoadingNote from '../components/LoadingNote'
@@ -39,7 +40,7 @@ function TemplateEditor({ template, onSaved }) {
       else await setDoc(ref, { ...data, createdAt: serverTimestamp() })
       toast('Plantilla guardada')
       await onSaved()
-    } catch (err) { setErrors({ save: 'Error al guardar: ' + errorText(err) }) } finally { setSaving(false) }
+    } catch (err) { vibrate(ERROR_PULSE); setErrors({ save: 'Error al guardar: ' + errorText(err) }) } finally { setSaving(false) }
   }
 
   return (

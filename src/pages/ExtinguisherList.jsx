@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { closeRow, enterProps, useFirstInSession } from '../lib/motion'
 import LoadingNote from '../components/LoadingNote'
 import { NO_INVENTORY, notDownloaded } from '../lib/offlineCache'
 import { getDocs, query, orderBy } from 'firebase/firestore'
@@ -7,7 +8,7 @@ import { worstStatus, LEVEL_LABEL } from '../utils/expiry'
 import { useSiteSelection } from '../hooks/useSiteSelection'
 import SiteSelect from '../components/SiteSelect'
 import { useAuth } from '../contexts/AuthContext'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { TopBar } from '../components/AppShell'
 import { ActionButton, BottomNav, EmptyState, ErrorNote, Icon, Num, PlatePicture, StatusPlate, inputCls } from '../components/ui'
 import { formatDate } from '../utils/dates'
@@ -53,16 +54,25 @@ export default function ExtinguisherList() {
   const [search, setSearch] = useState('')
   const [params] = useSearchParams() // las tarjetas de Hoy entran con ?filter=
   const [filter, setFilter] = useState(() => FILTER_TABS.find(t => t.v === params.get('filter'))?.v ?? 'all')
-  const [showDeleted, setShowDeleted] = useState(false) // vista "Eliminados", solo admin
+  const purged = useLocation().state?.purged // recién eliminado para siempre desde su ficha
+  const [showDeleted, setShowDeleted] = useState(!!purged) // vista "Eliminados", solo admin
+  const entering = useFirstInSession('enter:inventario', !loading)
 
   useEffect(() => {
     getDocs(query(extinguishersCol(orgId),orderBy('createdAt','desc')))
       .then(snap=>{
         if (notDownloaded(snap)) setLoadError(NO_INVENTORY)
-        setExtinguishers(snap.docs.map(d=>({id:d.id,...d.data()}))); setLoading(false)
+        const list = snap.docs.map(d=>({id:d.id,...d.data()}))
+        // El borrado definitivo vuelve aquí: su fila se muestra un instante y se cierra.
+        setExtinguishers(purged ? [...list.filter(e => e.id !== purged.id), purged] : list); setLoading(false)
       })
       .catch(err => { setLoadError('No se pudo cargar el inventario: ' + errorText(err)); setLoading(false) })
   }, [orgId])
+
+  useEffect(() => {
+    if (loading || !purged) return
+    closeRow(document.querySelector(`[data-row="${purged.id}"]`), () => setExtinguishers(p => p.filter(e => e.id !== purged.id)))
+  }, [loading]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const active = extinguishers.filter(notDeleted)
   const removed = extinguishers.length - active.length
@@ -187,10 +197,10 @@ export default function ExtinguisherList() {
         <ErrorNote className="mx-4 mt-2">{loadError}</ErrorNote>
       ) : (
         <div className={filtered.length ? 'list-card mx-4 mt-2' : ''}>
-          {filtered.map(ext => {
+          {filtered.map((ext, i) => {
             const badge = statusBadge(ext)
             return (
-              <button key={ext.id} onClick={()=>navigate(`/extinguishers/${ext.id}`)}
+              <button key={ext.id} data-row={ext.id} {...enterProps(entering, i)} onClick={()=>navigate(`/extinguishers/${ext.id}`)}
                 className={`w-full flex items-start gap-3 min-h-[72px] px-4 py-3 border-b border-line text-left ${COLS} lg:items-center lg:min-h-14`}>
                 <div className="flex-1 min-w-0 lg:contents">
                   <div className="flex items-baseline gap-2 lg:min-w-0 lg:flex-wrap">

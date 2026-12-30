@@ -14,8 +14,10 @@ import { useSiteSelection } from '../hooks/useSiteSelection'
 import { useDesktop } from '../hooks/useDesktop'
 import SiteSelect from '../components/SiteSelect'
 import Skeletons from '../components/Skeletons'
-import { ActionButton, BottomNav, Icon, SiteSelector, labelCls } from '../components/ui'
-import { coverage, daysLeftLabel, monthInfo } from '../utils/month'
+import { ActionButton, BottomNav, DrawCheck, Icon, Odometer, SiteSelector, labelCls } from '../components/ui'
+import { completedOn, coverage, daysLeftLabel, monthInfo, monthState } from '../utils/month'
+import { enterProps, useFirstInSession } from '../lib/motion'
+import { formatDate } from '../utils/dates'
 import { inTab } from '../utils/inventoryTabs'
 import { plural } from '../utils/plural'
 
@@ -26,6 +28,17 @@ const STATUS_CARDS = [
   { tab:'warning', one:'Por vencer', many:'Por vencer', icon:'clock', border:'border-yellow-line', color:'text-yellow-num' },
   { tab:'ok', one:'Al día', many:'Al día', icon:'check', border:'border-green-line', color:'text-green-num' },
 ]
+
+// El chulo del mes completo se dibuja solo la primera vez que se ve ese mes en el dispositivo.
+function DoneSeal({ storeKey }) {
+  const [first] = useState(() => { try { return !localStorage.getItem(storeKey) } catch { return false } })
+  useEffect(() => { try { localStorage.setItem(storeKey, '1') } catch { /* sin almacenamiento */ } }, [storeKey])
+  return (
+    <span className="size-8 shrink-0 rounded-full border border-green-line bg-green-soft text-green-num flex items-center justify-center">
+      <DrawCheck size={18} strokeWidth={3} animate={first} />
+    </span>
+  )
+}
 
 export default function Dashboard() {
   const { user, profile, orgId, org, orgName, isSuperAdmin, readOnly, setSupportOrgId } = useAuth()
@@ -83,6 +96,12 @@ export default function Dashboard() {
   const draftSiteId = draft && (draft.siteId || data.extinguishers.find(e => e.id === draft.inspected[0].extinguisherId)?.siteId || '')
   const draftSite = draft && (sel.sites.find(s => s.id === draftSiteId) || (!sel.multiple && sel.sites[0]))
 
+  const state = progress ? monthState(progress, month.daysLeft) : 'open'
+  const completed = state === 'done' ? completedOn(data.extinguishers, data.reports, ofSite(siteId)) : null
+  const left = progress ? progress.total - progress.done : 0
+  const entering = useFirstInSession('enter:hoy', !!ready)
+  const growing = useFirstInSession('bar:hoy', !!ready)
+
   const canInspect = ready && !readOnly && data.extinguishers.length > 0
   const subtitle = [org?.icaoCode, profile?.name?.trim().split(/\s+/)[0], ROLE_LABEL[role]].filter(Boolean).join(' · ')
 
@@ -129,26 +148,41 @@ export default function Dashboard() {
                 <ActionButton as={Link} to="/extinguishers" variant="secondary" icon="ext" className="mt-3">Ir al Inventario</ActionButton>
               </section>
             ) : (
-              <section className="card px-4 py-(--hoy-pad) lg:flex lg:flex-col" aria-label={`Inspección de ${month.name}`}>
-                <div className="flex items-baseline justify-between gap-3">
-                  <h2 className="font-medium">Inspección de {month.name}</h2>
-                  <p className="shrink-0 text-[12px] text-ink-2 num">{daysLeftLabel(month.daysLeft)}</p>
-                </div>
+              <section {...enterProps(entering, 0)} className={`card ${state === 'done' ? 'border-green-line' : ''} px-4 py-(--hoy-pad) lg:flex lg:flex-col`} aria-label={`Inspección de ${month.name}`}>
+                {state === 'done' ? (
+                  <div className="flex items-center gap-2.5">
+                    <DoneSeal key={`${siteId}${month.firstDay}`} storeKey={`revix:mes-completo:${orgId}:${siteId}:${month.firstDay.slice(0, 7)}`} />
+                    <h2 className="font-medium text-green-ink">Inspección de {month.name} completa</h2>
+                  </div>
+                ) : (
+                  <div className="flex items-baseline justify-between gap-3">
+                    <h2 className="font-medium">Inspección de {month.name}</h2>
+                    <p className={`shrink-0 text-[12px] num ${state === 'last' ? 'text-yellow-num font-medium' : 'text-ink-2'}`}>{daysLeftLabel(month.daysLeft)}</p>
+                  </div>
+                )}
                 <SiteSelect sites={sel.sites} value={siteId} onChange={sel.setSiteId} label="" />
                 <p className="mt-3 num text-ink-3">
-                  <b className="font-title font-medium text-(length:--hoy-done) leading-none text-ink">{progress.done}</b> <span className="text-[length:calc(var(--hoy-done)/2)]">/ {progress.total}</span>
+                  <b className="font-title font-medium text-(length:--hoy-done) leading-none text-ink"><Odometer id={`${orgId}:done`} value={progress.done} /></b> <span className="text-[length:calc(var(--hoy-done)/2)]">/ <Odometer id={`${orgId}:total`} value={progress.total} /></span>
                 </p>
-                <p className="mt-1 text-[12px] text-ink-2">{plural(progress.total, 'equipo inspeccionado', 'equipos inspeccionados')} este mes</p>
+                {state === 'last'
+                  ? <p className="mt-1 text-[12px] text-yellow-num font-medium">{plural(left, 'Falta', 'Faltan')} <span className="num">{left}</span> {plural(left, 'equipo', 'equipos')} por inspeccionar</p>
+                  : <p className="mt-1 text-[12px] text-ink-2">{plural(progress.total, 'equipo inspeccionado', 'equipos inspeccionados')} este mes</p>}
                 <div className="h-2 mt-(--hoy-bar-gap) rounded-xs bg-line overflow-hidden" role="progressbar" aria-label="Equipos inspeccionados este mes"
                   aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done}>
-                  <div className="h-full bg-ink" style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }} />
+                  <div className={`h-full ${state === 'done' ? 'bg-green-num' : 'bg-ink'} ${growing ? 'bar-grow' : ''}`} style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }} />
                 </div>
+                {state === 'done' && (
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 mt-2 text-[12px] text-ink-2">
+                    {completed && <p>Terminada el <span className="num">{formatDate(completed)}</span></p>}
+                    <Link to="/reports" className="ml-auto inline-flex items-center min-h-12 -my-3 underline underline-offset-4 text-ink">Ver informes del mes →</Link>
+                  </div>
+                )}
                 {desktop && canInspect && <div className="mt-auto pt-4">{newInspection}</div>}
               </section>
             )}
 
             {draft && (
-              <button type="button" aria-label="Continuar inspección" className="card pressable mt-3 lg:mt-0 lg:order-last lg:col-span-2 w-full p-4 flex items-center gap-3 text-left"
+              <button {...enterProps(entering, 1)} type="button" aria-label="Continuar inspección" className="card pressable mt-3 lg:mt-0 lg:order-last lg:col-span-2 w-full p-4 flex items-center gap-3 text-left"
                 onClick={()=>navigate('/inspect', { state: { resume: { siteId: draftSiteId } } })}>
                 <Icon name="history" />
                 <span className="flex-1 min-w-0">
@@ -165,14 +199,14 @@ export default function Dashboard() {
               <section className="mt-(--hoy-section) lg:mt-0 lg:flex lg:flex-col" aria-label="Estado del inventario">
                 <h2 className="text-[13px] font-medium mb-2 lg:sr-only">Estado del inventario</h2>
                 <div className="grid gap-(--hoy-row-gap) lg:flex-1 lg:auto-rows-fr">
-                  {STATUS_CARDS.map(s => {
+                  {STATUS_CARDS.map((s, i) => {
                     const n = data.extinguishers.filter(e => inTab(e, s.tab)).length
                     return (
-                      <Link key={s.tab} to={`/extinguishers?filter=${s.tab}`}
+                      <Link {...enterProps(entering, i + 2)} key={s.tab} to={`/extinguishers?filter=${s.tab}`}
                         className={`card ${s.border} pressable min-h-(--hoy-row) px-4 py-2 flex items-center gap-3`}>
                         <Icon name={s.icon} className={`size-(--hoy-icon) ${s.color}`} />
                         <span className="flex-1 min-w-0 text-[15px]">{plural(n, s.one, s.many)}</span>
-                        <span className={`font-title text-(length:--hoy-num) leading-none ${s.color}`}>{n}</span>
+                        <span className={`font-title text-(length:--hoy-num) leading-none ${s.color}`}><Odometer id={`${orgId}:${s.tab}`} value={n} /></span>
                         <Icon name="right" size={20} className="text-ink-3" />
                       </Link>
                     )

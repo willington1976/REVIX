@@ -206,7 +206,7 @@ Producción usa el diseño "Grafito neutro" (fusionado a `main` en `160062b`, 20
 - **Elevación, 2 niveles:** `shadow-card` (tarjetas y listas) y `shadow-sheet` (solo hojas y confirmaciones). `shadow-button` es el relieve del primario.
 - **Radios:** 12px tarjetas (`rounded-xl`), 10px botones, alertas y campos (`rounded-md`), 4px casillas. Borde de tarjeta `card` #E6E8EB; los campos siguen con `border` #888E97.
 - **Estados (borde / fondo / texto / cifra):** peligro #E07B7B/#FDF3F2/#8A1C12/#B42318 · aviso #EBAE62/#FEF7EC/#7A4405/#A15C07 · correcto #7CC49A/#F0F8F3/#145A32/#1E7A45.
-- **Movimiento:** 150ms ease-out, apagado con `prefers-reduced-motion`.
+- **Movimiento:** `--dur-fast|base|slow` (150/250/450ms), siempre con propósito y apagado con `prefers-reduced-motion`; la lista de efectos está en DESIGN.md. Vibración solo con `vibrate` de `src/lib/motion.js`.
 - **Utilidades:** `card`, `list-card`, `alert-danger|warn|ok`, `btn-primary`, `pressable`.
 
 ## Dos distribuciones (celular y escritorio)
